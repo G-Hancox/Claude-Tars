@@ -10,7 +10,7 @@ PY="$HOME/tars-venv/bin/python3"
 
 if [ "$1" = "remove" ]; then
     sudo systemctl disable --now claude-tars 2>/dev/null || true
-    sudo rm -f /etc/systemd/system/claude-tars.service
+    sudo rm -f /etc/systemd/system/claude-tars.service /etc/sudoers.d/claude-tars-poweroff
     sudo systemctl daemon-reload
     echo "TARS will no longer start at boot."
     exit 0
@@ -34,6 +34,12 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 UNIT
+
+# Let TARS power the Pi off when asked ("Hey TARS, shut down"): that one command only.
+RULE=/etc/sudoers.d/claude-tars-poweroff
+echo "$(id -un) ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff" | sudo tee "$RULE.tmp" >/dev/null
+sudo chmod 0440 "$RULE.tmp"
+if sudo visudo -cf "$RULE.tmp" >/dev/null; then sudo mv "$RULE.tmp" "$RULE"; else sudo rm -f "$RULE.tmp"; fi
 
 sudo systemctl daemon-reload
 sudo systemctl enable --now claude-tars

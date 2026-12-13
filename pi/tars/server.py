@@ -8,6 +8,7 @@
   POST /move          {"name": "step_forward", "times": 1}   starts a move, returns at once
   POST /stop          cut the current move short and return to standing
   POST /release       let the leg servos go limp now
+  POST /shutdown      {"confirm": true}   say goodbye, go limp, then power the Pi off
   GET  /screen.png    what the front screen is showing right now
   POST /say           {"text": "...", "emotion": "joy"}   speak (emotion optional, TARS voice)
   POST /display       {"text": "...", "seconds": 15}      show text on the screen ("" clears)
@@ -52,7 +53,7 @@ def _number(data, key, default=0.0):
 
 
 def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=None, display=None,
-                heard=None, persona=None, listener=None):
+                heard=None, persona=None, listener=None, power_off=None):
     token = token if token is not None else os.environ.get("TARS_TOKEN") or None
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
@@ -194,6 +195,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/stop": self._stop, "/release": self._release, "/move": self._move,
                 "/say": self._say, "/play": self._play, "/listen": self._listen,
                 "/display": self._display, "/heard": self._post_heard, "/persona": self._persona,
+                "/shutdown": self._shutdown,
             }.get(path)
             if not route:
                 return self._send(404, {"error": "not found"})
@@ -217,6 +219,29 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
         def _release(self):
             legs.release()
             self._send(200, full_status())
+
+        def _shutdown(self):
+            if not power_off:
+                return self._send(503, {"error": "shutting down isn't set up here"})
+            if self._json().get("confirm") is not True:
+                raise BadRequest('send {"confirm": true} to shut TARS down')
+            legs.stop()
+            spoken = 0.0
+            if speaker:
+                try:
+                    speaker.say("Shutting down. Goodnight.")
+                    spoken = 4.0
+                except Exception:  # noqa: BLE001 - a voice problem mustn't block the shutdown
+                    pass
+            self._send(202, {"shutting_down": True})
+
+            def later():
+                stopping.wait(spoken + 1.0)
+                try:
+                    legs.release()
+                finally:
+                    power_off()
+            threading.Thread(target=later, daemon=True).start()
 
         def _move(self):
             data = self._json()

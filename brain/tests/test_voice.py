@@ -19,7 +19,7 @@ class FakeTars:
 
     def __init__(self):
         self.p = {"mode": "claude", "honesty": 90, "humor": 75}
-        self.said, self.shown, self.stopped = [], [], 0
+        self.said, self.shown, self.stopped, self.shutdowns = [], [], 0, 0
 
     def persona(self, **changes):
         self.p.update(changes)
@@ -27,6 +27,9 @@ class FakeTars:
 
     def stop(self):
         self.stopped += 1
+
+    def shutdown(self):
+        self.shutdowns += 1
 
     def say(self, text, emotion=None):
         self.said.append((text, emotion))
@@ -99,6 +102,40 @@ class LocalCommandTests(unittest.TestCase):
         self.claude.replies.append(ok("It's a workbench."))
         self.v.handle("What do you see on the table?")
         self.assertEqual(len(self.claude.calls), 1)
+
+
+class ShutdownTests(unittest.TestCase):
+    def setUp(self):
+        self.tars = FakeTars()
+        self.claude = FakeClaude([])
+        self.clock = Clock()
+        self.v = Voice(self.tars, claude_cmd="claude", run=self.claude, clock=self.clock)
+
+    def test_asks_first_then_shuts_down_on_yes(self):
+        reply, _ = self.v.handle("Hey TARS, shut down.")
+        self.assertIn("confirm", reply.lower())
+        self.assertEqual(self.tars.shutdowns, 0)
+        reply, _ = self.v.handle("Yes")
+        self.assertIsNone(reply)
+        self.assertEqual(self.tars.shutdowns, 1)
+        self.assertEqual(self.tars.said[-1][0], "Shut down? Say yes to confirm.")  # no extra speech
+        self.assertEqual(self.claude.calls, [])
+
+    def test_no_or_anything_else_cancels(self):
+        self.v.handle("shut down")
+        self.assertEqual(self.v.handle("no")[0], "Staying on.")
+        self.v.handle("power off")
+        self.v.handle("stop")          # something else: the question lapses
+        self.claude.replies.append(ok("Yes to what?"))
+        self.v.handle("yes")           # a later yes goes to Claude, not to the shutdown
+        self.assertEqual(self.tars.shutdowns, 0)
+
+    def test_yes_too_late_does_nothing(self):
+        self.v.handle("shut down")
+        self.clock.t += 30
+        self.claude.replies.append(ok("Yes to what?"))
+        self.v.handle("yes")
+        self.assertEqual(self.tars.shutdowns, 0)
 
 
 class ClaudeCallTests(unittest.TestCase):

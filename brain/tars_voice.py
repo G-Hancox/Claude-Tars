@@ -8,6 +8,7 @@ and has TARS speak the answer. Claude can look and move while answering.
 
 Handled here without asking Claude (fast, and free):
   "stop" / "freeze"                 stop moving right away
+  "shut down" (then "yes")          power TARS off
   "TARS mode" / "Claude mode"       switch personality
   "set humor to 60" (or honesty)    change TARS's settings
   "new conversation" / "start over" forget the conversation so far (notes are kept)
@@ -35,7 +36,7 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,"
            "WebSearch,WebFetch")
-DENIED = "Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,mcp__tars__say,mcp__tars__listen"
+DENIED = "Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,mcp__tars__say,mcp__tars__listen,mcp__tars__shut_down"
 EMOTIONS = ("anger", "curiosity", "fear", "joy", "love", "neutral", "sadness", "surprise")
 # Whisper sometimes "hears" these in silence or noise
 NOISE = {"", "you", "thank you", "thank you.", "thanks for watching", "thanks for watching!", "bye", "."}
@@ -138,11 +139,22 @@ class Voice:
         self.session = None
         self.session_mode = None
         self.last_turn = -1e9
+        self.shutdown_asked = None   # when "shut down" was heard, waiting for a yes
 
     # -- things handled locally --------------------------------------------------------------
     def local_command(self, text):
         t = re.sub(r"[^a-z0-9 ]", "", text.lower()).strip()
         t = re.sub(r"^(hey|ok|okay) (tars|claude) ", "", t)
+        asked, self.shutdown_asked = self.shutdown_asked, None
+        if asked is not None and self.clock() - asked < 20:
+            if re.fullmatch(r"(yes|yeah|yep|confirm|confirmed|do it|affirmative)( (shut down|please))?", t):
+                self.tars.shutdown()
+                return None, None   # TARS says goodbye himself
+            if re.fullmatch(r"(no|nope|cancel|never mind|nevermind|negative)", t):
+                return "Staying on.", None
+        if re.fullmatch(r"((tars|claude) )?(shut ?down|shut yourself down|power off|turn off|go to sleep)( now)?( please)?", t):
+            self.shutdown_asked = self.clock()
+            return "Shut down? Say yes to confirm.", None
         if re.fullmatch(r"((tars|claude) )?(stop|stop it|stop moving|freeze|halt|abort)", t):
             self.tars.stop()
             return "Stopping.", None
@@ -221,6 +233,9 @@ class Voice:
                 self.tars.show("", 1)
             except TarsError:
                 pass
+        if reply is None:                      # TARS is shutting down and says goodbye himself
+            print("TARS:   (shutting down)", flush=True)
+            return reply, emotion
         print(f"TARS:   {reply}", flush=True)
         self.tars.say(reply, emotion)
         return reply, emotion

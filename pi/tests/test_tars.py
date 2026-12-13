@@ -291,6 +291,28 @@ class ServerTests(unittest.TestCase):
         with urllib.request.urlopen(self.url + path) as r:
             return r.read()
 
+    def test_shutdown_needs_confirm_and_a_power_hook(self):
+        self.assertEqual(self.post("/shutdown", b'{"confirm": true}')[0], 503)  # no hook here
+        powered_off = threading.Event()
+        server = make_server(self.legs, "127.0.0.1", 0, speaker=self.speaker,
+                             power_off=powered_off.set)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_address[1]}/shutdown"
+        try:
+            for body, code in ((b"{}", 400), (b'{"confirm": "yes"}', 400), (b'{"confirm": true}', 202)):
+                req = urllib.request.Request(url, data=body, method="POST")
+                try:
+                    with urllib.request.urlopen(req) as r:
+                        got = r.status
+                except urllib.error.HTTPError as e:
+                    got = e.code
+                self.assertEqual(got, code)
+            self.assertTrue(powered_off.wait(10))
+            self.assertTrue(self.legs.status()["released"])
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_move_flow(self):
         code, _, body = self.post("/move", b'{"name": "step_forward"}')
         self.assertEqual((code, json.loads(body)["started"]), (202, "step_forward"))

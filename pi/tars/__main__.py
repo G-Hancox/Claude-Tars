@@ -88,8 +88,20 @@ def main():
             return d
         display = optional("Screen", start_display)
 
+    def power_off():
+        if mock:
+            print("Shutdown asked for; mock mode, so the Pi stays on.")
+            return
+        import subprocess
+        r = subprocess.run(["sudo", "-n", "/usr/bin/systemctl", "poweroff"],
+                           capture_output=True, text=True)
+        if r.returncode:
+            print("Couldn't power off (run pi/install-service.sh again to allow it):",
+                  r.stderr.strip())
+
     server = make_server(legs, cfg.host, cfg.port, camera=camera, speaker=speaker, mic=mic,
-                         display=display, heard=heard, persona=persona, listener=listener)
+                         display=display, heard=heard, persona=persona, listener=listener,
+                         power_off=power_off)
 
     def quit_(*_):
         raise KeyboardInterrupt

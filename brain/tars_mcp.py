@@ -93,6 +93,17 @@ async def stop() -> str:
 
 
 @mcp.tool()
+async def shut_down(confirmed: bool = False) -> str:
+    """Power TARS off: he says goodbye, goes limp and the Pi shuts down. Someone has to
+    switch him back on by hand. Only when G asks for it, and only after G has confirmed
+    in his reply that he means it; then call with confirmed=True."""
+    if not confirmed:
+        return "Not shut down. Ask G to confirm first, then call shut_down(confirmed=True)."
+    await _call(tars.shutdown)
+    return "TARS is shutting down. Give it about 30 seconds before unplugging the power."
+
+
+@mcp.tool()
 async def say(text: str, emotion: str = "neutral") -> str:
     """Speak out loud through TARS's speaker (up to 500 characters). Waits until it has finished.
     The words also appear on TARS's front screen.

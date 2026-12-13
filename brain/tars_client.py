@@ -77,6 +77,10 @@ class Tars:
     def release(self):
         return self._request("POST", "/release")
 
+    def shutdown(self):
+        """Say goodbye, go limp and power the Pi off. It needs switching back on by hand."""
+        return self._request("POST", "/shutdown", {"confirm": True})
+
     def say(self, text, emotion=None):
         body = {"text": text}
         if emotion:

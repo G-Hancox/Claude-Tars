@@ -100,7 +100,7 @@ class ToolTests(unittest.TestCase):
             ("stop", {}),
             ("listen", {"seconds": 1}),
         )
-        self.assertEqual(tools, {"look", "list_moves", "move", "stop", "say", "show", "listen", "personality",
+        self.assertEqual(tools, {"look", "list_moves", "shut_down", "move", "stop", "say", "show", "listen", "personality",
                                  "remember", "recall", "forget"})
         look, moves, turn, bad, say, show, stop, listen = r
         self.assertIn("Showing on screen", show.content[0].text)
