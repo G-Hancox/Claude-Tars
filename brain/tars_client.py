@@ -12,9 +12,27 @@ class TarsError(Exception):
     pass
 
 
+def _ipv4_for_local(url):
+    """Windows often answers a .local name with an IPv6 address first, which the Pi
+    may not answer on, so every call stalls until it times out. Look up the IPv4
+    address once and use that. Any other address is left as it is."""
+    import socket
+    import urllib.parse
+    parts = urllib.parse.urlsplit(url)
+    host = parts.hostname or ""
+    if not host.endswith(".local"):
+        return url
+    try:
+        ip = socket.getaddrinfo(host, None, socket.AF_INET)[0][4][0]
+    except OSError:
+        return url  # not found right now: keep the name and let the call report it
+    netloc = ip + (f":{parts.port}" if parts.port else "")
+    return urllib.parse.urlunsplit(parts._replace(netloc=netloc))
+
+
 class Tars:
     def __init__(self, url=None, token=None):
-        self.url = (url or os.environ.get("TARS_URL") or DEFAULT_URL).rstrip("/")
+        self.url = _ipv4_for_local((url or os.environ.get("TARS_URL") or DEFAULT_URL).rstrip("/"))
         self.token = token if token is not None else os.environ.get("TARS_TOKEN") or None
 
     def _request(self, method, path, body=None, timeout=5.0, raw=False):
