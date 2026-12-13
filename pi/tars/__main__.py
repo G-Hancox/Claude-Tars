@@ -37,7 +37,15 @@ def main():
         cfg.positions_file = ""  # don't touch the real robot's saved leg positions
         cfg.persona_file = ""
 
-    pwm = MockPCA9685() if mock else PCA9685(cfg.i2c_bus, cfg.i2c_address, cfg.pwm_freq_hz)
+    if mock:
+        pwm = MockPCA9685()
+    else:
+        try:
+            pwm = PCA9685(cfg.i2c_bus, cfg.i2c_address, cfg.pwm_freq_hz)
+        except Exception as e:  # no servo board wired yet: run everything else for real
+            print(f"Servo board not found ({e}); legs are simulated until it's connected.")
+            pwm = MockPCA9685()
+            cfg.positions_file = ""  # don't save fake leg positions over real ones
     legs = Legs(pwm, cfg)
 
     camera = speaker = mic = None
