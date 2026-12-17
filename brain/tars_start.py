@@ -4,6 +4,10 @@
   python tars_start.py voice    what Start TARS voice.bat runs: hands-free "Hey TARS", hello first
 Either way he starts in TARS mode.
   python tars_start.py update   what Update TARS.bat runs: update now, whatever's installed
+  python tars_start.py always   runs him in the background for good: waits for his power to come
+                                on, says hello, listens and has his idle moments, and waits again
+                                when he's switched off. "Run TARS always.bat" sets it to start
+                                with Windows; "Stop TARS always.bat" undoes that.
 
 Updates only ever replace the code in this folder. His notebook, diary and idle settings
 live in %USERPROFILE%\\.claude_tars and aren't touched. If GitHub can't be reached, he just
@@ -130,6 +134,97 @@ def start_chat():
     return subprocess.call([claude, HELLO], cwd=HERE)
 
 
+LOG_MAX = 2_000_000
+
+
+def log_path():
+    return os.path.join(DATA, "brain.log")
+
+
+def open_log():
+    """The background brain has no window, so what it would print goes to brain.log."""
+    os.makedirs(DATA, exist_ok=True)
+    path = log_path()
+    try:
+        if os.path.getsize(path) > LOG_MAX:          # keep the newest part only
+            with open(path, "rb") as f:
+                f.seek(-LOG_MAX // 4, os.SEEK_END)
+                tail = f.read()
+            with open(path, "wb") as f:
+                f.write(tail)
+    except OSError:
+        pass
+    return open(path, "a", encoding="utf-8", buffering=1)
+
+
+def run_always(run=subprocess.call, sleep=None, max_runs=None):
+    """Keep the voice program running in the background: start it again with the new code
+    after an update, and after a crash (30 s later). Stops when it's asked to stop."""
+    import time
+    sleep = sleep or time.sleep
+    log = open_log()
+    log.write(f"\n--- TARS brain starting in the background ({os.getpid()}) ---\n")
+    update()
+    runs = 0
+    while max_runs is None or runs < max_runs:
+        runs += 1
+        code = run([sys.executable, os.path.join(HERE, "tars_voice.py"), "--always"],
+                   cwd=HERE, stdout=log, stderr=subprocess.STDOUT,
+                   creationflags=0x08000000 if os.name == "nt" else 0)
+        if code == 0:
+            log.write("--- stopped ---\n")
+            return 0
+        if code == 3:                                  # tars_voice.UPDATED_EXIT
+            log.write("--- new code installed, starting it ---\n")
+            continue
+        log.write(f"--- voice program stopped unexpectedly (code {code}); restarting in 30 s ---\n")
+        sleep(30)
+    return 0
+
+
+def startup_shortcut():
+    return os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Start Menu",
+                        "Programs", "Startup", "TARS.lnk")
+
+
+def pythonw():
+    candidate = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    return candidate if os.path.exists(candidate) else sys.executable
+
+
+def install_always(run=subprocess.call, popen=subprocess.Popen):
+    """Start with Windows, in the background, and start now."""
+    q = lambda v: v.replace("'", "''")   # noqa: E731 - PowerShell single-quote escaping
+    script = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{q(startup_shortcut())}');"
+              f"$s.TargetPath='{q(pythonw())}';"
+              f"$s.Arguments='\"{q(os.path.abspath(__file__))}\" always';"
+              f"$s.WorkingDirectory='{q(HERE)}';$s.WindowStyle=7;"
+              f"$s.Description='TARS brain, running in the background';$s.Save()")
+    if run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script]) != 0:
+        print("Couldn't add TARS to Windows startup.")
+        return 1
+    import tars_voice
+    if not tars_voice.stop_running_copy():
+        pass
+    flags = 0x00000008 | 0x00000200 | 0x08000000 if os.name == "nt" else 0   # detached, own group, no window
+    popen([pythonw(), os.path.abspath(__file__), "always"], cwd=HERE, creationflags=flags, close_fds=True)
+    print("TARS will now run in the background whenever this PC is on: he says hello when you\n"
+          "switch him on, listens for \"Hey TARS\", and has his idle moments. He's started already.\n"
+          f"What he's doing goes in {log_path()}")
+    return 0
+
+
+def remove_always():
+    try:
+        os.remove(startup_shortcut())
+    except FileNotFoundError:
+        pass
+    import tars_voice
+    stopped = tars_voice.stop_running_copy()
+    print("TARS won't start with Windows any more." + (" The background one is stopped." if stopped else ""))
+    return 0
+
+
 def start_voice():
     sys.path.insert(0, HERE)
     import tars_voice
@@ -142,6 +237,12 @@ def main(argv=None):
     if what == "update":
         update(force=True)
         return 0
+    if what == "always":
+        return run_always()
+    if what == "install-always":
+        return install_always()
+    if what == "remove-always":
+        return remove_always()
     if update() and not os.environ.get("TARS_JUST_UPDATED"):
         # Run the new code from the start, so this launch uses it.
         os.environ["TARS_JUST_UPDATED"] = "1"

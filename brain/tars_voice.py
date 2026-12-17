@@ -145,7 +145,7 @@ def spoken(text):
 def stream_lines(cmd, cwd, env, timeout):
     """Run a command and hand back its output line by line as it comes."""
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, encoding="utf-8", errors="replace")
+                            text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
     killer = __import__("threading").Timer(timeout, proc.kill)
     killer.daemon = True
     killer.start()
@@ -273,8 +273,9 @@ class Voice:
                 return None, "\n".join(extra).strip() or "no reply"
         else:
             try:
+                extra_kw = {"creationflags": NO_WINDOW} if NO_WINDOW and self.run is subprocess.run else {}
                 r = self.run(cmd, cwd=HERE, capture_output=True, text=True, encoding="utf-8",
-                             timeout=timeout, env=env)
+                             timeout=timeout, env=env, **extra_kw)
             except subprocess.TimeoutExpired:
                 return None, "timed out"
             try:
@@ -370,8 +371,62 @@ class Voice:
         return reply, emotion
 
 
+LOCK_PORT = 47811                  # only one voice program at a time (see single_instance)
+OFF_AFTER_S = 60                   # this long without reaching TARS means his power is off
+UPDATED_EXIT = 3                   # "new code installed, start me again"
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0   # run Claude Code without flashing a window
+
+
+def single_instance():
+    """Hold a local port as a lock, so two copies never both answer "Hey TARS". A copy that's
+    running can be asked to quit by connecting and sending "quit"."""
+    import socket
+    import threading
+    srv = socket.socket()
+    try:
+        srv.bind(("127.0.0.1", LOCK_PORT))
+    except OSError:
+        return None
+    srv.listen(1)
+
+    def serve():
+        while True:
+            conn, _ = srv.accept()
+            with conn:
+                if conn.recv(16).strip() == b"quit":
+                    print("Asked to stop. Bye.", flush=True)
+                    os._exit(0)
+    threading.Thread(target=serve, daemon=True).start()
+    return srv
+
+
+def stop_running_copy():
+    import socket
+    try:
+        with socket.create_connection(("127.0.0.1", LOCK_PORT), timeout=3) as c:
+            c.sendall(b"quit")
+        return True
+    except OSError:
+        return False
+
+
+def wait_for_tars(tars, quiet=False):
+    """Block until TARS answers. Returns the latest heard id."""
+    said = False
+    while True:
+        try:
+            after, _, _ = tars.next_heard(10**9, wait=0)   # skip anything said before we started
+            return after
+        except TarsError as e:
+            if not said:
+                print("Waiting for TARS to be switched on..." if quiet else f"  {e}  Retrying.", flush=True)
+                said = True
+            time.sleep(20 if quiet else 5)
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    always = "--always" in argv
     tars = Tars()
     voice = Voice(tars)
     if not voice.claude:
@@ -385,29 +440,52 @@ def main(argv=None):
         result = voice.idle.run_once(test=True)
         print(f"Result: {result}. Log: {os.path.join(tars_idle.FOLDER, 'idle-log.txt')}")
         return 0
+    lock = single_instance()
+    if lock is None:
+        print("TARS's voice program is already running (in the background, if you set him to run\n"
+              "always). He's listening already; there's nothing more to start.")
+        return 0
     try:
         import faster_whisper  # noqa: F401
     except ImportError:
         print("Note: speech-to-text isn't installed, so only typed questions from the phone page\n"
               "will work. To use your voice: pip install faster-whisper\n")
-    print(f"Connecting to TARS at {tars.url} ...")
-    after = None
-    while after is None:
-        try:
-            after, _, _ = tars.next_heard(10**9, wait=0)   # skip anything said before we started
-        except TarsError as e:
-            print(f"  {e}  Retrying in 5 s.")
-            time.sleep(5)
-    print(f"Ready. Say \"Hey TARS\", or type in \"Ask something\" on the phone page. Ctrl+C to quit.\n"
-          f"Mode: {tars.persona()['mode']}.  {voice.idle.status_line()}")
-    if "--no-greeting" not in argv:
-        try:
-            voice.greet()
-        except TarsError as e:
-            print(f"(Couldn't say hello: {e})", flush=True)
+    print(f"Connecting to TARS at {tars.url} ...", flush=True)
+    first = True
+    while True:
+        after = wait_for_tars(tars, quiet=always)
+        if always and not first:
+            # He's just been switched on again: pick up any new code first, as the Pi does.
+            import tars_start
+            if tars_start.update():
+                return UPDATED_EXIT
+        first = False
+        if always:
+            try:
+                tars.persona(mode="tars")              # every power-on starts in TARS mode
+            except TarsError:
+                pass
+        print(f"Ready. Say \"Hey TARS\", or type in \"Ask something\" on the phone page. Ctrl+C to quit.\n"
+              f"Mode: {tars.persona()['mode']}.  {voice.idle.status_line()}", flush=True)
+        if "--no-greeting" not in argv:
+            try:
+                voice.greet()
+            except TarsError as e:
+                print(f"(Couldn't say hello: {e})", flush=True)
+        result = run_session(tars, voice, after, stop_when_off=always)
+        if result != "off":
+            return result
+        print("TARS is switched off. Waiting for him to come back.", flush=True)
+
+
+def run_session(tars, voice, after, stop_when_off=False):
+    """Listen and answer until Ctrl+C (returns 0), or, with stop_when_off, until TARS has been
+    unreachable for a while because his power is off (returns "off")."""
+    unreachable_since = None
     while True:
         try:
             num, kind, payload = tars.next_heard(after, wait=25)
+            unreachable_since = None
             if kind is None:
                 after = num   # latest on TARS (also catches up if TARS was restarted)
                 if voice.session and voice.clock() - voice.last_turn > SESSION_IDLE_S:
@@ -427,6 +505,12 @@ def main(argv=None):
                 text = payload
             voice.handle(text)
         except TarsError as e:
+            now = time.monotonic()
+            unreachable_since = unreachable_since or now
+            if stop_when_off and now - unreachable_since > OFF_AFTER_S:
+                if voice.session:
+                    voice.wrap_up()          # diary the conversation before he went dark
+                return "off"
             print(f"{e}  Retrying in 5 s.", flush=True)
             time.sleep(5)
         except KeyboardInterrupt:

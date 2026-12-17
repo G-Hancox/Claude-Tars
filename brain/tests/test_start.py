@@ -112,3 +112,40 @@ class StartsInTarsModeTests(unittest.TestCase):
         finally:
             tars_client.Tars = real
         self.assertEqual(asked, [{"mode": "tars"}])
+
+
+class AlwaysRunningTests(unittest.TestCase):
+    def setUp(self):
+        tars_start.DATA = tempfile.mkdtemp()
+        self.real_update = tars_start.update
+        tars_start.update = lambda *a, **k: False
+
+    def tearDown(self):
+        tars_start.update = self.real_update
+
+    def test_restarts_after_updates_and_crashes_and_stops_when_asked(self):
+        codes, slept, cmds = [3, 1, 0], [], []
+
+        def run(cmd, **kw):
+            cmds.append(cmd)
+            return codes.pop(0)
+        self.assertEqual(tars_start.run_always(run=run, sleep=slept.append), 0)
+        self.assertEqual(len(cmds), 3)                       # updated -> again, crashed -> again, stopped
+        self.assertEqual(slept, [30])                        # only the crash waits
+        self.assertIn("--always", cmds[0])
+        with open(tars_start.log_path(), encoding="utf-8") as f:
+            log = f.read()
+        self.assertIn("new code installed", log)
+        self.assertIn("stopped unexpectedly", log)
+
+    def test_install_adds_a_startup_shortcut_and_starts_now(self):
+        ran, started = [], []
+        os.environ["APPDATA"] = tempfile.mkdtemp()
+        code = tars_start.install_always(run=lambda cmd: ran.append(cmd) or 0,
+                                         popen=lambda cmd, **kw: started.append(cmd))
+        self.assertEqual(code, 0)
+        script = ran[0][-1]
+        self.assertIn("Startup", script)
+        self.assertIn("TARS.lnk", script)
+        self.assertIn("always", script)
+        self.assertEqual(started[0][-1], "always")
