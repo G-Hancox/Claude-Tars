@@ -77,7 +77,7 @@ class ChatApp:
             s = {"online": True, "asleep": bool(st.get("asleep")), "busy": bool(st.get("busy")),
                  "mode": persona.get("mode"), "humor": persona.get("humor"),
                  "honesty": persona.get("honesty"), "sensors": st.get("sensors"),
-                 "camera": bool(st.get("camera")), "url": self.tars.url}
+                 "camera": bool(st.get("camera")), "photo": st.get("photo"), "url": self.tars.url}
         except TarsError:
             s = {"online": False, "url": self.tars.url}
         self.state, self.state_at = s, self.clock()
@@ -140,6 +140,11 @@ class ChatApp:
                 return self.send(LOOK)
             if name == "mic":
                 return self.listen()
+            if name == "snap":
+                if not t.snapshot():
+                    return {"ok": False, "error": "No picture."}
+                self.state_at = -1e9
+                return {"ok": True}
             if name == "new":
                 def fresh():
                     self.voice.new_conversation()      # diaries the old one first, if it mattered
@@ -167,8 +172,9 @@ class ChatApp:
         return {"ok": True}
 
     def camera(self):
+        """His last picture. Never switches the camera on (that's his choice, or Snap)."""
         try:
-            return self.tars.snapshot()
+            return self.tars._request("GET", "/last.jpg", raw=True)
         except TarsError:
             return None
 

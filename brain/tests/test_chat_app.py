@@ -21,6 +21,8 @@ class FakeTars:
 
     def __init__(self):
         self.off, self.asleep, self.mode, self.calls = False, False, "tars", []
+        self.last = b"\xff\xd8lastpicture"
+        self.snaps = 0
 
     def _check(self):
         if self.off:
@@ -40,13 +42,17 @@ class FakeTars:
     def _request(self, method, path, body=None, **kw):
         self._check()
         self.calls.append((method, path, body))
+        if path == "/last.jpg":
+            return self.last
         if path == "/heard" and isinstance(body, dict):
             tars_transcript.write("G", body["text"], body.get("via", "phone"))
         return {"id": 1}
 
     def snapshot(self):
         self._check()
-        return b"\xff\xd8fakejpeg"
+        self.snaps += 1
+        self.last = b"\xff\xd8new%d" % self.snaps
+        return self.last
 
     def listen(self, seconds):
         self._check()
@@ -167,6 +173,10 @@ class ChatAppTests(unittest.TestCase):
         self.assertFalse(self.post("/api/action", {"name": "selfdestruct"})["ok"])
         jpg, ctype = self.get("/api/camera.jpg")
         self.assertEqual(ctype, "image/jpeg")
+        self.assertEqual(jpg, b"\xff\xd8lastpicture")     # the last picture: no new one taken
+        self.assertEqual(self.tars.snaps, 0)
+        self.assertTrue(self.post("/api/action", {"name": "snap"})["ok"])
+        self.assertEqual(self.get("/api/camera.jpg")[0], b"\xff\xd8new1")
 
     def test_other_websites_cant_use_it(self):
         with self.assertRaises(urllib.error.HTTPError) as e:

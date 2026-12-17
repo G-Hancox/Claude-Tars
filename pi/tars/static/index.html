@@ -36,6 +36,11 @@
 <body>
 <h1>CLAUDE · TARS</h1>
 <img id="video" alt="TARS camera">
+<div class="row" id="camrow" hidden style="justify-content:center;gap:8px">
+  <button id="snap" title="Take one picture now">Take a picture</button>
+  <button id="live" title="Live video; the camera stays on while this is open">Live view</button>
+</div>
+<small id="camnote" hidden></small>
 <div class="panel" id="screenbox" hidden style="align-items:center">
   <span class="label">Front screen</span>
   <img id="screen" alt="TARS front screen">
@@ -129,7 +134,10 @@ function show(s) {
     $('mode-tars').classList.toggle('on', s.persona.mode === 'tars');
   }
   if (s.display) $('screen').src = '/screen.png?' + Date.now();
-  if (s.camera && !videoOn) { videoOn = true; video.src = '/stream.mjpg?' + Date.now(); video.style.display = 'block'; }
+  $('camrow').hidden = !s.camera;
+  const lp = s.photo && s.photo.last_photo;
+  if (!videoOn && lp && lp.n !== lastPhoto) { lastPhoto = lp.n; video.src = '/last.jpg?' + lp.n; video.style.display = 'block'; }
+  if (!videoOn) { $('camnote').hidden = !lp; if (lp) $('camnote').textContent = 'Last picture, ' + ago(lp.age_s) + ' · camera ' + (s.photo.on ? 'on' : 'off'); }
   const flags = [];
   if (l.error) flags.push('servo error: ' + l.error);
   if (s.speaker && s.speaker.speaking) flags.push('speaking');
@@ -137,6 +145,15 @@ function show(s) {
   const state = moving ? `doing: <b>${nice(l.move)}</b>` : (l.released ? 'standing (servos limp)' : 'standing (servos holding)');
   statusEl.innerHTML = state + (flags.length ? `<br><span class="warn">${flags.join(' · ')}</span>` : '');
 }
+let lastPhoto = null;
+function ago(s) { return s < 60 ? Math.round(s) + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; }
+$('snap').onclick = () => { videoOn = false; $('live').textContent = 'Live view';
+  video.src = '/snapshot.jpg?' + Date.now(); video.style.display = 'block'; };
+$('live').onclick = () => {
+  videoOn = !videoOn; $('live').textContent = videoOn ? 'Stop live view' : 'Live view'; $('camnote').hidden = videoOn;
+  if (videoOn) { video.src = '/stream.mjpg?' + Date.now(); video.style.display = 'block'; }
+  else { video.src = '/last.jpg?' + Date.now(); }   // closes the stream; the camera switches off in a minute
+};
 function poll() { return fetch('/status').then(r => r.json()).then(show).catch(() => {
   videoOn = false; statusEl.innerHTML = '<span class="warn">no connection to TARS</span>'; }); }
 video.addEventListener('error', () => { videoOn = false; video.style.display = 'none'; });

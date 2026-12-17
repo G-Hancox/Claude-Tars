@@ -892,3 +892,78 @@ class AfterAPiRestartTests(unittest.TestCase):
         t.add("TARS", "Back online.", "said")
         self.assertEqual([i["text"] for i in t.after(500)], ["Back online."])
         self.assertEqual(t.after(1), [])
+
+
+class OnDemandCameraTests(unittest.TestCase):
+    """The camera is off until a picture's wanted, warm for a while after, off when asleep."""
+
+    def setUp(self):
+        from tars.camera import OnDemandCamera
+        self.now = [100.0]
+        self.made = []
+
+        def factory():
+            cam = MockCamera(fps=20)
+            self.made.append(cam)
+            return cam
+        self.cam = OnDemandCamera(factory, keep_warm_s=60, settle_s=0.2, clock=lambda: self.now[0])
+
+    def tearDown(self):
+        self.cam.close()
+
+    def test_off_until_a_picture_then_warm_then_off(self):
+        self.assertFalse(self.cam.on)
+        self.assertIsNone(self.cam.last_photo())
+        jpeg = self.cam.snapshot()
+        self.assertTrue(jpeg.startswith(b"\xff\xd8"))
+        self.assertTrue(self.cam.on)
+        self.assertEqual(self.cam.last_photo()[0], 1)
+        self.now[0] += 30
+        self.assertFalse(self.cam.tick())          # still warm: another look may follow
+        self.cam.snapshot()
+        self.assertEqual(len(self.made), 1)        # same camera, no restart
+        self.now[0] += 61
+        self.assertTrue(self.cam.tick())
+        self.assertFalse(self.cam.on)
+        self.assertTrue(self.made[0].closed)       # really switched off
+        self.assertEqual(self.cam.last_photo()[0], 2)   # the last picture is still there
+
+    def test_live_view_holds_it_on(self):
+        self.cam.hold()
+        self.now[0] += 600
+        self.assertFalse(self.cam.tick())
+        self.cam.release()
+        self.now[0] += 61
+        self.assertTrue(self.cam.tick())
+
+    def test_asleep_no_pictures(self):
+        self.cam.snapshot()
+        self.cam.off()
+        self.assertFalse(self.cam.on)
+        self.assertTrue(self.cam.closed)
+        self.assertIsNone(self.cam.snapshot())
+        self.cam.turn_on()                         # awake: allowed again, but still off
+        self.assertFalse(self.cam.on)
+        self.assertIsNotNone(self.cam.snapshot())
+
+    def test_server(self):
+        legs = Legs(MockPCA9685(), Config(positions_file=""))
+        server = make_server(legs, "127.0.0.1", 0, camera=self.cam)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(base + "/last.jpg", timeout=5)
+            self.assertEqual(e.exception.code, 404)
+            self.assertFalse(self.cam.on)                 # asking for the last one doesn't look
+            with urllib.request.urlopen(base + "/snapshot.jpg", timeout=10) as r:
+                self.assertEqual(r.headers["Content-Type"], "image/jpeg")
+            with urllib.request.urlopen(base + "/last.jpg", timeout=5) as r:
+                self.assertEqual(r.headers["X-Photo-Number"], "1")
+            with urllib.request.urlopen(base + "/status", timeout=5) as r:
+                photo = json.loads(r.read())["photo"]
+            self.assertTrue(photo["on"])
+            self.assertEqual(photo["last_photo"]["n"], 1)
+        finally:
+            server.shutdown()
+            server.server_close()

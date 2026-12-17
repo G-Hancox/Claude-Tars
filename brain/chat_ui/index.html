@@ -92,8 +92,8 @@ button:disabled{opacity:.4;cursor:default}
       <div><div class="name">TARS</div><div class="state" id="state">CONNECTING</div></div>
     </div>
     <div class="frame cam">
-      <div class="label">Optical feed</div>
-      <div class="view"><img id="camimg" alt="" hidden><div class="none" id="camnone">NO SIGNAL</div><span>CAM 01</span></div>
+      <div class="label">Last look <span id="camage" style="float:right"></span></div>
+      <div class="view"><img id="camimg" alt="" hidden><div class="none" id="camnone">NO PICTURE YET</div><span id="camtag">CAM OFF</span></div>
     </div>
     <div class="frame tele">
       <div class="label">Telemetry</div>
@@ -108,9 +108,10 @@ button:disabled{opacity:.4;cursor:default}
       </dl>
     </div>
     <div class="frame actions" id="actions" style="position:relative">
-      <button data-a="look">Look</button><button data-a="sleep" id="sleepbtn">Sleep</button>
-      <button data-a="mode" id="modebtn">Claude mode</button><button data-a="new">New chat</button>
-      <button data-a="stop">Stop</button><button data-a="shutdown" class="danger">Shut down</button>
+      <button data-a="look" title="Ask TARS what he sees">Look</button><button data-a="snap" title="Take one picture, no question">Snap</button>
+      <button data-a="sleep" id="sleepbtn">Sleep</button><button data-a="mode" id="modebtn">Claude mode</button>
+      <button data-a="new">New chat</button><button data-a="stop">Stop</button>
+      <button data-a="shutdown" class="danger" style="grid-column:1/3">Shut down</button>
       <div class="confirm" id="confirm" hidden><div><p>SHUT TARS DOWN?</p>
         <button id="yes" class="danger">Shut down</button> <button id="no">Cancel</button></div></div>
     </div>
@@ -202,6 +203,7 @@ async function state(){
   $("modebtn").textContent=st.mode==="claude"?"TARS mode":"Claude mode";
   $("sleepbtn").textContent=st.asleep?"Wake":"Sleep"; $("sleepbtn").dataset.a=st.asleep?"wake":"sleep";
   document.querySelectorAll("#actions button[data-a],#mic").forEach(b=>b.disabled=!st.online&&b.dataset.a!=="new");
+  cam();
 }
 function err(t){$("err").textContent=t||"";$("err").hidden=!t}
 async function post(path,body){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});return r.json()}
@@ -213,10 +215,16 @@ $("text").oninput=()=>err("");
 $("form").onsubmit=async e=>{e.preventDefault();const t=$("text").value.trim();if(!t){err("Type something first.");return}
   $("text").value="";echo(t.split(/\s+/).join(" "));pending=Date.now();sawThinking=false;showTyping();
   const j=await post("/api/send",{text:t});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping();const e=echoes.pop();if(e)e.d.remove()}};
-let camBusy=false;
-function cam(){if(document.hidden||camBusy)return; if(!st.online||st.asleep){$("camimg").hidden=true;$("camnone").hidden=false;$("camnone").textContent=st.asleep?"ASLEEP · CAMERA OFF":"NO SIGNAL";return}
-  camBusy=true;const img=new Image();img.onload=()=>{$("camimg").src=img.src;$("camimg").hidden=false;$("camnone").hidden=true;camBusy=false};
-  img.onerror=()=>{camBusy=false};img.src="/api/camera.jpg?t="+Date.now()}
+let shownPhoto=null;
+function ago(s){return s<60?Math.round(s)+" S AGO":s<3600?Math.round(s/60)+" MIN AGO":Math.round(s/3600)+" H AGO"}
+function cam(){   // his last picture: fetched only when there's a new one, never a live feed
+  const p=st.photo, lp=p&&p.last_photo;
+  $("camtag").textContent=!st.online?"BODY OFF":st.asleep?"ASLEEP":p&&p.on?"CAM ON":"CAM OFF";
+  $("camage").textContent=lp?ago(lp.age_s):"";
+  if(!lp){if(shownPhoto===null){$("camimg").hidden=true;$("camnone").hidden=false;$("camnone").textContent=st.online?"NO PICTURE YET":"NO SIGNAL"}return}
+  if(lp.n===shownPhoto)return;
+  const img=new Image();img.onload=()=>{$("camimg").src=img.src;$("camimg").hidden=false;$("camnone").hidden=true;shownPhoto=lp.n};
+  img.src="/api/camera.jpg?n="+lp.n}
 if(new URLSearchParams(location.search).has("demo")){
   [["2:01:10","PC","","TARS switched on and connected."],["14:01:12","TARS","","Back online. Printer's still working on that hull. Want a progress report?"],
    ["14:02:01","G","chat","Yeah, how's it look?"],["14:02:03","TARS","","Taking a look."],["14:02:20","TARS","","Clean layers, supports holding. About two-thirds done."],
@@ -224,7 +232,7 @@ if(new URLSearchParams(location.search).has("demo")){
    ["16:12:05","TARS","","Present and accounted for. Mostly accounted for."]].forEach(([time,who,label,text])=>add({time,who,label,text}));
   $("ring").className="ring";$("state").textContent="● ONLINE · AWAKE";$("mode").textContent="TARS";pct("humor",75);pct("honesty",90);
   $("floor").textContent="not fitted";$("ahead").textContent="not fitted";$("tilt").textContent="not fitted";$("idle").textContent="3:42 PM";$("day").textContent="THURSDAY, DEC 17";
-}else{(function tick(){state().finally(()=>setTimeout(tick,busy()?800:2500))})();poll();setInterval(cam,3000);$("text").focus();}
+}else{(function tick(){state().finally(()=>setTimeout(tick,busy()?800:2500))})();poll();$("text").focus();}
 </script>
 </body>
 </html>

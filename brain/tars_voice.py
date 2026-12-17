@@ -48,7 +48,8 @@ ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,m
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
            "mcp__tars__drop_filler,WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
-            "yourself: take one look() around, then greet G with something of your own, short. "
+            "yourself: take a look() around first if you're curious (your call), then greet G with "
+            "something of your own, short. "
             "Mention anything from your notes or diary worth picking up, if there's something.")
 WRAP_UP = ("This conversation is over. Write one or two short lines for your diary about it, in your "
            "own words: what happened, anything you learned, anything to follow up. Reply with just "
@@ -67,7 +68,8 @@ What you say is turned into speech by the robot, so:
 - You may start your reply with one emotion tag in square brackets: [joy] [curiosity]
   [surprise] [sadness] [anger] [fear] [love]. It only changes the voice if G has turned
   emotions on, so leave it out unless it really fits.
-- You can look() through the robot's camera and move() it. Look before you move. Keep moves
+- You can look() through the robot's camera whenever you're curious, not only when asked:
+  it switches on for the picture. And you can move() it. Look before you move. Keep moves
   short and only move when asked or clearly needed. If anything seems unsafe, stop().
 - If G asks to change your humor or honesty setting or your mode, however he phrases it,
   use personality() and confirm with the exact line it gives you, e.g.

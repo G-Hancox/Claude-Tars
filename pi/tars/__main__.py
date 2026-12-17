@@ -52,12 +52,13 @@ def main():
 
     camera = speaker = mic = None
     if cfg.camera_enabled:
-        from .sleep import SwitchableCamera
+        from .camera import OnDemandCamera
 
         def new_camera():
             return MockCamera() if mock else PiCamera(
                 cfg.camera_width, cfg.camera_height, cfg.camera_fps, cfg.camera_hflip, cfg.camera_vflip)
-        camera = optional("Camera", lambda: SwitchableCamera(new_camera))
+        # Off until a picture's wanted; warm for a minute after (see OnDemandCamera).
+        camera = optional("Camera", lambda: OnDemandCamera(new_camera, cfg.camera_keep_warm_s))
     if cfg.speaker_enabled:
         speaker = optional("Speaker", lambda: MockSpeaker(cfg, talk_s=0.3) if mock else Speaker(cfg))
     if cfg.mic_enabled:

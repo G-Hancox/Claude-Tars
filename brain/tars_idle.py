@@ -37,7 +37,7 @@ RETRY_MINUTES = (10, 20)      # when he's busy or was just used, look again in 1
 NOTES_SHOWN = 5               # how many past idle moments he's reminded of
 SHOW_SECONDS = 60
 CLAUDE_TIMEOUT_S = 180
-# One look, plus his own memory. Saying or showing is done by this program, once.
+# A look if he wants one, plus his own memory. Saying or showing is done by this program, once.
 ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
            "mcp__tars__drop_filler")
@@ -51,7 +51,8 @@ PROMPT = """\
 Nobody has asked you anything. This is an idle moment: you've woken up on your own for a
 minute, in G's home, in the TARS body he's building. It's {when}.
 
-Take one look through your camera with look(). Then choose one thing, or nothing:
+If you're curious what's around you, take a look through your camera with look() (it's
+off until you do; one look is plenty). That's your call too. Then choose one thing, or nothing:
 {options}
 
 There's no task here. You don't have to be funny, useful or interesting, and you don't have

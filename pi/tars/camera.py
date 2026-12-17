@@ -85,3 +85,132 @@ class MockCamera:
 
     def close(self):
         self.closed = True
+
+
+class OnDemandCamera:
+    """The camera, switched on only when a picture is wanted.
+
+    TARS doesn't need a live feed: he looks when he chooses to. A picture turns the camera on,
+    waits a moment for the light to settle, takes the frame, and keeps the camera warm for a
+    little while (look, step, look again), then switches it off to save power and heat. A live
+    view (the phone page's video) holds it on for as long as someone's watching. Asleep, it
+    stays off. The last picture is kept, so the PC can show it without taking a new one.
+    """
+
+    def __init__(self, factory, keep_warm_s=60.0, settle_s=1.0, clock=time.monotonic):
+        self._factory = factory
+        self.keep_warm_s = keep_warm_s
+        self.settle_s = settle_s
+        self.clock = clock
+        self._cam = None
+        self._opened_at = 0.0
+        self._last_use = 0.0
+        self._holds = 0
+        self._asleep = False
+        self._lock = threading.RLock()
+        self._last = None                  # (number, time.time(), jpeg)
+        self._count = 0
+        self._running = True
+        threading.Thread(target=self._reaper, daemon=True).start()
+
+    # -- state ------------------------------------------------------------------------------
+    @property
+    def on(self):
+        return self._cam is not None
+
+    @property
+    def closed(self):
+        """True when no picture can be had: asleep."""
+        return self._asleep or not self._running
+
+    def status(self):
+        last = self._last
+        return {"on": self.on, "asleep": self._asleep,
+                "last_photo": None if not last else {"n": last[0], "age_s": round(time.time() - last[1], 1)}}
+
+    # -- pictures ---------------------------------------------------------------------------
+    def _ensure_on(self):
+        with self._lock:
+            if self._asleep:
+                raise RuntimeError("camera is off while TARS sleeps")
+            if self._cam is None:
+                self._cam = self._factory()
+                self._opened_at = self.clock()
+            self._last_use = self.clock()
+            return self._cam
+
+    @property
+    def frames(self):
+        return self._ensure_on().frames
+
+    def snapshot(self, timeout=4.0):
+        """A fresh JPEG (camera switched on if needed), or None."""
+        try:
+            cam = self._ensure_on()
+        except Exception:  # noqa: BLE001 - asleep, or the camera wouldn't start
+            return None
+        wait = self._opened_at + self.settle_s - self.clock()
+        if wait > 0:
+            time.sleep(wait)               # first frames are dark until exposure settles
+        last_id, _ = cam.frames.latest()
+        got = cam.frames.wait_frame(last_id, timeout)
+        if not got:
+            return None
+        with self._lock:
+            self._last_use = self.clock()
+            self._count += 1
+            self._last = (self._count, time.time(), got[1])
+        return got[1]
+
+    def last_photo(self):
+        """(number, unix time, jpeg) of the last picture taken, or None. Never uses the camera."""
+        return self._last
+
+    def hold(self):
+        """Keep the camera on (a live view is open). Pair with release()."""
+        with self._lock:
+            self._ensure_on()
+            self._holds += 1
+
+    def release(self):
+        with self._lock:
+            self._holds = max(0, self._holds - 1)
+            self._last_use = self.clock()
+
+    # -- power ------------------------------------------------------------------------------
+    def _shut(self):
+        with self._lock:
+            cam, self._cam = self._cam, None
+        if cam:
+            try:
+                cam.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def tick(self):
+        """Switch off if nobody's needed a picture for a while."""
+        with self._lock:
+            idle = self._cam is not None and self._holds == 0 and \
+                self.clock() - self._last_use >= self.keep_warm_s
+        if idle:
+            self._shut()
+            return True
+        return False
+
+    def _reaper(self):
+        while self._running:
+            time.sleep(2)
+            self.tick()
+
+    def off(self):                         # TARS fell asleep
+        with self._lock:
+            self._asleep = True
+        self._shut()
+
+    def turn_on(self):                     # TARS woke: pictures allowed again (camera stays off)
+        with self._lock:
+            self._asleep = False
+
+    def close(self):
+        self._running = False
+        self._shut()

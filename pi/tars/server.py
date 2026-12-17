@@ -4,7 +4,8 @@
   GET  /status        current state as JSON
   GET  /moves         the moves TARS knows, with a line about each
   GET  /stream.mjpg   live video (MJPEG)
-  GET  /snapshot.jpg  one still frame
+  GET  /snapshot.jpg  take a picture now (the camera is off until one's wanted)
+  GET  /last.jpg      the last picture taken, without taking a new one
   POST /move          {"name": "step_forward", "times": 1}   starts a move, returns at once
   POST /stop          cut the current move short and return to standing
   POST /release       let the leg servos go limp now
@@ -71,6 +72,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
         return {
             "legs": legs.status(),
             "camera": camera is not None,
+            "photo": camera.status() if hasattr(camera, "status") else None,
             "speaker": speaker.status() if speaker else None,
             "mic": mic is not None,
             "display": display is not None,
@@ -141,11 +143,32 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             elif path == "/moves":
                 self._send(200, moves_list)
             elif path == "/snapshot.jpg":
-                got = camera.frames.wait_frame(0, timeout=2.0) if camera and not camera.closed else None
-                if got:
-                    self._send(200, got[1], "image/jpeg")
+                jpeg = None
+                if camera and not camera.closed:
+                    if hasattr(camera, "snapshot"):
+                        jpeg = camera.snapshot()          # switches the camera on for this
+                    else:
+                        got = camera.frames.wait_frame(0, timeout=2.0)
+                        jpeg = got[1] if got else None
+                if jpeg:
+                    self._send(200, jpeg, "image/jpeg")
                 else:
-                    self._send(503, {"error": "no camera"})
+                    self._send(503, {"error": "no camera" if not camera else
+                                     "TARS is asleep" if camera.closed else "no picture"})
+            elif path == "/last.jpg":
+                last = camera.last_photo() if hasattr(camera, "last_photo") else None
+                if last:
+                    n, taken, jpeg = last
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Content-Length", str(len(jpeg)))
+                    self.send_header("X-Photo-Number", str(n))
+                    self.send_header("X-Photo-Taken", str(round(taken, 1)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(jpeg)
+                else:
+                    self._send(404, {"error": "no picture yet"})
             elif path == "/heard":
                 self._get_heard()
             elif path == "/transcript":
@@ -201,6 +224,9 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=FRAME")
             self.end_headers()
             last = 0
+            holding = hasattr(camera, "hold")
+            if holding:
+                camera.hold()                        # live view: camera stays on while watched
             try:
                 while not camera.closed and not stopping.is_set():
                     got = camera.frames.wait_frame(last, timeout=1.0)
@@ -211,6 +237,9 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                                      + str(len(jpeg)).encode() + b"\r\n\r\n" + jpeg + b"\r\n")
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 pass  # viewer went away
+            finally:
+                if holding:
+                    camera.release()
 
         # ---- POST -------------------------------------------------------
 

@@ -54,6 +54,8 @@ class Config:
     camera_width: int = 640
     camera_height: int = 480
     camera_fps: int = 15
+    # The camera is off until a picture's wanted, then stays on this long in case of another.
+    camera_keep_warm_s: float = 60.0
     camera_hflip: bool = False
     camera_vflip: bool = False
     # Distance and tilt sensors (see sensors.py). Off until they're fitted and calibrated.

@@ -143,8 +143,8 @@ TARS has his own chat window now, instead of the Claude Code console. It opens w
 switched on, from "Start TARS.bat", and from "Talk to TARS" in the tray. It's a small page the
 background brain serves on this PC only (http://127.0.0.1:47812), shown in an Edge app window.
 
-- **Left:** his camera, his readouts (mode, humor, honesty, the sensors once fitted, when his
-  next idle moment is due) and buttons: Look, Sleep/Wake, mode, New chat, Stop, Shut down
+- **Left:** his last look (the camera's off until he or you take a picture; **Snap** takes one), his readouts (mode, humor, honesty, the sensors once fitted, when his
+  next idle moment is due) and buttons: Look (ask him what he sees), Snap, Sleep/Wake, mode, New chat, Stop, Shut down
   (it asks first).
 - **Right:** today's conversation, which is also the transcript: what he says (orange), what
   you say by typing or out loud (blue), idle moments with his reasons, and power on/off.
