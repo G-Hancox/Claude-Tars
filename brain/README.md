@@ -116,6 +116,18 @@ empty file named `no-auto-update` in that folder.
 The Pi pulls from GitHub every time his program starts (power-on, or
 `sudo systemctl restart claude-tars`).
 
+## Sleep mode
+
+To save power while he's switched on, TARS dozes: camera off, screen dark, servos limp. The
+Pi and the microphone stay on, since something has to listen for the wake word.
+
+- **Falls asleep by himself** after 30 minutes with nobody using him (`sleep_after_minutes`
+  in the Pi's `tars.json`; 0 = never), or when told: "Hey TARS, go to sleep", or **Sleep** on
+  the phone page.
+- **Wakes up** on "Hey TARS", or when anyone uses him: the phone page, a look, a move. Then he
+  carries on with whatever you asked.
+- **Idle moments** leave him asleep. They pick up again once he's awake.
+
 ## Filler words while he thinks
 
 In the voice program, if Claude hasn't answered within about 2 seconds, TARS says a short

@@ -26,6 +26,7 @@
   #stop { flex: 2; padding: 16px; font-size: 1.1rem; font-weight: 700; background: #c0392b; }
   #release { flex: 1; background: #7d3c98; }
   #shutdown { flex: 1; background: #444; }
+  #sleep { flex: 1; background: #2c3e50; }
   #status { font-family: ui-monospace, monospace; font-size: .9rem; text-align: center; min-height: 3em; }
   .warn { color: #f5b041; }
   small { color: #9aa4ad; text-align: center; }
@@ -63,6 +64,7 @@
     <button id="release" title="Servos go limp immediately">Go limp</button>
   </div>
   <div class="row">
+    <button id="sleep" title="Camera off, screen dark, servos limp. Hey TARS or this page wakes him">Sleep</button>
     <button id="shutdown" title="Say goodbye, go limp and power the Pi off">Shut down</button>
   </div>
 </div>
@@ -154,6 +156,10 @@ document.addEventListener('click', e => {
 });
 $('stop').addEventListener('click', () => post('/stop').then(show).catch(e => flash(e.message)));
 $('release').addEventListener('click', () => post('/release').then(show).catch(e => flash(e.message)));
+$('sleep').addEventListener('click', () => {
+  post('/sleep', {}).then(() => flash('Asleep. Say "Hey TARS" or reload this page to wake him.'))
+    .catch(e => flash(e.message));
+});
 $('shutdown').addEventListener('click', () => {
   if (!confirm('Shut TARS down? You\'ll need to switch him back on by hand.')) return;
   post('/shutdown', {confirm: true})

@@ -106,6 +106,23 @@ class LocalCommandTests(unittest.TestCase):
         self.assertEqual(len(self.claude.calls), 1)
 
 
+class SleepTests(unittest.TestCase):
+    def test_go_to_sleep_and_wake_up_by_voice(self):
+        tars = FakeTars()
+        tars.slept = 0
+        tars.sleep = lambda: setattr(tars, "slept", tars.slept + 1)
+        claude = FakeClaude([])
+        v = Voice(tars, claude_cmd="claude", run=claude, clock=Clock())
+        reply, _ = v.handle("Hey TARS, go to sleep.")
+        self.assertIsNone(reply)
+        self.assertEqual(tars.slept, 1)
+        self.assertIn("Hey TARS to wake me", tars.said[-1][0])
+        self.assertEqual(v.handle("Hey TARS, wake up")[0], "I'm up.")
+        v.handle("shut down")                       # shutting down still asks first
+        self.assertEqual(tars.slept, 1)
+        self.assertEqual(claude.calls, [])
+
+
 class ShutdownTests(unittest.TestCase):
     def setUp(self):
         self.tars = FakeTars()

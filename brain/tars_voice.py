@@ -9,6 +9,7 @@ and has TARS speak the answer. Claude can look and move while answering.
 Handled here without asking Claude (fast, and free):
   "stop" / "freeze"                 stop moving right away
   "shut down" (then "yes")          power TARS off
+  "go to sleep" / "wake up"         doze to save power (camera off, screen dark); "Hey TARS" wakes him
   "TARS mode" / "Claude mode"       switch personality
   "set humor to 60" (or honesty)    change TARS's settings
   "new conversation" / "start over" forget the conversation so far (notes are kept)
@@ -193,7 +194,13 @@ class Voice:
                 return None, None   # TARS says goodbye himself
             if re.fullmatch(r"(no|nope|cancel|never mind|nevermind|negative)", t):
                 return "Staying on.", None
-        if re.fullmatch(r"((tars|claude) )?(shut ?down|shut yourself down|power off|turn off|go to sleep)( now)?( please)?", t):
+        if re.fullmatch(r"((tars|claude) )?(go to sleep|sleep mode|go to sleep mode|take a nap|nap time|sleep)( now)?( please)?", t):
+            self.tars.say("Going to sleep. Say Hey TARS to wake me.")
+            self.tars.sleep()
+            return None, None   # he's said his goodbye
+        if re.fullmatch(r"((tars|claude) )?(wake up|youre up|are you awake|rise and shine)( please)?", t):
+            return "I'm up.", None   # the wake word already woke him
+        if re.fullmatch(r"((tars|claude) )?(shut ?down|shut yourself down|power off|turn off)( now)?( please)?", t):
             self.shutdown_asked = self.clock()
             return "Shut down? Say yes to confirm.", None
         if re.fullmatch(r"((tars|claude) )?(stop|stop it|stop moving|freeze|halt|abort)", t):
@@ -363,8 +370,8 @@ class Voice:
                 self.tars.show("", 1)
             except TarsError:
                 pass
-        if reply is None:                      # TARS is shutting down and says goodbye himself
-            print("TARS:   (shutting down)", flush=True)
+        if reply is None:                      # TARS is shutting down or dozing off, and said so
+            print("TARS:   (goodnight)", flush=True)
             return reply, emotion
         print(f"TARS:   {reply}", flush=True)
         self.tars.say(reply, emotion)

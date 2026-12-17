@@ -143,6 +143,7 @@ class Display:
         self._seen_said = 0
         self._png = None
         self._running = False
+        self._paused = False
         self._thread = None
         self._ip = _local_ip()
         self._ip_checked = clock()
@@ -168,6 +169,13 @@ class Display:
         with self._lock:
             return self._png
 
+    def pause(self):
+        """Screen dark while TARS sleeps."""
+        self._paused = True
+
+    def resume(self):
+        self._paused = False
+
     def start(self):
         self._running = True
         self._thread = threading.Thread(target=self._loop, daemon=True)
@@ -187,7 +195,18 @@ class Display:
     def _loop(self):
         period = 1.0 / max(1.0, self._cfg.display_fps)
         frame = 0
+        dark = False
         while self._running:
+            if self._paused:
+                if not dark:
+                    try:
+                        self._fb.clear()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    dark = True
+                time.sleep(0.5)
+                continue
+            dark = False
             t0 = time.monotonic()
             try:
                 im = self.render()

@@ -291,8 +291,10 @@ class ArecordStream:
 
 
 class WakeListener:
-    def __init__(self, stream, detector, heard, busy=lambda: False, beep=None, clock=time.monotonic):
+    def __init__(self, stream, detector, heard, busy=lambda: False, beep=None, clock=time.monotonic,
+                 on_wake=None):
         import numpy as np
+        self.on_wake = on_wake       # called when the wake word is heard (wakes TARS from sleep)
         self.np = np
         self._stream = stream
         self._detector = detector
@@ -362,6 +364,11 @@ class WakeListener:
                     hit, self.last_score = self._detector.check(window, now)
                     if hit:
                         self._buf.clear()
+                        if self.on_wake:
+                            try:
+                                self.on_wake()
+                            except Exception:  # noqa: BLE001 - still listen to what's said
+                                pass
                         self._capture()
             except EOFError:
                 if self._resume.is_set() and self._running:

@@ -242,6 +242,8 @@ class Idle:
             return f"can't reach TARS: {e}"
         if st.get("busy"):
             return "he's busy listening, talking or moving"
+        if st.get("asleep") and not test:
+            return "he's asleep"
         if test:
             return None
         recent = self.settings["recent_use_minutes"] * 60

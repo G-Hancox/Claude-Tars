@@ -56,6 +56,8 @@ class Config:
     camera_fps: int = 15
     camera_hflip: bool = False
     camera_vflip: bool = False
+    # Sleep mode: camera off, screen dark, servos limp, still listening for "Hey TARS".
+    sleep_after_minutes: int = 30    # fall asleep after this long unused; 0 = never
 
     # Voice out (speaker) and in (mic), through ALSA. The V3 build uses a USB sound card.
     speaker_enabled: bool = True
@@ -127,6 +129,8 @@ def load(path=None):
         raise ValueError("voice_steadiness must be between 0 and 1")
     if not isinstance(cfg.voice_sentence_pause, (int, float)) or not 0 <= cfg.voice_sentence_pause <= 2:
         raise ValueError("voice_sentence_pause must be 0 to 2 seconds")
+    if cfg.sleep_after_minutes < 0:
+        raise ValueError("sleep_after_minutes must be 0 (never) or more")
     if cfg.display_rotate not in (0, 90, 180, 270):
         raise ValueError("display_rotate must be 0, 90, 180 or 270")
     if not all(isinstance(v, int) and 0 <= v <= 100 for v in (cfg.honesty, cfg.humor)):

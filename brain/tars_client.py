@@ -79,6 +79,13 @@ class Tars:
     def release(self):
         return self._request("POST", "/release")
 
+    def sleep(self):
+        """Doze: camera off, screen dark, servos limp. "Hey TARS" or any use wakes him."""
+        return self._request("POST", "/sleep", {})
+
+    def wake(self):
+        return self._request("POST", "/wake", {})
+
     def shutdown(self):
         """Say goodbye, go limp and power the Pi off. It needs switching back on by hand."""
         return self._request("POST", "/shutdown", {"confirm": True})

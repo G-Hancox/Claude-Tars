@@ -158,6 +158,12 @@ class GuardTests(Base):
         self.assertEqual(self.claude.calls, [])
         self.assertEqual(self.rolls[-1], tars_idle.RETRY_MINUTES)   # looks again in 10-20 min
 
+    def test_leaves_him_asleep(self):
+        idle = self.make(answer("say", "hi"))
+        self.tars.st["asleep"] = True
+        self.assertIsNone(self.fire(idle))
+        self.assertEqual(self.claude.calls, [])
+
     def test_skips_if_someone_used_him_recently(self):
         idle = self.make(answer("say", "hi"))
         self.tars.st["unused_for_s"] = 120

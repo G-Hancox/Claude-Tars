@@ -50,8 +50,12 @@ def main():
 
     camera = speaker = mic = None
     if cfg.camera_enabled:
-        camera = optional("Camera", lambda: MockCamera() if mock else PiCamera(
-            cfg.camera_width, cfg.camera_height, cfg.camera_fps, cfg.camera_hflip, cfg.camera_vflip))
+        from .sleep import SwitchableCamera
+
+        def new_camera():
+            return MockCamera() if mock else PiCamera(
+                cfg.camera_width, cfg.camera_height, cfg.camera_fps, cfg.camera_hflip, cfg.camera_vflip)
+        camera = optional("Camera", lambda: SwitchableCamera(new_camera))
     if cfg.speaker_enabled:
         speaker = optional("Speaker", lambda: MockSpeaker(cfg, talk_s=0.3) if mock else Speaker(cfg))
     if cfg.mic_enabled:
@@ -99,9 +103,18 @@ def main():
             print("Couldn't power off (run pi/install-service.sh again to allow it):",
                   r.stderr.strip())
 
+    from .sleep import Sleeper
+    sleeper = Sleeper(legs, camera=camera, display=display, sleep_after_minutes=cfg.sleep_after_minutes,
+                      busy=lambda: bool(legs.busy() or (speaker and speaker.status()["speaking"])
+                                        or (listener and listener.capturing)))
+    if listener:
+        listener.on_wake = sleeper.wake          # "Hey TARS" wakes him
     server = make_server(legs, cfg.host, cfg.port, camera=camera, speaker=speaker, mic=mic,
                          display=display, heard=heard, persona=persona, listener=listener,
-                         power_off=power_off)
+                         power_off=power_off, sleeper=sleeper)
+    sleeper.unused_for = server.unused_for
+    if cfg.sleep_after_minutes:
+        sleeper.start()
 
     def quit_(*_):
         raise KeyboardInterrupt

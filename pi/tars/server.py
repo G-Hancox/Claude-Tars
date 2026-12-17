@@ -9,6 +9,8 @@
   POST /stop          cut the current move short and return to standing
   POST /release       let the leg servos go limp now
   POST /shutdown      {"confirm": true}   say goodbye, go limp, then power the Pi off
+  POST /sleep         doze: camera off, screen dark, servos limp; "Hey TARS" or any use wakes him
+  POST /wake          wake up now
   GET  /screen.png    what the front screen is showing right now
   POST /say           {"text": "...", "emotion": "joy"}   speak (emotion optional, TARS voice)
   POST /display       {"text": "...", "seconds": 15}      show text on the screen ("" clears)
@@ -54,7 +56,7 @@ def _number(data, key, default=0.0):
 
 
 def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=None, display=None,
-                heard=None, persona=None, listener=None, power_off=None):
+                heard=None, persona=None, listener=None, power_off=None, sleeper=None):
     token = token if token is not None else os.environ.get("TARS_TOKEN") or None
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
@@ -80,6 +82,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                          or (mic and mic.listening)
                          or (listener and listener.capturing)),
             "unused_for_s": round(time.monotonic() - last_use[0]),
+            "asleep": bool(sleeper and sleeper.asleep),
         }
 
     moves_list = [{"name": n, "about": m["about"], "travels": n in TRAVEL} for n, m in MOVES.items()]
@@ -119,6 +122,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             # Idle moments mark their own calls so they don't count as someone using TARS.
             if not self.headers.get("X-TARS-Idle"):
                 last_use[0] = time.monotonic()
+                if sleeper:
+                    sleeper.wake()           # anyone using him wakes him
 
         def do_GET(self):
             path = self.path.split("?")[0]
@@ -131,7 +136,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             elif path == "/moves":
                 self._send(200, moves_list)
             elif path == "/snapshot.jpg":
-                got = camera.frames.wait_frame(0, timeout=2.0) if camera else None
+                got = camera.frames.wait_frame(0, timeout=2.0) if camera and not camera.closed else None
                 if got:
                     self._send(200, got[1], "image/jpeg")
                 else:
@@ -181,8 +186,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             self.wfile.write(body)
 
         def _stream(self):
-            if not camera:
-                return self._send(503, {"error": "no camera"})
+            if not camera or camera.closed:
+                return self._send(503, {"error": "no camera" if not camera else "TARS is asleep"})
             self.send_response(200)
             self.send_header("Cache-Control", "no-cache, private")
             self.send_header("Pragma", "no-cache")
@@ -211,6 +216,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/say": self._say, "/play": self._play, "/listen": self._listen,
                 "/display": self._display, "/heard": self._post_heard, "/persona": self._persona,
                 "/shutdown": self._shutdown,
+                "/sleep": self._sleep, "/wake": self._wake,
             }.get(path)
             if not route:
                 return self._send(404, {"error": "not found"})
@@ -235,6 +241,17 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
         def _release(self):
             legs.release()
             self._send(200, full_status())
+
+        def _sleep(self):
+            if not sleeper:
+                return self._send(503, {"error": "sleep mode isn't set up here"})
+            sleeper.sleep()
+            self._send(200, {"asleep": True})
+
+        def _wake(self):
+            if sleeper:
+                sleeper.wake()
+            self._send(200, {"asleep": False})
 
         def _shutdown(self):
             if not power_off:
@@ -338,4 +355,6 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             stopping.set()
             super().shutdown()
 
-    return Server((host, port), Handler)
+    server = Server((host, port), Handler)
+    server.unused_for = lambda: time.monotonic() - last_use[0]   # for falling asleep
+    return server
