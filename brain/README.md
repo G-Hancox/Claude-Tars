@@ -105,12 +105,16 @@ down: they can look, move, show things on the screen and search the web, but can
 or change files or run commands on this PC (anyone in the room can talk to TARS).
 Every question uses your Claude plan, and answers take a few seconds.
 
-## Updating
+## Updating (automatic)
 
-Close the TARS windows, then double-click **`Update TARS.bat`**. It downloads the latest code
-from GitHub and copies it over this folder. His notebook, diary and idle settings live in
-your user folder (`%USERPROFILE%\.claude_tars`), so updates never touch them. On the Pi, it's
-`cd ~/Claude-Tars/pi && git pull && sudo systemctl restart claude-tars`.
+**Start TARS.bat** and **Start TARS voice.bat** check GitHub each time and update the code
+first if there's anything new, then start. No internet? He starts with what's here.
+**Update TARS.bat** forces an update now. Updates never touch his notebook, diary or idle
+settings, which live in `%USERPROFILE%\.claude_tars`. To stop automatic updates, create an
+empty file named `no-auto-update` in that folder.
+
+The Pi pulls from GitHub every time his program starts (power-on, or
+`sudo systemctl restart claude-tars`).
 
 ## Idle moments: TARS on his own
 
@@ -173,6 +177,7 @@ Claude will "see" a test pattern and walk a TARS that isn't there. Open
 
 - `tars_mcp.py` — the tools (an MCP server that Claude Code starts by itself)
 - `tars_voice.py` — the hands-free "Hey TARS" program (`Start TARS voice.bat`)
+- `tars_start.py` — what the .bat files run: updates the code, then starts him
 - `tars_idle.py` — idle moments: TARS doing one thing on his own now and then
 - `tars_memory.py` — his notebook (`memory.md`) and diary (`diary.md`)
 - `tars_client.py` — plain Python wrapper around TARS's web API

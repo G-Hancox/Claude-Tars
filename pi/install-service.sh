@@ -27,6 +27,9 @@ Wants=network-online.target
 [Service]
 User=$(id -un)
 WorkingDirectory=$DIR
+# Update the code from GitHub each time he starts. The leading "-" means: if there's no
+# internet or the pull fails, start anyway with what's here.
+ExecStartPre=-/usr/bin/timeout 30 /usr/bin/git -C $(dirname "$DIR") pull --ff-only -q
 ExecStart=$PY -m tars --config tars.json
 Restart=on-failure
 RestartSec=5
@@ -47,5 +50,5 @@ sleep 3
 systemctl --no-pager --lines=5 status claude-tars || true
 echo
 echo "TARS now starts at every boot. Control page: http://$(hostname).local:8080"
-echo "Useful:  sudo systemctl restart claude-tars    (after changing tars.json or a git pull)"
+echo "Useful:  sudo systemctl restart claude-tars    (also pulls the latest code from GitHub)"
 echo "         journalctl -u claude-tars -f          (watch its messages; Ctrl+C to stop watching)"

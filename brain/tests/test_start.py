@@ -1,0 +1,96 @@
+"""Automatic updates on start: only when GitHub has something new, never touching his memory."""
+import io
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import tars_start  # noqa: E402
+
+
+def make_zip(files, top="Claude-Tars-abc123"):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, text in files.items():
+            z.writestr(f"{top}/{name}", text)
+    return buf.getvalue()
+
+
+class FakeGitHub:
+    def __init__(self, sha, zip_bytes=None, offline=False):
+        self.sha, self.zip, self.offline, self.calls = sha, zip_bytes, offline, []
+
+    def __call__(self, url):
+        self.calls.append(url)
+        if self.offline:
+            raise OSError("no internet")
+        return self.sha if "api.github.com" in url else self.zip
+
+
+class UpdateTests(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()                    # the folder G extracted the ZIP into
+        os.makedirs(os.path.join(self.root, "brain"))
+        with open(os.path.join(self.root, "brain", "tars_voice.py"), "w") as f:
+            f.write("old")
+        with open(os.path.join(self.root, "brain", "memory.md"), "w") as f:
+            f.write("an old notebook that must survive")
+        tars_start.DATA = tempfile.mkdtemp()             # his user folder
+        self.new = make_zip({"brain/tars_voice.py": "new", "brain/tars_idle.py": "added",
+                             "pi/tars/server.py": "pi code"})
+
+    def read(self, *parts):
+        with open(os.path.join(self.root, *parts)) as f:
+            return f.read()
+
+    def test_updates_when_github_has_something_new(self):
+        gh = FakeGitHub("abc123", self.new)
+        self.assertTrue(tars_start.update(fetch=gh, root=self.root))
+        self.assertEqual(self.read("brain", "tars_voice.py"), "new")
+        self.assertEqual(self.read("brain", "tars_idle.py"), "added")
+        self.assertEqual(self.read("brain", "memory.md"), "an old notebook that must survive")
+        self.assertEqual(tars_start.installed_version(), "abc123")
+        self.assertIn("abc123.zip", gh.calls[-1])           # the exact version it checked
+
+    def test_does_nothing_when_already_up_to_date(self):
+        tars_start.update(fetch=FakeGitHub("abc123", self.new), root=self.root)
+        gh = FakeGitHub("abc123", self.new)
+        self.assertFalse(tars_start.update(fetch=gh, root=self.root))
+        self.assertEqual(len(gh.calls), 1)                   # only the quick check, no download
+
+    def test_offline_starts_with_what_is_there(self):
+        self.assertFalse(tars_start.update(fetch=FakeGitHub("x", offline=True), root=self.root))
+        self.assertEqual(self.read("brain", "tars_voice.py"), "old")
+
+    def test_a_bad_download_changes_nothing(self):
+        bad = make_zip({"README.md": "not TARS"})
+        self.assertFalse(tars_start.update(fetch=FakeGitHub("def456", bad), root=self.root))
+        self.assertEqual(self.read("brain", "tars_voice.py"), "old")
+        self.assertEqual(tars_start.installed_version(), "")
+
+    def test_can_be_switched_off_but_update_bat_still_works(self):
+        open(os.path.join(tars_start.DATA, "no-auto-update"), "w").close()
+        gh = FakeGitHub("abc123", self.new)
+        self.assertFalse(tars_start.update(fetch=gh, root=self.root))
+        self.assertEqual(gh.calls, [])
+        self.assertTrue(tars_start.update(force=True, fetch=gh, root=self.root))   # Update TARS.bat
+
+
+class BatchFileTests(unittest.TestCase):
+    def test_batch_files_only_hand_over_to_python(self):
+        # The updater can overwrite a .bat while it's running; keeping them tiny and unchanged
+        # means the copy it's reading is identical.
+        brain = os.path.dirname(HERE)
+        for name, arg in (("Start TARS.bat", "chat"), ("Start TARS voice.bat", "voice"),
+                          ("Update TARS.bat", "update")):
+            with open(os.path.join(brain, name), newline="") as f:
+                text = f.read()
+            self.assertIn(f"python tars_start.py {arg}\r\n", text)
+            self.assertNotIn("\n", text.replace("\r\n", ""))   # Windows line endings
+
+
+if __name__ == "__main__":
+    unittest.main()
