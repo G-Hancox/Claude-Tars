@@ -1,0 +1,160 @@
+"""Filler words while Claude thinks: only when needed, in his mode, never twice in a row."""
+import json
+import os
+import random
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import tars_memory  # noqa: E402
+_MEM = tempfile.mkdtemp()
+tars_memory.PATH = os.path.join(_MEM, "memory.md")
+tars_memory.DIARY = os.path.join(_MEM, "diary.md")
+import tars_fillers  # noqa: E402
+from tars_fillers import Fillers, LINES  # noqa: E402
+from tars_voice import Voice  # noqa: E402
+
+
+class FakeTimer:
+    made = []
+
+    def __init__(self, delay, fn, args=()):
+        self.delay, self.fn, self.args, self.cancelled = delay, fn, args, False
+        FakeTimer.made.append(self)
+
+    def start(self):
+        pass
+
+    def cancel(self):
+        self.cancelled = True
+
+    def fire(self):
+        if not self.cancelled:
+            self.fn(*self.args)
+
+
+class Clock:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+
+def timers(delay):
+    return [t for t in FakeTimer.made if t.delay == delay]
+
+
+class FillerTests(unittest.TestCase):
+    def setUp(self):
+        FakeTimer.made = []
+        self.said, self.clock = [], Clock()
+        self.f = Fillers(self.said.append, timer=FakeTimer, now=self.clock, rand=random.Random(1))
+
+    def test_quick_answers_get_no_filler(self):
+        self.f.start({"mode": "tars", "humor": 75})
+        self.f.stop()                                   # the answer came back fast
+        for t in FakeTimer.made:
+            t.fire()
+        self.assertEqual(self.said, [])
+
+    def test_slow_answers_get_one_then_a_second(self):
+        self.f.start({"mode": "tars", "humor": 75})
+        timers(tars_fillers.FIRST_AFTER_S)[0].fire()
+        self.clock.t += 10
+        timers(tars_fillers.SECOND_AFTER_S)[0].fire()
+        self.assertEqual(len(self.said), 2)
+        tars_lines = LINES["tars"]
+        self.assertIn(self.said[0], tars_lines["wait"] + tars_lines["wait_dry"])
+        self.assertIn(self.said[1], tars_lines["long"])
+
+    def test_lines_fit_the_mode(self):
+        self.f.start({"mode": "claude", "humor": 75})
+        timers(tars_fillers.FIRST_AFTER_S)[0].fire()
+        self.assertIn(self.said[0], LINES["claude"]["wait"])
+
+    def test_dry_ones_only_with_humor_up(self):
+        self.f.persona = {"mode": "tars", "humor": 20}
+        picks = {self.f.pick("wait") for _ in range(200)}
+        self.assertFalse(picks & set(LINES["tars"]["wait_dry"]))
+        self.f.persona = {"mode": "tars", "humor": 90}
+        picks = {self.f.pick("wait") for _ in range(200)}
+        self.assertTrue(picks & set(LINES["tars"]["wait_dry"]))
+
+    def test_never_the_same_line_twice_in_a_row(self):
+        last = None
+        for _ in range(50):
+            self.f.start({"mode": "tars", "humor": 75})
+            self.clock.t += 10
+            line = timers(tars_fillers.FIRST_AFTER_S)[-1].fn("wait")
+            self.assertNotEqual(line, last)
+            last = line
+            self.f.stop()
+
+    def test_tool_lines_once_each_and_not_on_top_of_another(self):
+        self.f.start({"mode": "tars", "humor": 75})
+        self.f.tool("mcp__tars__look")
+        self.f.tool("mcp__tars__look")                  # second look: nothing new to say
+        self.clock.t += 1
+        self.f.tool("WebSearch")                         # too soon after the last line
+        self.clock.t += 5
+        self.f.tool("mcp__tars__remember")               # quiet tools say nothing
+        self.assertEqual(len(self.said), 1)
+        self.assertIn(self.said[0], LINES["tars"]["look"])
+
+
+class FakeTars:
+    url = "http://fake:8080"
+
+    def __init__(self):
+        self.p = {"mode": "tars", "honesty": 90, "humor": 75}
+        self.said = []
+
+    def persona(self, **changes):
+        self.p.update(changes)
+        return dict(self.p)
+
+    def say(self, text, emotion=None):
+        self.said.append(text)
+
+    def show(self, text, seconds=15):
+        pass
+
+    def stop(self):
+        pass
+
+
+class VoiceTests(unittest.TestCase):
+    def test_says_what_hes_doing_then_answers(self):
+        FakeTimer.made = []
+        tars = FakeTars()
+
+        def stream(cmd, cwd, env, timeout):
+            self.assertIn("stream-json", cmd)
+            yield json.dumps({"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "name": "mcp__tars__look", "input": {}}]}})
+            yield json.dumps({"type": "result", "is_error": False, "session_id": "s1",
+                              "result": "Bench is clear. Printer's still going."})
+
+        v = Voice(tars, claude_cmd="claude", run=lambda *a, **k: None, stream=stream,
+                  fillers=None)
+        v.fillers = Fillers(tars.say, timer=FakeTimer)
+        reply, _ = v.handle("What do you see?")
+        self.assertEqual(reply, "Bench is clear. Printer's still going.")
+        self.assertIn(tars.said[0], LINES["tars"]["look"])          # "Taking a look." first
+        self.assertEqual(tars.said[-1], reply)
+        self.assertTrue(all(t.cancelled for t in FakeTimer.made))    # no filler after the answer
+
+    def test_local_commands_get_no_filler(self):
+        FakeTimer.made = []
+        tars = FakeTars()
+        v = Voice(tars, claude_cmd="claude", run=lambda *a, **k: None)
+        v.fillers = Fillers(tars.say, timer=FakeTimer)
+        v.handle("stop")
+        self.assertEqual(FakeTimer.made, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

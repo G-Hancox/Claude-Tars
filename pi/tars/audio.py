@@ -89,9 +89,26 @@ class PiperVoiceEngine:
             return int(name)
         return self.speakers.get(str(name), self.speakers.get("neutral"))
 
+    CACHE_MAX_CHARS = 60      # short lines (fillers like "Stand by.") are kept, so they play at once
+    CACHE_SIZE = 64
+
     def wav(self, text, emotion=None):
-        """Speak text. With sentence_pause, each sentence is made separately and joined with
-        a gap, the way TARS leaves room between lines."""
+        """Speak text. Short lines are remembered, so repeats play straight away."""
+        key = (text, emotion or "neutral")
+        cache = self.__dict__.setdefault("_cache", {})
+        if key in cache:
+            cache[key] = cache.pop(key)          # most recently used goes to the end
+            return cache[key]
+        audio = self._wav_uncached(text, emotion)
+        if len(text) <= self.CACHE_MAX_CHARS:
+            cache[key] = audio
+            while len(cache) > self.CACHE_SIZE:
+                cache.pop(next(iter(cache)))
+        return audio
+
+    def _wav_uncached(self, text, emotion=None):
+        """With sentence_pause, each sentence is made separately and joined with a gap, the
+        way TARS leaves room between lines."""
         pause = self.sentence_pause
         if emotion and emotion != "neutral":
             pause = min(pause, 0.5)   # livelier replies: he talks a little quicker

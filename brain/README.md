@@ -116,6 +116,16 @@ empty file named `no-auto-update` in that folder.
 The Pi pulls from GitHub every time his program starts (power-on, or
 `sudo systemctl restart claude-tars`).
 
+## Filler words while he thinks
+
+In the voice program, if Claude hasn't answered within about 2 seconds, TARS says a short
+filler ("Stand by.", "Hmm, let me think."), and a second one if it's taking a long time. When
+Claude reaches for the camera or the web, he says so ("Taking a look.", "Checking."). Quick
+answers get no filler. The lines fit his mode, the drier ones come in when the humor setting is
+up, and he never says the same one twice in a row. They're in `tars_fillers.py` if you want to
+add your own. They don't use your Claude plan, and the Pi keeps short lines ready so they play
+at once.
+
 ## Idle moments: TARS on his own
 
 Every so often, with nobody talking to him, TARS wakes up, takes one look through his camera,
@@ -178,6 +188,7 @@ Claude will "see" a test pattern and walk a TARS that isn't there. Open
 - `tars_mcp.py` — the tools (an MCP server that Claude Code starts by itself)
 - `tars_voice.py` — the hands-free "Hey TARS" program (`Start TARS voice.bat`)
 - `tars_start.py` — what the .bat files run: updates the code, then starts him
+- `tars_fillers.py` — the filler lines he says while Claude thinks
 - `tars_idle.py` — idle moments: TARS doing one thing on his own now and then
 - `tars_memory.py` — his notebook (`memory.md`) and diary (`diary.md`)
 - `tars_client.py` — plain Python wrapper around TARS's web API

@@ -30,6 +30,7 @@ import sys
 import tempfile
 import time
 
+import tars_fillers
 import tars_idle
 import tars_memory
 import tars_settings
@@ -138,11 +139,36 @@ def spoken(text):
     return text
 
 
+def stream_lines(cmd, cwd, env, timeout):
+    """Run a command and hand back its output line by line as it comes."""
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8", errors="replace")
+    killer = __import__("threading").Timer(timeout, proc.kill)
+    killer.daemon = True
+    killer.start()
+    try:
+        for line in proc.stdout:
+            yield line.rstrip("\n")
+        proc.wait()
+    finally:
+        timed_out = not killer.is_alive() and proc.returncode not in (0, None) and proc.returncode < 0
+        killer.cancel()
+        if proc.poll() is None:
+            proc.kill()
+    if timed_out:
+        raise subprocess.TimeoutExpired(cmd, timeout)
+
+
 class Voice:
-    def __init__(self, tars, claude_cmd=None, run=subprocess.run, clock=time.monotonic):
+    def __init__(self, tars, claude_cmd=None, run=subprocess.run, clock=time.monotonic,
+                 stream=None, fillers=None):
         self.tars = tars
         self.claude = claude_cmd or find_claude()
         self.run = run
+        # Watch Claude work as it goes (so fillers can say "Taking a look."). Tests that hand
+        # in their own `run` get the plain one-shot call unless they hand in a stream too.
+        self.stream = stream if stream is not None else (stream_lines if run is subprocess.run else None)
+        self.fillers = fillers or tars_fillers.Fillers(self._say_filler)
         self.clock = clock
         self.session = None
         self.session_mode = None
@@ -200,9 +226,14 @@ class Voice:
         return (PERSONAS[persona["mode"]].format(**persona)
                 + "\n## Your settings\n" + tars_settings.describe(persona))
 
+    def _say_filler(self, line):
+        self.tars.say(line)
+
     def claude_once(self, prompt, system, allowed=ALLOWED, denied=DENIED, session=None,
-                    max_turns=None, timeout=CLAUDE_TIMEOUT_S, model=None, env_extra=None):
-        """Run Claude Code once. Returns (reply, None), or (None, what went wrong)."""
+                    max_turns=None, timeout=CLAUDE_TIMEOUT_S, model=None, env_extra=None,
+                    on_tool=None):
+        """Run Claude Code once. Returns (reply, None), or (None, what went wrong).
+        on_tool(name) is called as Claude reaches for each tool, when streaming is available."""
         if not self.claude:
             return None, "can't find Claude Code on this PC"
         cmd = [self.claude, "-p", prompt, "--output-format", "json",
@@ -215,15 +246,38 @@ class Voice:
             cmd += ["--max-turns", str(max_turns)]
         if model:
             cmd += ["--model", model]
-        try:
-            r = self.run(cmd, cwd=HERE, capture_output=True, text=True, encoding="utf-8",
-                         timeout=timeout, env={**os.environ, "TARS_URL": self.tars.url, **(env_extra or {})})
-        except subprocess.TimeoutExpired:
-            return None, "timed out"
-        try:
-            out = json.loads(r.stdout)
-        except ValueError:
-            return None, f"{r.stdout}\n{r.stderr}".strip() or "no reply"
+        env = {**os.environ, "TARS_URL": self.tars.url, **(env_extra or {})}
+        if on_tool and self.stream:
+            i = cmd.index("--output-format")
+            cmd[i + 1:i + 2] = ["stream-json", "--verbose"]
+            out, extra = None, []
+            try:
+                for line in self.stream(cmd, cwd=HERE, env=env, timeout=timeout):
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        extra.append(line)
+                        continue
+                    if event.get("type") == "assistant":
+                        for block in (event.get("message") or {}).get("content") or []:
+                            if isinstance(block, dict) and block.get("type") == "tool_use":
+                                on_tool(block.get("name", ""))
+                    elif event.get("type") == "result" or ("result" in event and "type" not in event):
+                        out = event
+            except subprocess.TimeoutExpired:
+                return None, "timed out"
+            if out is None:
+                return None, "\n".join(extra).strip() or "no reply"
+        else:
+            try:
+                r = self.run(cmd, cwd=HERE, capture_output=True, text=True, encoding="utf-8",
+                             timeout=timeout, env=env)
+            except subprocess.TimeoutExpired:
+                return None, "timed out"
+            try:
+                out = json.loads(r.stdout)
+            except ValueError:
+                return None, f"{r.stdout}\n{r.stderr}".strip() or "no reply"
         if out.get("is_error"):
             return None, str(out.get("result") or out.get("subtype") or "error")
         self.last_session = out.get("session_id")
@@ -239,7 +293,12 @@ class Voice:
             self.session = None
         system = (VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
                   + "\n" + tars_memory.for_prompt())
-        reply, problem = self.claude_once(text, system, session=self.session)
+        self.fillers.start(persona)
+        try:
+            reply, problem = self.claude_once(text, system, session=self.session,
+                                              on_tool=self.fillers.tool)
+        finally:
+            self.fillers.stop()
         if problem == "timed out":
             self.session = None
             return "That took too long, sorry. Try asking again.", None

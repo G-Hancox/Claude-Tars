@@ -312,7 +312,9 @@ class LiveLoopTest(unittest.TestCase):
         fake = os.path.join(tmp, "claude")
         with open(fake, "w") as f:
             f.write(f"#!{sys.executable}\nimport json,sys\njson.dump(sys.argv[1:], open({log!r}, 'w'))\n"
-                    "print(json.dumps({'is_error': False, 'result': '[joy] Hello from the test.', 'session_id': 'x'}))\n")
+                    "stream = 'stream-json' in sys.argv\n"
+                    "if stream: print(json.dumps({'type': 'assistant', 'message': {'content': [{'type': 'tool_use', 'name': 'mcp__tars__look'}]}}))\n"
+                    "print(json.dumps({'type': 'result', 'is_error': False, 'result': '[joy] Hello from the test.', 'session_id': 'x'}))\n")
         os.chmod(fake, 0o755)
         url = f"http://127.0.0.1:{port}"
         voice = None
