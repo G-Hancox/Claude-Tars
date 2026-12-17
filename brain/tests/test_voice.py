@@ -9,7 +9,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import tars_memory  # noqa: E402
-tars_memory.PATH = os.path.join(tempfile.mkdtemp(), "memory.md")   # never touch the real notes
+_MEM = tempfile.mkdtemp()
+tars_memory.PATH = os.path.join(_MEM, "memory.md")     # never touch the real notes
+tars_memory.DIARY = os.path.join(_MEM, "diary.md")     # or the real diary
 import tars_voice  # noqa: E402
 from tars_voice import Voice, split_emotion, spoken  # noqa: E402
 
@@ -176,21 +178,40 @@ class ClaudeCallTests(unittest.TestCase):
             v.handle("where were we")
             system = self.arg(self.claude.calls[0], "--append-system-prompt")
             self.assertIn("hallway not yet", system)
-            self.assertIn("Save on your own", system)
+            self.assertIn("Save to the notebook on your own", system)
+            self.assertIn("same in Claude mode and TARS mode", system)
         finally:
             tars_memory.forget("hallway")
 
     def test_conversation_continues_then_resets_on_idle_and_mode_change(self):
-        v = self.voice([ok("One.", "s1"), ok("Two.", "s2"), ok("Three.", "s3"), ok("Four.", "s4")])
+        v = self.voice([ok("One.", "s1"), ok("Two.", "s2"),
+                        ok("We tested the camera together and it worked.", "s2"),   # the wrap-up
+                        ok("Three.", "s3"), ok("Four.", "s4")])
         v.handle("first")
         v.handle("second")
         self.assertEqual(self.arg(self.claude.calls[1], "--resume"), "s1")
         self.clock.t += 11 * 60
         v.handle("much later")
-        self.assertNotIn("--resume", self.claude.calls[2])
-        self.tars.p["mode"] = "tars"
-        v.handle("now in tars mode")
+        wrap = self.claude.calls[2]                      # the finished conversation gets a diary line
+        self.assertEqual(self.arg(wrap, "--resume"), "s2")
+        self.assertIn("diary", self.arg(wrap, "-p"))
+        self.assertEqual(tars_memory.diary_recent(1)[0][18:], "We tested the camera together and it worked.")
         self.assertNotIn("--resume", self.claude.calls[3])
+        self.tars.p["mode"] = "tars"
+        v.handle("now in tars mode")                     # only one exchange before: no wrap-up
+        self.assertEqual(len(self.claude.calls), 5)
+        self.assertNotIn("--resume", self.claude.calls[4])
+
+    def test_short_or_empty_conversations_dont_get_a_diary_line(self):
+        v = self.voice([ok("Hi.", "s1"), ok("Hello again.", "s2"), ok("Yes.", "s2"), ok("NOTHING", "s2")])
+        v.handle("hi")
+        self.clock.t += 11 * 60
+        before = len(tars_memory.diary_recent(100))
+        v.handle("hello")                                # one exchange before: no wrap-up call
+        v.handle("still there?")
+        self.clock.t += 11 * 60
+        self.assertIsNone(v.wrap_up())                   # Claude said NOTHING worth keeping
+        self.assertEqual(len(tars_memory.diary_recent(100)), before)
 
     def test_persona_prompts(self):
         v = self.voice([ok("Affirmative."), ok("Sure.")])
@@ -304,7 +325,9 @@ class LiveLoopTest(unittest.TestCase):
                     import time
                     time.sleep(0.1)
             env = {**os.environ, "TARS_URL": url, "PATH": tmp + os.pathsep + os.environ["PATH"],
-                   "TARS_MEMORY_FILE": os.path.join(tmp, "memory.md")}
+                   "TARS_MEMORY_FILE": os.path.join(tmp, "memory.md"),
+                   "TARS_DIARY_FILE": os.path.join(tmp, "diary.md"),
+                   "TARS_IDLE_DIR": tmp}
             voice = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(HERE), "tars_voice.py")],
                                      env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             import time

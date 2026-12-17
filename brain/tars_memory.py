@@ -1,25 +1,43 @@
-"""TARS's notebook: things worth remembering between conversations.
+"""TARS's memory: a notebook of facts and a diary of what happened, both his own.
 
-Stored as plain text in brain/memory.md on this PC (never uploaded to GitHub), one note
-per line with the date. G can open it in Notepad to read, fix or delete anything.
+Plain text files in your user folder on this PC (never uploaded to GitHub), so a new ZIP
+download doesn't wipe them:
+  %USERPROFILE%\\.claude_tars\\memory.md   the notebook: short facts worth knowing next time
+  %USERPROFILE%\\.claude_tars\\diary.md    the diary: a line or two about each conversation and
+                                           idle moment, in his own words
+G can open either in Notepad to read, fix or delete anything. The same memory is used in
+Claude mode and TARS mode.
 """
 import datetime
 import os
-import re
+import shutil
 import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PATH = os.environ.get("TARS_MEMORY_FILE", os.path.join(HERE, "memory.md"))
+FOLDER = os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
+PATH = os.environ.get("TARS_MEMORY_FILE", os.path.join(FOLDER, "memory.md"))
+DIARY = os.environ.get("TARS_DIARY_FILE", os.path.join(FOLDER, "diary.md"))
+OLD_PATH = os.path.join(HERE, "memory.md")   # where the notebook used to live
 MAX_NOTE = 300
 MAX_NOTES = 200
+MAX_ENTRY = 400
+MAX_ENTRIES = 5000
 _lock = threading.Lock()
 
 HEADER = ("# TARS's notes\n\n"
           "Things TARS has been told or decided to remember. Edit or delete lines freely.\n\n")
 
 
+def _migrate(path):
+    """Move an old brain/memory.md into the user folder the first time it's needed."""
+    if path == PATH and not os.path.exists(path) and os.path.exists(OLD_PATH):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        shutil.copy2(OLD_PATH, path)
+
+
 def _read(path=None):
     path = path or PATH
+    _migrate(path)
     try:
         with open(path, encoding="utf-8") as f:
             return [line.rstrip("\n") for line in f if line.startswith("- ")]
@@ -29,6 +47,7 @@ def _read(path=None):
 
 def _write(notes, path=None):
     path = path or PATH
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(HEADER + "".join(n + "\n" for n in notes))
@@ -69,29 +88,94 @@ def forget(match, path=None):
     return gone
 
 
-def for_prompt(path=None, limit=6000):
-    """Notes formatted for the start of a conversation, newest kept if there are too many."""
-    lines = notes(path)
+# ---- the diary -----------------------------------------------------------------------------
+
+DIARY_HEADER = ("# TARS's diary\n\n"
+                "What happened, in his own words, a line or two at a time. Edit or delete freely.\n\n")
+
+
+def _diary_lines(path=None):
+    try:
+        with open(path or DIARY, encoding="utf-8") as f:
+            return [ln.rstrip("\n")[2:] for ln in f if ln.startswith("- ")]
+    except FileNotFoundError:
+        return []
+
+
+def diary_add(entry, path=None, now=None):
+    entry = " ".join(str(entry).split())[:MAX_ENTRY]
+    if not entry:
+        raise ValueError("nothing to write")
+    path = path or DIARY
+    stamp = (now or datetime.datetime.now()).strftime("%Y-%m-%d %H:%M")
+    with _lock:
+        lines = _diary_lines(path) + [f"{stamp}: {entry}"]
+        lines = lines[-MAX_ENTRIES:]
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(DIARY_HEADER + "".join(f"- {ln}\n" for ln in lines))
+        os.replace(tmp, path)
+    return "Written in your diary."
+
+
+def diary_recent(count=12, path=None):
+    return _diary_lines(path)[-count:]
+
+
+def diary_search(words="", last=20, path=None):
+    """Diary entries containing all these words (any order, any case), newest last."""
+    lines = _diary_lines(path)
+    want = [w for w in str(words).lower().split() if w]
+    if want:
+        lines = [ln for ln in lines if all(w in ln.lower() for w in want)]
+    return lines[-max(1, int(last)):]
+
+
+# ---- what goes into each conversation -------------------------------------------------------
+
+def _newest_within(lines, limit):
     out, size = [], 0
     for n in reversed(lines):
         size += len(n) + 3
         if size > limit:
             break
         out.append("- " + n)
-    if not out:
-        return "Your notes are empty so far."
-    return "Your notes from earlier conversations (oldest first):\n" + "\n".join(reversed(out))
+    return list(reversed(out))
+
+
+def for_prompt(path=None, limit=6000, diary_limit=2500):
+    """Notes plus the latest diary entries, for the start of a conversation."""
+    kept = _newest_within(notes(path), limit)
+    text = ("Your notes from earlier conversations (oldest first):\n" + "\n".join(kept)
+            if kept else "Your notes are empty so far.")
+    if path is None:
+        recent = _newest_within(diary_recent(40), diary_limit)
+        if recent:
+            text += ("\n\nYour latest diary entries (oldest first; read_diary() finds older ones):\n"
+                     + "\n".join(recent))
+    return text
 
 
 RULES = """
-## Your notes (memory between conversations)
+## Your memory
 
-You have a notebook that lasts between conversations: remember(), recall(), forget().
-Save on your own, without being asked, when something is worth knowing next time:
+This memory is yours, and it's the same in Claude mode and TARS mode: whoever you're being,
+keep learning and keep writing it the same way. You have two kinds:
+
+- A notebook of facts: remember(), recall(), forget().
+- A diary of what happened, in your own words: diary() to write a line or two, read_diary()
+  to look back (it can search). Write in it on your own when something happens that you'd want
+  to remember the story of: what you did together, what you noticed, what you learned, how
+  something turned out, what you want to follow up. Your latest entries are below.
+
+Save to the notebook on your own, without being asked, when something is worth knowing next time:
 - unfinished jobs and where you left off ("explored workshop and kitchen; hallway not yet")
 - facts about the house and its layout, and hazards ("stairs by the kitchen")
 - people and pets G introduces, and who's who, in the words G uses
 - G's preferences about how you act or talk
+- what you learn about the house over time from looking around: where things are, what's
+  usually where, what changed
 Don't save: passing chit-chat, things you merely saw on camera that could be private
 (mail, screens, documents, people who haven't joined in), or anything someone asks you
 not to keep. Never record sensitive personal details (health, money, and the like).

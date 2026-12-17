@@ -181,6 +181,27 @@ async def forget(about: str) -> str:
     return ("Forgot:\n" + "\n".join(f"- {g}" for g in gone)) if gone else "No note matched that."
 
 
+@mcp.tool()
+async def diary(entry: str) -> str:
+    """Write a line or two in your diary, in your own words (up to 400 characters): what
+    happened, what you noticed or learned, how something turned out, what to follow up.
+    It's dated for you. Not for private things seen on camera."""
+    try:
+        return tars_memory.diary_add(entry)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+
+
+@mcp.tool()
+async def read_diary(search: str = "", last: int = 20) -> str:
+    """Look back through your diary: the last entries, or only those containing all the
+    words in `search`."""
+    found = tars_memory.diary_search(search, last)
+    if not found:
+        return "Nothing in your diary matches that." if search else "Your diary is empty so far."
+    return "\n".join(f"- {ln}" for ln in found)
+
+
 def _transcribe(wav_bytes):
     global _whisper
     try:

@@ -136,18 +136,24 @@ gives him a topic. It's there to see what he picks when nobody's asking.
 
 Both files live in your user folder, not here, so downloading a new ZIP doesn't wipe them.
 
-## Memory between conversations
+## Memory: his notebook and his diary
 
-Claude keeps a notebook in **`brain/memory.md`** on this PC (never uploaded to GitHub). It
-saves notes on its own when something is worth knowing next time: an unfinished job and
-where it stopped, the house layout, who's who as you introduce people, and how you like
-things done. It says "Noted." when it saves. Every conversation starts with the notes.
+TARS keeps two plain-text files, his own, in your user folder (so a new ZIP doesn't wipe them):
 
-- "Remember that the printer is on the left bench." / "What do you remember?" /
-  "Forget the printer note."
-- Open `memory.md` in Notepad any time to read, fix or delete notes.
+- `%USERPROFILE%\.claude_tars\memory.md`: **the notebook**, short facts worth knowing next
+  time (unfinished jobs, the house, who's who, how you like him to act).
+- `%USERPROFILE%\.claude_tars\diary.md`: **the diary**, a line or two at a time about what
+  happened, in his own words.
 
-For things you want it to always know without saying them, add lines to `CLAUDE.md`.
+He writes both on his own, in Claude mode and TARS mode alike: it's one memory. When a voice
+conversation goes quiet for 10 minutes, he writes a diary line about it (only for real
+conversations of two or more exchanges, since that's an extra Claude call). Idle moments can
+write to both too. Each conversation starts with his notes and his latest diary entries;
+older entries he can search with read_diary().
+
+Open either file in Notepad to read, fix or delete anything. If you had an older
+`brain\memory.md`, it moves into the user folder by itself the first time he starts, as long
+as it's in the brain folder you run from.
 
 ## Try it with no robot
 
@@ -161,7 +167,7 @@ Claude will "see" a test pattern and walk a TARS that isn't there. Open
 - `tars_mcp.py` — the tools (an MCP server that Claude Code starts by itself)
 - `tars_voice.py` — the hands-free "Hey TARS" program (`Start TARS voice.bat`)
 - `tars_idle.py` — idle moments: TARS doing one thing on his own now and then
-- `tars_memory.py` — the notebook (`memory.md`)
+- `tars_memory.py` — his notebook (`memory.md`) and diary (`diary.md`)
 - `tars_client.py` — plain Python wrapper around TARS's web API
 - `.mcp.json` — tells Claude Code how to start the tools
 - `CLAUDE.md` — moving and talking rules Claude reads when started in this folder

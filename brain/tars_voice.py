@@ -16,7 +16,8 @@ Handled here without asking Claude (fast, and free):
 
 Try one idle moment right now:   python tars_voice.py --idle-now
 
-Claude keeps notes between conversations in brain/memory.md (see tars_memory.py).
+TARS keeps a notebook and a diary in your user folder (see tars_memory.py); after each real
+conversation he writes a line or two about it in the diary.
 
 Voice turns can't touch files or run commands on this PC: only TARS's tools and web search.
 """
@@ -39,7 +40,10 @@ SESSION_IDLE_S = 10 * 60          # a pause longer than this starts a fresh conv
 CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,"
-           "WebSearch,WebFetch")
+           "mcp__tars__diary,mcp__tars__read_diary,WebSearch,WebFetch")
+WRAP_UP = ("This conversation is over. Write one or two short lines for your diary about it, in your "
+           "own words: what happened, anything you learned, anything to follow up. Reply with just "
+           "the entry, or the single word NOTHING if there's truly nothing worth keeping.")
 DENIED = "Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,mcp__tars__say,mcp__tars__listen,mcp__tars__shut_down"
 EMOTIONS = ("anger", "curiosity", "fear", "joy", "love", "neutral", "sadness", "surprise")
 # Whisper sometimes "hears" these in silence or noise
@@ -147,6 +151,7 @@ class Voice:
         self.idle = None             # tars_idle.Idle, set by main()
         self.last_handled = -1e9     # when someone last talked to TARS through this program
         self.last_session = None
+        self.turns = 0               # exchanges with Claude in the current conversation
 
     # -- things handled locally --------------------------------------------------------------
     def local_command(self, text):
@@ -230,6 +235,7 @@ class Voice:
         persona = self.tars.persona()
         now = self.clock()
         if self.session_mode != persona["mode"] or now - self.last_turn > SESSION_IDLE_S:
+            self.wrap_up()
             self.session = None
         system = (VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
                   + "\n" + tars_memory.for_prompt())
@@ -246,8 +252,30 @@ class Voice:
         self.session = self.last_session
         self.session_mode = persona["mode"]
         self.last_turn = now
+        self.turns += 1
         reply, emotion = split_emotion(reply)
         return spoken(reply) or "Hmm.", emotion
+
+    def wrap_up(self):
+        """When a conversation ends, TARS writes a line or two about it in his diary, so he
+        remembers the big picture and not only the notes he chose to save. Only for real
+        conversations (two or more exchanges), since each one is a Claude call."""
+        session, turns, self.turns = self.session, self.turns, 0
+        if not session or turns < 2:
+            return None
+        try:
+            persona = self.tars.persona()
+        except TarsError:
+            persona = {"mode": self.session_mode or "claude", "honesty": 90, "humor": 75}
+        reply, problem = self.claude_once(WRAP_UP, self.persona_prompt(persona) + "\n" + tars_memory.RULES,
+                                          allowed="mcp__tars__recall", session=session, max_turns=2)
+        self.session = None
+        if problem or not reply or reply.strip().upper().strip(".") == "NOTHING":
+            return None
+        entry = spoken(reply)
+        tars_memory.diary_add(entry)
+        print(f"(diary: {entry})", flush=True)
+        return entry
 
     def handle(self, text):
         self.last_handled = self.clock()
@@ -308,6 +336,8 @@ def main(argv=None):
             num, kind, payload = tars.next_heard(after, wait=25)
             if kind is None:
                 after = num   # latest on TARS (also catches up if TARS was restarted)
+                if voice.session and voice.clock() - voice.last_turn > SESSION_IDLE_S:
+                    voice.wrap_up()          # the conversation went quiet: diary it
                 voice.idle.tick(last_voice_turn_s_ago=voice.clock() - voice.last_handled)
                 continue
             after = num

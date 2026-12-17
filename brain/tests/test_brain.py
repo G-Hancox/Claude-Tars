@@ -81,7 +81,8 @@ class ToolTests(unittest.TestCase):
             params = StdioServerParameters(command=sys.executable,
                                            args=[os.path.join(BRAIN, "tars_mcp.py")],
                                            env={**os.environ, "TARS_URL": url,
-                                                "TARS_MEMORY_FILE": os.path.join(MEMDIR, "memory.md")})
+                                                "TARS_MEMORY_FILE": os.path.join(MEMDIR, "memory.md"),
+                                                "TARS_DIARY_FILE": os.path.join(MEMDIR, "diary.md")})
             async with stdio_client(params) as (read, write):
                 async with ClientSession(read, write) as session:
                     await session.initialize()
@@ -100,7 +101,7 @@ class ToolTests(unittest.TestCase):
             ("stop", {}),
             ("listen", {"seconds": 1}),
         )
-        self.assertEqual(tools, {"look", "list_moves", "shut_down", "move", "stop", "say", "show", "listen", "personality",
+        self.assertEqual(tools, {"look", "list_moves", "shut_down", "diary", "read_diary", "move", "stop", "say", "show", "listen", "personality",
                                  "remember", "recall", "forget"})
         look, moves, turn, bad, say, show, stop, listen = r
         self.assertIn("Showing on screen", show.content[0].text)

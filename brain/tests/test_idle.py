@@ -10,7 +10,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import tars_memory  # noqa: E402
-tars_memory.PATH = os.path.join(tempfile.mkdtemp(), "memory.md")   # never touch the real notes
+_MEM = tempfile.mkdtemp()
+tars_memory.PATH = os.path.join(_MEM, "memory.md")     # never touch the real notes
+tars_memory.DIARY = os.path.join(_MEM, "diary.md")
 import tars_idle  # noqa: E402
 from tars_idle import Idle, parse_choice, in_quiet_hours  # noqa: E402
 from tars_voice import Voice  # noqa: E402
@@ -195,13 +197,16 @@ class MomentTests(Base):
         self.assertIn("| showed: 12:04 |", log[1])
         self.assertRegex(log[2], r"^\d{4}-\d\d-\d\d \d\d:\d\d \| nothing \| why: Nothing needed saying\.$")
 
-    def test_claude_gets_only_one_look_and_no_other_tools(self):
+    def test_claude_gets_a_look_and_his_memory_but_no_other_tools(self):
         idle = self.make(answer("nothing"))
         self.fire(idle)
         cmd, kw = self.claude.calls[0]
-        allowed = cmd[cmd.index("--allowedTools") + 1]
+        allowed = cmd[cmd.index("--allowedTools") + 1].split(",")
         denied = cmd[cmd.index("--disallowedTools") + 1].split(",")
-        self.assertEqual(allowed, "mcp__tars__look")
+        self.assertIn("mcp__tars__look", allowed)
+        self.assertIn("mcp__tars__diary", allowed)          # he can keep what he notices
+        for tool in ("mcp__tars__move", "mcp__tars__say", "mcp__tars__show", "Bash", "WebSearch"):
+            self.assertNotIn(tool, allowed)
         for tool in ("mcp__tars__move", "mcp__tars__say", "mcp__tars__show", "Bash", "WebSearch"):
             self.assertIn(tool, denied)
         self.assertEqual(kw["env"]["TARS_IDLE"], "1")         # his own look doesn't count as "use"
