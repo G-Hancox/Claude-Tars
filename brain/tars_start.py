@@ -191,6 +191,7 @@ def find_claude():
 # ---- small PC settings (%USERPROFILE%\.claude_tars\settings.json) ----------------------------
 
 SETTINGS = {"open_chat_on_power_on": True,        # open the chat window when he's switched on
+            "voice_model": "",   # "sonnet" or "haiku" for quicker replies; blank: Claude Code's default
             # The chat window shows the transcript now, so the old separate window stays shut.
             "open_transcript_window_on_power_on": False}
 

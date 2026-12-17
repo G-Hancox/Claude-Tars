@@ -71,6 +71,9 @@ What you say is turned into speech by the robot, so:
 - You can look() through the robot's camera whenever you're curious, not only when asked:
   it switches on for the picture. And you can move() it. Look before you move. Keep moves
   short and only move when asked or clearly needed. If anything seems unsafe, stop().
+- Your notes, diary and settings are already given to you below, so don't call recall() or
+  personality() just to get started: answer straight away. Use them only to look something up
+  or change a setting.
 - If G asks to change your humor or honesty setting or your mode, however he phrases it,
   use personality() and confirm with the exact line it gives you, e.g.
   "Humor level, 90 percent. Confirmed."
@@ -128,6 +131,16 @@ def find_claude():
         return found
     local = os.path.join(os.path.expanduser("~"), ".local", "bin", "claude.exe")
     return local if os.path.exists(local) else None
+
+
+def voice_model():
+    """Which Claude model answers out loud and in the chat window: "voice_model" in
+    settings.json ("sonnet", "haiku", "opus"), or blank for Claude Code's own default."""
+    try:
+        import tars_start
+        return (tars_start.load_settings().get("voice_model") or "").strip() or None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def split_emotion(reply):
@@ -306,6 +319,7 @@ class Voice:
             i = cmd.index("--output-format")
             cmd[i + 1:i + 2] = ["stream-json", "--verbose"]
             out, extra = None, []
+            t0, ready, model, tools = time.monotonic(), None, None, []
             try:
                 for line in self.stream(cmd, cwd=HERE, env=env, timeout=timeout):
                     try:
@@ -313,14 +327,23 @@ class Voice:
                     except ValueError:
                         extra.append(line)
                         continue
+                    if event.get("type") == "system" and ready is None:
+                        ready, model = time.monotonic() - t0, event.get("model")
                     if event.get("type") == "assistant":
                         for block in (event.get("message") or {}).get("content") or []:
                             if isinstance(block, dict) and block.get("type") == "tool_use":
-                                on_tool(block.get("name", ""))
+                                name = block.get("name", "")
+                                tools.append(f"{name.replace('mcp__tars__', '')} @{time.monotonic() - t0:.1f}s")
+                                on_tool(name)
                     elif event.get("type") == "result" or ("result" in event and "type" not in event):
                         out = event
             except subprocess.TimeoutExpired:
                 return None, "timed out"
+            total = time.monotonic() - t0
+            self.last_timing = {"total_s": round(total, 1), "start_s": round(ready or 0, 1),
+                                "model": model, "tools": tools}
+            print(f"[timing] {total:.1f} s in all: Claude Code started in {ready or 0:.1f} s"
+                  f" ({model or 'model ?'}); tools: {', '.join(tools) or 'none'}", flush=True)
             if out is None:
                 return None, "\n".join(extra).strip() or "no reply"
         else:
@@ -353,7 +376,7 @@ class Voice:
         self.thinking = True
         try:
             reply, problem = self.claude_once(text, system, session=self.session,
-                                              on_tool=self.fillers.tool)
+                                              on_tool=self.fillers.tool, model=voice_model())
         finally:
             self.thinking = False
             self.fillers.stop()
