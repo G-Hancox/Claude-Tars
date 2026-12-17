@@ -124,9 +124,13 @@ Click it for his controls:
 
 - **Talk to TARS** (opens the chat window) and **Open the phone page**
 - **Sleep** / **Wake up**, **Restart TARS** (which also updates the Pi), **Shut TARS down...**
-- **Idle moments** on/off, **Tidy his memory now**
+- **Idle moments** on/off, **Open the chat when he's switched on** on/off, **Tidy his memory now**
 - **Update the PC brain now**, **Restart the PC brain**, **Open the log**, **Open his memory folder**
 - **Quit until next login**
+
+When you switch his body on, the chat window opens on the PC by itself (only one: if it's
+already open, it isn't opened again). He's already said hello out loud, so the window just
+waits for you to type. Untick it in the tray menu if you'd rather it didn't.
 
 The first time, it installs the small `pystray` package for itself. To keep the icon visible
 all the time, drag it from the ^ area down onto the taskbar.

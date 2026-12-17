@@ -161,3 +161,29 @@ class AlwaysRunningTests(unittest.TestCase):
         self.assertIn("TARS.lnk", script)
         self.assertIn("always", script)
         self.assertEqual(started[0][-1], "always")
+
+
+class ChatWindowTests(unittest.TestCase):
+    def setUp(self):
+        tars_start.DATA = tempfile.mkdtemp()
+        self.real_name = tars_start.os.name
+
+    def test_opens_once_and_not_on_top_of_an_open_one(self):
+        if os.name != "nt":
+            tars_start.os.name = "nt"                 # pretend, just for the launch decision
+        opened = []
+        try:
+            self.assertTrue(tars_start.open_chat_window(popen=lambda cmd, **kw: opened.append(cmd)))
+            self.assertIn("chat-quiet", opened[0])
+            with open(os.path.join(tars_start.DATA, "chat.pid"), "w") as f:
+                f.write(str(os.getpid()))             # a chat window that's still open
+            tars_start.pid_alive = lambda pid: True
+            self.assertFalse(tars_start.open_chat_window(popen=lambda cmd, **kw: opened.append(cmd)))
+            self.assertEqual(len(opened), 1)
+        finally:
+            tars_start.os.name = self.real_name
+
+    def test_setting_defaults_on_and_can_be_turned_off(self):
+        self.assertTrue(tars_start.load_settings()["open_chat_on_power_on"])
+        tars_start.save_settings({"open_chat_on_power_on": False})
+        self.assertFalse(tars_start.load_settings()["open_chat_on_power_on"])

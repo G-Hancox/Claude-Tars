@@ -4,7 +4,7 @@ The little light on the icon shows how he is: green awake, blue asleep, grey swi
 Right-click (or left-click) it for:
   Talk to TARS (chat window) · Open the phone page
   Sleep / Wake up · Restart TARS (also updates the Pi) · Shut TARS down...
-  Idle moments on/off · Tidy his memory now
+  Idle moments on/off · Open the chat when he's switched on · Tidy his memory now
   Update the PC brain now · Restart the PC brain
   Open the log · Open his memory folder · Quit until next login
 
@@ -152,8 +152,19 @@ class TrayState:
             self.message = f"couldn't: {e}"
 
     def chat(self):
-        if os.name == "nt":
-            subprocess.Popen(["cmd", "/c", "start", "", os.path.join(HERE, "Start TARS.bat")], cwd=HERE)
+        import tars_start
+        if not tars_start.open_chat_window():
+            self.message = "the chat window's already open"
+
+    def chat_on_power_on(self):
+        import tars_start
+        return bool(tars_start.load_settings()["open_chat_on_power_on"])
+
+    def toggle_chat_on_power_on(self):
+        import tars_start
+        on = not self.chat_on_power_on()
+        tars_start.save_settings({"open_chat_on_power_on": on})
+        self.message = "chat window " + ("opens" if on else "won't open") + " when he's switched on"
 
     def phone_page(self):
         webbrowser.open(self.tars.url)
@@ -245,6 +256,8 @@ def run_tray(pystray, state, brain):
         Item("Shut TARS down...", act(state.shut_down), enabled=lambda item: state.on),
         Menu.SEPARATOR,
         Item("Idle moments", act(state.toggle_idle), checked=lambda item: state.idle_enabled()),
+        Item("Open the chat when he's switched on", act(state.toggle_chat_on_power_on),
+             checked=lambda item: state.chat_on_power_on()),
         Item("Tidy his memory now", act(state.tidy_memory)),
         Menu.SEPARATOR,
         Item("Update the PC brain now", act(state.update_brain)),

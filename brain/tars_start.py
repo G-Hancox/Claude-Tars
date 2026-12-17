@@ -124,7 +124,82 @@ def find_claude():
     return local if os.path.exists(local) else None
 
 
-def start_chat():
+# ---- small PC settings (%USERPROFILE%\.claude_tars\settings.json) ----------------------------
+
+SETTINGS = {"open_chat_on_power_on": True}   # open the chat window when he's switched on
+
+
+def load_settings():
+    out = dict(SETTINGS)
+    try:
+        with open(os.path.join(DATA, "settings.json"), encoding="utf-8") as f:
+            out.update({k: v for k, v in json.load(f).items() if k in SETTINGS})
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def save_settings(values):
+    os.makedirs(DATA, exist_ok=True)
+    with open(os.path.join(DATA, "settings.json"), "w", encoding="utf-8") as f:
+        json.dump({**load_settings(), **values}, f, indent=2)
+
+
+# ---- the chat window ---------------------------------------------------------------------------
+
+def _chat_pid_file():
+    return os.path.join(DATA, "chat.pid")
+
+
+def pid_alive(pid):
+    if os.name == "nt":
+        import ctypes
+        h = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid))   # query limited info
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code))
+        ctypes.windll.kernel32.CloseHandle(h)
+        return bool(ok) and code.value == 259                              # STILL_ACTIVE
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def chat_open():
+    """True if a TARS chat window is already open."""
+    try:
+        with open(_chat_pid_file(), encoding="utf-8") as f:
+            return pid_alive(f.read().strip())
+    except (OSError, ValueError):
+        return False
+
+
+def console_python():
+    """python.exe, which gets a window (the background brain itself runs as pythonw.exe)."""
+    exe = sys.executable
+    if exe.lower().endswith("pythonw.exe"):
+        candidate = exe[:-len("pythonw.exe")] + "python.exe"
+        if os.path.exists(candidate):
+            return candidate
+    return exe
+
+
+def open_chat_window(popen=subprocess.Popen, force=False):
+    """Open the chat window, unless one's already open. Its greeting is left to the brain,
+    which has already said hello out loud."""
+    if not force and chat_open():
+        return False
+    if os.name != "nt":
+        return False
+    popen(["cmd", "/c", "start", "Claude TARS", console_python(),
+           os.path.abspath(__file__), "chat-quiet"], cwd=HERE)
+    return True
+
+
+def start_chat(greet=True):
     if subprocess.call([sys.executable, os.path.join(HERE, "tars_mcp.py"), "--check"]) != 0:
         print("\nCan't reach TARS. Is it switched on and on the same Wi-Fi?")
         return 1
@@ -133,7 +208,16 @@ def start_chat():
         print("Can't find Claude Code. Install it first (see brain/README.md).")
         return 1
     print()
-    return subprocess.call([claude, HELLO], cwd=HERE)
+    os.makedirs(DATA, exist_ok=True)
+    with open(_chat_pid_file(), "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+    try:
+        return subprocess.call([claude, HELLO] if greet else [claude], cwd=HERE)
+    finally:
+        try:
+            os.remove(_chat_pid_file())
+        except OSError:
+            pass
 
 
 LOG_MAX = 2_000_000
@@ -288,6 +372,10 @@ def main(argv=None):
     if what == "update":
         update(force=True)
         return 0
+    if what == "chat-quiet":
+        # Opened by the background brain when he's switched on: it already updated, set
+        # TARS mode and said hello, so just open the window.
+        return start_chat(greet=False)
     if what in ("dream", "dream-if-due"):
         return dream(only_if_due=what == "dream-if-due")
     if what == "always":

@@ -487,6 +487,12 @@ def main(argv=None):
                 tars.persona(mode="tars")              # every power-on starts in TARS mode
             except TarsError:
                 pass
+            try:
+                import tars_start
+                if tars_start.load_settings()["open_chat_on_power_on"]:
+                    tars_start.open_chat_window()      # the chat window opens with him
+            except Exception as e:  # noqa: BLE001 - no window is no reason to stop
+                print(f"(Couldn't open the chat window: {e})", flush=True)
         print(f"Ready. Say \"Hey TARS\", or type in \"Ask something\" on the phone page. Ctrl+C to quit.\n"
               f"Mode: {tars.persona()['mode']}.  {voice.idle.status_line()}", flush=True)
         if "--no-greeting" not in argv:
