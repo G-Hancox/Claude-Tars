@@ -38,6 +38,8 @@ class Transcript:
 
     def after(self, after, wait=0.0, limit=100):
         with self._cond:
+            if after >= self._next:     # the PC kept its place across a Pi restart: start over
+                after = 0
             def newer():
                 return [i for i in self._items if i["id"] > after]
             found = newer()

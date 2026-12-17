@@ -872,3 +872,23 @@ class HeardServerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AfterAPiRestartTests(unittest.TestCase):
+    """The PC keeps its place ("after 57") when the Pi restarts and counts from 1 again:
+    the first things said after the restart must still reach it."""
+
+    def test_heard(self):
+        from tars.wake import Heard
+        h = Heard()
+        h.add("hello again", "text")                     # message 1 on the fresh Pi
+        self.assertEqual(h.wait_after(57, 0), (1, "text", "hello again"))
+        self.assertIsNone(h.wait_after(1, 0))
+        self.assertIsNone(h.wait_after(10**9, 0))       # "skip to now" still skips
+
+    def test_transcript(self):
+        from tars.transcript import Transcript
+        t = Transcript()
+        t.add("TARS", "Back online.", "said")
+        self.assertEqual([i["text"] for i in t.after(500)], ["Back online."])
+        self.assertEqual(t.after(1), [])

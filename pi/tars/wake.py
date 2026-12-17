@@ -241,8 +241,13 @@ class Heard:
             return self._next - 1
 
     def wait_after(self, after, timeout):
-        """Oldest item newer than `after`, waiting up to `timeout` s. None if nothing."""
+        """Oldest item newer than `after`, waiting up to `timeout` s. None if nothing.
+        An `after` beyond anything we've had means the Pi restarted (it counts from 1 again)
+        while the PC kept its place: start from the beginning, so nothing new is skipped.
+        (The PC asks for "after 10**9" to mean "skip to now", so that's left alone.)"""
         with self._cond:
+            if self._next <= after < 10**9:
+                after = 0
             def find():
                 return next((item for item in self._items if item[0] > after), None)
             found = find()
