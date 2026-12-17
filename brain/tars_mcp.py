@@ -204,6 +204,28 @@ async def read_diary(search: str = "", last: int = 20) -> str:
 
 
 @mcp.tool()
+async def sensors() -> str:
+    """Your distance and tilt sensors, if they're fitted: how far the floor just ahead is (an
+    edge reads far or nothing), anything in front, and how far you're leaning. Forward moves
+    are refused or stopped by the Pi itself at an edge, an obstacle or a fall."""
+    st = (await _call(tars.status)).get("sensors")
+    if not st:
+        return "No sensors fitted yet: judge edges and distance from photos, and stay well back."
+    if not st.get("calibrated"):
+        return "Sensors are fitted but not calibrated yet (python3 -m tars.calibrate sensors on the Pi)."
+    parts = [f"floor ahead: {st['floor_mm']} mm" if st.get("floor_mm") is not None else "floor ahead: nothing seen",
+             f"in front: {st['ahead_mm']} mm" if st.get("ahead_mm") is not None else "in front: clear",
+             f"tilt: {st['tilt_deg']} degrees" if st.get("tilt_deg") is not None else "tilt: unknown"]
+    if st.get("edge"):
+        parts.append("EDGE AHEAD")
+    if st.get("fallen"):
+        parts.append("TIPPED OVER")
+    if st.get("stopped_for"):
+        parts.append(f"last stopped because: {st['stopped_for']}")
+    return "; ".join(parts)
+
+
+@mcp.tool()
 async def fillers() -> str:
     """Your filler lines: what you say while you're thinking (wait; wait_dry, which only comes
     in with the humor up; long, if it's taking a while) or reaching for a tool (look, web,

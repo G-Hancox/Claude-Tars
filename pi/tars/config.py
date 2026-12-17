@@ -56,6 +56,12 @@ class Config:
     camera_fps: int = 15
     camera_hflip: bool = False
     camera_vflip: bool = False
+    # Distance and tilt sensors (see sensors.py). Off until they're fitted and calibrated.
+    sensors_enabled: bool = False
+    vl53_xshut_gpio: int = 17        # the floor sensor's XSHUT pin
+    edge_drop_mm: int = 60           # floor this much further than normal = an edge
+    obstacle_mm: int = 120           # anything closer ahead blocks forward moves
+    fall_deg: int = 35               # leaning more than this = tipped over
     # Sleep mode: camera off, screen dark, servos limp, still listening for "Hey TARS".
     sleep_after_minutes: int = 30    # fall asleep after this long unused; 0 = never
 
@@ -129,6 +135,8 @@ def load(path=None):
         raise ValueError("voice_steadiness must be between 0 and 1")
     if not isinstance(cfg.voice_sentence_pause, (int, float)) or not 0 <= cfg.voice_sentence_pause <= 2:
         raise ValueError("voice_sentence_pause must be 0 to 2 seconds")
+    if not (20 <= cfg.edge_drop_mm <= 500 and 30 <= cfg.obstacle_mm <= 1000 and 10 <= cfg.fall_deg <= 80):
+        raise ValueError("edge_drop_mm 20-500, obstacle_mm 30-1000, fall_deg 10-80")
     if cfg.sleep_after_minutes < 0:
         raise ValueError("sleep_after_minutes must be 0 (never) or more")
     if cfg.display_rotate not in (0, 90, 180, 270):

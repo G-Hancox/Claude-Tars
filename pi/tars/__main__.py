@@ -115,6 +115,25 @@ def main():
             print("Restarting (and pulling any updates).", flush=True)
             os._exit(75)
 
+    sensors = None
+    if cfg.sensors_enabled or mock:
+        from .sensors import MockSensors, MPU6050, RangeSensors, Sensors
+
+        def start_sensors():
+            if mock:
+                fake = MockSensors()
+                ranges = tilt = fake
+            else:
+                ranges = optional("Distance sensors", lambda: RangeSensors(cfg.vl53_xshut_gpio))
+                tilt = optional("Tilt sensor", lambda: MPU6050(cfg.i2c_bus))
+            s = Sensors(ranges, tilt, legs=legs, speaker=speaker, edge_drop_mm=cfg.edge_drop_mm,
+                        obstacle_mm=cfg.obstacle_mm, fall_deg=cfg.fall_deg)
+            if not mock and ranges and s.floor_ref is None:
+                print("Sensors aren't calibrated yet: python3 -m tars.calibrate sensors")
+            s.start()
+            return s
+        sensors = optional("Sensors", start_sensors)
+
     from .sleep import Sleeper
     sleeper = Sleeper(legs, camera=camera, display=display, sleep_after_minutes=cfg.sleep_after_minutes,
                       busy=lambda: bool(legs.busy() or (speaker and speaker.status()["speaking"])
@@ -123,7 +142,8 @@ def main():
         listener.on_wake = sleeper.wake          # "Hey TARS" wakes him
     server = make_server(legs, cfg.host, cfg.port, camera=camera, speaker=speaker, mic=mic,
                          display=display, heard=heard, persona=persona, listener=listener,
-                         power_off=power_off, sleeper=sleeper, restart=None if mock else restart)
+                         power_off=power_off, sleeper=sleeper, restart=None if mock else restart,
+                         sensors=sensors)
     sleeper.unused_for = server.unused_for
     if cfg.sleep_after_minutes:
         sleeper.start()

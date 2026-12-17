@@ -197,6 +197,32 @@ The defaults are TARS-AI V3's, so a well-assembled build may only need small cha
 TARS-AI [calibration video](https://www.youtube.com/watch?v=We_4mcOO7hI&t=20s) uses the
 same units.
 
+## Distance and tilt sensors (optional, recommended before walking)
+
+Two VL53L0X laser distance sensors and an MPU-6050 tilt sensor, all on the same I2C pins as
+the servo board (3.3V, GND, SDA pin 3, SCL pin 5):
+
+| Sensor | Points | Extra wire |
+|---|---|---|
+| VL53L0X "floor" | down at the floor just ahead (about 45°) | **XSHUT → GPIO 17 (pin 11)** |
+| VL53L0X "ahead" | straight forward | none |
+| MPU-6050 | anywhere on the body, fixed | none |
+
+What they do:
+- **Edge ahead** (the floor drops away or isn't seen): forward moves won't start, and stop if
+  one's under way. Turning and backing up still work.
+- **Something within 12 cm ahead:** forward moves are refused the same way.
+- **Tipped over** (leaning more than 35° for half a second): everything stops, the servos go
+  limp, and he says so once.
+
+Setup:
+```
+~/tars-venv/bin/pip install adafruit-circuitpython-vl53l0x adafruit-blinka
+```
+Set `"sensors_enabled": true` in `tars.json`, then stand him upright on a flat floor and run
+`python3 -m tars.calibrate sensors`, then `sudo systemctl restart claude-tars`.
+`edge_drop_mm`, `obstacle_mm` and `fall_deg` in `tars.json` adjust how cautious he is.
+
 ## Running it
 
 ```bash

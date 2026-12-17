@@ -1,4 +1,4 @@
-"""Servo setup and calibration for the TARS legs.
+"""Servo setup and calibration for the TARS legs (and the sensors, once fitted).
 
   python3 -m tars.calibrate preset
       Hold all four leg servos at the assembly position while you fit the servo
@@ -8,6 +8,10 @@
       Move one servo by hand. Type a value from 0 to 600 and press Enter.
       Enter alone goes back to the assembly position. q quits (servo goes limp).
       Note the values for each end of the joint's travel and put them in tars.json.
+
+  python3 -m tars.calibrate sensors
+      Once the distance and tilt sensors are fitted: stand TARS upright on a flat floor and
+      it records the normal floor distance and which way is up.
 
 Values are TARS-AI servo units (0-600 = 500-2500 microseconds), the same units the
 TARS-AI calibration video and config.ini use.
@@ -28,8 +32,22 @@ LIMITS = {
 }
 
 
+def calibrate_sensors(cfg):
+    """Stand TARS upright on a flat floor, then run: python3 -m tars.calibrate sensors"""
+    from .sensors import MPU6050, RangeSensors, Sensors
+    print("Stand TARS upright on a flat floor, nothing in front of him, then press Enter.")
+    input()
+    s = Sensors(RangeSensors(cfg.vl53_xshut_gpio), MPU6050(cfg.i2c_bus))
+    cal = s.calibrate()
+    print(f"Saved: floor at {cal.get('floor_mm')} mm, upright = {cal.get('up')}. "
+          "Restart TARS to use it: sudo systemctl restart claude-tars")
+    return 0
+
+
 def main():
     args = sys.argv[1:]
+    if args and args[0] == "sensors":
+        return calibrate_sensors(config_mod.load(args[1] if len(args) > 1 else None))
     if not args or args[0] not in ("preset", *JOINTS):
         print(__doc__)
         return 1

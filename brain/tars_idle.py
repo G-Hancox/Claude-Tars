@@ -38,7 +38,7 @@ NOTES_SHOWN = 5               # how many past idle moments he's reminded of
 SHOW_SECONDS = 60
 CLAUDE_TIMEOUT_S = 180
 # One look, plus his own memory. Saying or showing is done by this program, once.
-ALLOWED = ("mcp__tars__look,mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,"
+ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
            "mcp__tars__drop_filler")
 DENIED = ("Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,WebSearch,WebFetch,Task,"

@@ -58,7 +58,7 @@ def _number(data, key, default=0.0):
 
 def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=None, display=None,
                 heard=None, persona=None, listener=None, power_off=None, sleeper=None,
-                restart=None):
+                restart=None, sensors=None):
     token = token if token is not None else os.environ.get("TARS_TOKEN") or None
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
@@ -85,6 +85,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                          or (listener and listener.capturing)),
             "unused_for_s": round(time.monotonic() - last_use[0]),
             "asleep": bool(sleeper and sleeper.asleep),
+            "sensors": sensors.status() if sensors else None,
         }
 
     moves_list = [{"name": n, "about": m["about"], "travels": n in TRAVEL} for n, m in MOVES.items()]
@@ -292,6 +293,9 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             times = _number(data, "times", 1)
             if times != int(times):
                 raise BadRequest("times must be a whole number")
+            why_not = sensors.blocked(name) if sensors else None
+            if why_not:
+                return self._send(409, {"error": f"Not moving: {why_not}."})
             started = legs.start(name, int(times))
             self._send(202, {"started": started, "times": int(times)})
 
