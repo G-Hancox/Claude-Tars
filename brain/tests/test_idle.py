@@ -99,13 +99,13 @@ class Base(unittest.TestCase):
 
 
 class TimerTests(Base):
-    def test_off_by_default_and_writes_a_settings_file(self):
+    def test_on_by_default_and_writes_a_settings_file(self):
         idle = Idle(self.tars, Voice(self.tars, claude_cmd="claude", run=FakeClaude()),
                     now=self.now, rand=self.rand)
-        self.assertFalse(idle.settings["enabled"])
-        self.assertFalse(json.load(open(os.path.join(self.folder, "idle.json")))["enabled"])
-        self.assertIsNone(idle.tick())
-        self.assertIsNone(idle.next_at)
+        self.assertTrue(idle.settings["enabled"])
+        self.assertTrue(json.load(open(os.path.join(self.folder, "idle.json")))["enabled"])
+        self.assertIsNone(idle.tick())          # first tick just starts the random timer
+        self.assertIsNotNone(idle.next_at)
 
     def test_each_wait_is_random_between_min_and_max(self):
         import random

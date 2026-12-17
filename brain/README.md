@@ -111,7 +111,8 @@ Every so often, with nobody talking to him, TARS wakes up, takes one look throug
 and does one thing: says something, puts something on his screen, or nothing at all. Nobody
 gives him a topic. It's there to see what he picks when nobody's asking.
 
-- **On and off:** "Hey TARS, idle moments on" (or "off"). It starts **off**.
+- **Always on.** Nothing to switch on. If you ever need quiet, "Hey TARS, idle moments off"
+  mutes them ("on" brings them back).
 - **Only while the voice program runs** (`Start TARS voice.bat`).
 - **When:** after a random wait, picked again after every idle moment (45 minutes to 3 hours to
   start with). Never in quiet hours (9 PM to 8 AM), never while he's listening, talking or

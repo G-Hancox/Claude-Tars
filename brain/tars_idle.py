@@ -3,7 +3,7 @@ one look around, and does one thing: says something, puts something on his scree
 nothing at all. The point is to see what he picks when nobody asked him anything.
 
 Runs inside the voice program (tars_voice.py), so it only happens while that's running.
-Off until G turns it on: "Hey TARS, idle moments on" (or "off"), or in the settings file.
+On from the start. "Hey TARS, idle moments off" mutes them if ever needed ("on" brings them back).
 
 Settings and the log live in your user folder, so a new ZIP download doesn't wipe them:
   %USERPROFILE%\\.claude_tars\\idle.json      the settings (edit with Notepad)
@@ -24,7 +24,7 @@ from tars_client import TarsError
 
 FOLDER = os.environ.get("TARS_IDLE_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
 DEFAULTS = {
-    "enabled": False,         # off until G turns it on
+    "enabled": True,          # on from the start: TARS decides for himself
     "min_minutes": 45,        # each wait is picked at random between these two
     "max_minutes": 180,
     "quiet_start": "21:00",   # no idle moments from quiet_start to quiet_end
