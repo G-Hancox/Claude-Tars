@@ -105,6 +105,13 @@ down: they can look, move, show things on the screen and search the web, but can
 or change files or run commands on this PC (anyone in the room can talk to TARS).
 Every question uses your Claude plan, and answers take a few seconds.
 
+## Updating
+
+Close the TARS windows, then double-click **`Update TARS.bat`**. It downloads the latest code
+from GitHub and copies it over this folder. His notebook, diary and idle settings live in
+your user folder (`%USERPROFILE%\.claude_tars`), so updates never touch them. On the Pi, it's
+`cd ~/Claude-Tars/pi && git pull && sudo systemctl restart claude-tars`.
+
 ## Idle moments: TARS on his own
 
 Every so often, with nobody talking to him, TARS wakes up, takes one look through his camera,
