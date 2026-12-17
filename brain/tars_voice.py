@@ -423,7 +423,11 @@ class Voice:
             print("TARS:   (goodnight)", flush=True)
             return reply, emotion
         print(f"TARS:   {reply}", flush=True)
-        self.tars.say(reply, emotion)
+        try:
+            self.tars.say(reply, emotion)
+        except TarsError:
+            tars_transcript.write("TARS", reply, "said")   # couldn't reach him: still show it
+            raise
         return reply, emotion
 
 

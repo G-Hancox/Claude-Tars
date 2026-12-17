@@ -121,6 +121,10 @@ class ChatAppTests(unittest.TestCase):
         self.assertTrue(self.app.is_open())          # the page asked: it counts as open
         self.tars.off = True
         self.app.state_at = -1e9
+        st = json.loads(self.get("/api/state")[0])
+        self.assertTrue(st["online"] and st["shaky"])       # one missed check: a blip, not off
+        self.app.last_ok -= 60                              # nothing for a minute: he's off
+        self.app.state_at = -1e9
         self.assertFalse(json.loads(self.get("/api/state")[0])["online"])
 
     def test_thinking_shows_even_from_the_cache(self):
@@ -139,6 +143,7 @@ class ChatAppTests(unittest.TestCase):
     def test_pc_answers_when_his_body_is_off(self):
         self.tars.off = True
         self.app.state_at = -1e9
+        self.app.last_ok = -1e9
         self.assertEqual(self.post("/api/send", {"text": "you there?"})["via"], "pc")
         for _ in range(100):
             items = json.loads(self.get("/api/log?after=0&wait=0")[0])["items"]

@@ -24,6 +24,7 @@ PORT = 47812
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, "chat_ui")
 LINE = re.compile(r"^(\d\d:\d\d:\d\d)  (\S+?)(?: \(([^)]*)\))?: (.*)$")
+OFF_AFTER_S = 20          # only call his body "off" after this long without an answer
 OPEN_FOR_S = 10            # a page that's asked for news this recently counts as "open"
 MAX_TEXT = 500
 LOOK = "Have a look around and tell me what you see."
@@ -55,6 +56,8 @@ class ChatApp:
         self.last_seen = -1e9
         self.state = {"online": False}
         self.state_at = -1e9
+        self.last_ok = -1e9                 # when the Pi last answered
+        self.fails = 0
         self._state_lock = threading.Lock()
 
     # -- what he's up to --------------------------------------------------------------------
@@ -78,8 +81,14 @@ class ChatApp:
                  "mode": persona.get("mode"), "humor": persona.get("humor"),
                  "honesty": persona.get("honesty"), "sensors": st.get("sensors"),
                  "camera": bool(st.get("camera")), "photo": st.get("photo"), "url": self.tars.url}
+            self.last_ok, self.fails = self.clock(), 0
         except TarsError:
-            s = {"online": False, "url": self.tars.url}
+            self.fails += 1
+            if self.state.get("online") and self.clock() - self.last_ok < OFF_AFTER_S:
+                s = dict(self.state)          # one missed check isn't "switched off"
+                s["shaky"] = True
+            else:
+                s = {"online": False, "url": self.tars.url}
         self.state, self.state_at = s, self.clock()
 
     def seen(self):
@@ -113,11 +122,12 @@ class ChatApp:
         if not text:
             return {"ok": False, "error": "Type something first."}
         if self.status(max_age=3)["online"]:      # recent enough; no extra round trip per message
-            try:
-                self.tars._request("POST", "/heard", {"text": text, "via": "chat"})
-                return {"ok": True, "via": "body"}
-            except TarsError:
-                pass
+            for _ in range(3):                    # ride out a Wi-Fi blip before giving up on him
+                try:
+                    self.tars._request("POST", "/heard", {"text": text, "via": "chat"})
+                    return {"ok": True, "via": "body"}
+                except TarsError:
+                    time.sleep(1.5)
         # His body's off: the brain answers here, without a voice.
         threading.Thread(target=self.voice.offline_reply, args=(text,), daemon=True).start()
         return {"ok": True, "via": "pc"}

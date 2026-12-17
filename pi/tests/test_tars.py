@@ -373,11 +373,27 @@ class ServerTests(unittest.TestCase):
         url = f"http://127.0.0.1:{server.server_address[1]}"
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            for path in ("/say", "/listen", "/play"):
+            for path in ("/listen", "/play"):
                 req = urllib.request.Request(url + path, data=b"{}", method="POST")
                 with self.assertRaises(urllib.error.HTTPError) as cm:
                     urllib.request.urlopen(req)
                 self.assertEqual(cm.exception.code, 503, path)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_say_without_a_speaker_still_reaches_the_transcript(self):
+        from tars.transcript import Transcript
+        t = Transcript()
+        server = make_server(self.legs, "127.0.0.1", 0, transcript=t)
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            req = urllib.request.Request(url + "/say", data=json.dumps({"text": "Noted."}).encode(),
+                                         method="POST", headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req) as r:
+                self.assertTrue(json.loads(r.read())["no_speaker"])
+            self.assertEqual([(i["who"], i["text"]) for i in t.after(0)], [("TARS", "Noted.")])
         finally:
             server.shutdown()
             server.server_close()

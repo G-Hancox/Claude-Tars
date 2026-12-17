@@ -189,7 +189,7 @@ function mm(v){return v==null?"—":(v/10).toFixed(1)+" cm"}
 async function state(){
   try{st=await (await fetch("/api/state")).json()}catch(e){st={online:false,brain:false}}
   const ring=$("ring"); ring.className="ring"+(!st.online?" off":st.asleep?" sleep":"")+(busy()?" think":"");
-  $("state").textContent=st.brain===false?"● PC BRAIN NOT RUNNING":!st.online?"○ BODY OFF · PC ONLY":st.asleep?"● ONLINE · ASLEEP":st.busy?"● ONLINE · BUSY":"● ONLINE · AWAKE";
+  $("state").textContent=st.brain===false?"● PC BRAIN NOT RUNNING":!st.online?"○ BODY OFF · PC ONLY":st.shaky?"● ONLINE · WEAK SIGNAL":st.asleep?"● ONLINE · ASLEEP":st.busy?"● ONLINE · BUSY":"● ONLINE · AWAKE";
   $("state").style.color=!st.online?"var(--dim)":st.asleep?"var(--blue)":"var(--green)";
   if(st.thinking)sawThinking=true;
   if(pending&&sawThinking&&!st.thinking){pending=0;sawThinking=false;}

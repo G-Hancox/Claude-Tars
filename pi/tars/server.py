@@ -334,14 +334,23 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             self._send(202, {"started": started, "times": int(times)})
 
         def _say(self):
-            if not speaker:
-                return self._send(503, {"error": "no speaker"})
             data = self._json()
             text, emotion = data.get("text", ""), data.get("emotion")
             if not isinstance(text, str):
                 raise BadRequest("text must be a string")
             if emotion is not None and not isinstance(emotion, str):
                 raise BadRequest("emotion must be a string")
+            if not speaker:
+                # No speaker fitted yet: he still "said" it, so it goes in the transcript (and the
+                # chat window) and on his screen, just without sound.
+                if transcript and text.strip():
+                    transcript.add("TARS", text, "said")
+                if display and text.strip():
+                    try:
+                        display.show_text(text, 15)
+                    except Exception:  # noqa: BLE001
+                        pass
+                return self._send(200, {"saying": False, "no_speaker": True})
             self._send(200, {"saying": speaker.say(text, emotion)})
 
         def _get_transcript(self):

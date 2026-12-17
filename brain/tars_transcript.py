@@ -55,8 +55,7 @@ class Recorder:
                 return 0
             items, latest = self.tars.transcript(self.after, wait)
         except TarsError:
-            self.after = None                            # he's off; pick up afresh when he's back
-            return -1
+            return -1                                    # a blip or he's off: keep our place
         for item in items:
             when = dt.datetime.fromtimestamp(item.get("t") or time.time())
             self.write(item.get("who", "?"), item.get("text", ""), item.get("kind", "said"), when)
