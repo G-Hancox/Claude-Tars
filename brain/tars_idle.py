@@ -39,7 +39,8 @@ SHOW_SECONDS = 60
 CLAUDE_TIMEOUT_S = 180
 # One look, plus his own memory. Saying or showing is done by this program, once.
 ALLOWED = ("mcp__tars__look,mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,"
-           "mcp__tars__diary,mcp__tars__read_diary")
+           "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
+           "mcp__tars__drop_filler")
 DENIED = ("Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,WebSearch,WebFetch,Task,"
           "mcp__tars__move,mcp__tars__stop,mcp__tars__say,mcp__tars__show,mcp__tars__listen,"
           "mcp__tars__personality,mcp__tars__list_moves,mcp__tars__shut_down")
@@ -61,8 +62,8 @@ You can't move or do more than one thing. Keep anything you say short enough to 
 breath or two, and anything you show short enough to read on a small screen.
 
 Separately, this is your memory, so if you notice or learn something worth keeping, you can
-write it in your diary or notebook. That's for you, it doesn't count as your one thing, and
-it's fine not to.
+write it in your diary or notebook, or freshen up your filler lines. That's for you, it
+doesn't count as your one thing, and it's fine not to.
 
 {recent}
 

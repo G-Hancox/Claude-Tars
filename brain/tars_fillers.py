@@ -4,7 +4,14 @@ Only when it's needed: a quick answer gets no filler. If Claude hasn't answered 
 couple of seconds, TARS says a short line; if it's taking a long time, a second one. When
 Claude reaches for a tool, he says what he's doing ("Taking a look."). The lines fit his
 mode, never repeat back to back, and cost nothing on the Claude plan: this program says them.
+
+They're his: he can list his lines and add or drop his own (fillers(), add_filler(),
+drop_filler()), kept in %USERPROFILE%\\.claude_tars\\fillers.json. The lines below are where
+he starts.
 """
+import copy
+import json
+import os
 import random
 import threading
 import time
@@ -34,6 +41,84 @@ LINES = {
         "move": ["On my way."],
     },
 }
+KINDS = ("wait", "wait_dry", "long", "look", "web", "move")
+MAX_LINE = 60
+FILE = os.environ.get("TARS_FILLERS_FILE", os.path.join(
+    os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars")), "fillers.json"))
+_lock = threading.Lock()
+
+
+# ---- his own lines: he can list, add and drop them (tools in tars_mcp.py) ---------------------
+
+def lines():
+    """The current filler lines, his own copy (starts as the defaults above)."""
+    try:
+        with open(FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        if all(isinstance(data.get(m), dict) for m in ("tars", "claude")):
+            return data
+    except (OSError, ValueError):
+        pass
+    return copy.deepcopy(LINES)
+
+
+def _save(data):
+    os.makedirs(os.path.dirname(FILE) or ".", exist_ok=True)
+    tmp = FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, FILE)
+
+
+def add(line, kind="wait", mode="tars"):
+    line = " ".join(str(line).split())
+    if not line:
+        raise ValueError("an empty line")
+    if len(line) > MAX_LINE:
+        raise ValueError(f"keep it under {MAX_LINE} characters, so it's quick to say")
+    if mode not in ("tars", "claude"):
+        raise ValueError('mode is "tars" or "claude"')
+    if kind not in KINDS:
+        raise ValueError("kind is one of: " + ", ".join(KINDS))
+    with _lock:
+        data = lines()
+        pool = data[mode].setdefault(kind, [])
+        if line in pool:
+            return f'"{line}" is already one of your {mode}-mode {kind} lines.'
+        pool.append(line)
+        _save(data)
+    return f'Added "{line}" to your {mode}-mode {kind} lines.'
+
+
+def drop(line):
+    line = " ".join(str(line).split())
+    with _lock:
+        data = lines()
+        found = []
+        for mode, kinds in data.items():
+            for kind, pool in kinds.items():
+                if line in pool:
+                    if kind != "wait_dry" and len(pool) == 1:
+                        raise ValueError(f"that's your only {mode}-mode {kind} line; add another first")
+                    pool.remove(line)
+                    found.append(f"{mode} {kind}")
+        if not found:
+            raise ValueError(f"\"{line}\" isn't one of your filler lines")
+        _save(data)
+    return f'Dropped "{line}" ({", ".join(found)}).'
+
+
+def describe():
+    data = lines()
+    out = []
+    for mode in ("tars", "claude"):
+        for kind in KINDS:
+            pool = data[mode].get(kind) or []
+            if pool:
+                out.append(f"{mode} / {kind}: " + " | ".join(pool))
+    return "\n".join(out)
+
+
 TOOL_KIND = {"mcp__tars__look": "look", "WebSearch": "web", "WebFetch": "web", "mcp__tars__move": "move"}
 
 
@@ -79,9 +164,10 @@ class Fillers:
 
     def pick(self, kind):
         mode = "tars" if self.persona.get("mode") == "tars" else "claude"
-        pool = list(LINES[mode][kind])
+        mine = lines()[mode]
+        pool = list(mine.get(kind) or LINES[mode][kind])
         if kind == "wait" and self.persona.get("humor", 0) >= 60:
-            pool += LINES[mode]["wait_dry"]
+            pool += mine.get("wait_dry") or []
         choices = [line for line in pool if line != self.last_line] or pool
         return self.rand.choice(choices)
 

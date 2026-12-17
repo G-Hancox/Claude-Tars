@@ -10,6 +10,7 @@ import os
 import sys
 import tempfile
 
+import tars_fillers
 import tars_memory
 import tars_settings
 from tars_client import Tars, TarsError
@@ -200,6 +201,33 @@ async def read_diary(search: str = "", last: int = 20) -> str:
     if not found:
         return "Nothing in your diary matches that." if search else "Your diary is empty so far."
     return "\n".join(f"- {ln}" for ln in found)
+
+
+@mcp.tool()
+async def fillers() -> str:
+    """Your filler lines: what you say while you're thinking (wait; wait_dry, which only comes
+    in with the humor up; long, if it's taking a while) or reaching for a tool (look, web,
+    move), for each mode. They're yours to change with add_filler() and drop_filler()."""
+    return "Your filler lines (mode / kind: lines):\n" + tars_fillers.describe()
+
+
+@mcp.tool()
+async def add_filler(line: str, kind: str = "wait", mode: str = "tars") -> str:
+    """Add a filler line of your own, in your own words (under 60 characters). kind is one of
+    wait, wait_dry, long, look, web, move; mode is tars or claude."""
+    try:
+        return tars_fillers.add(line, kind, mode)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+
+
+@mcp.tool()
+async def drop_filler(line: str) -> str:
+    """Stop using one of your filler lines (give it exactly as fillers() lists it)."""
+    try:
+        return tars_fillers.drop(line)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
 
 
 def _transcribe(wav_bytes):

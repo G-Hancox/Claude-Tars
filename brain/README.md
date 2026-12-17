@@ -169,8 +169,9 @@ In the voice program, if Claude hasn't answered within about 2 seconds, TARS say
 filler ("Stand by.", "Hmm, let me think."), and a second one if it's taking a long time. When
 Claude reaches for the camera or the web, he says so ("Taking a look.", "Checking."). Quick
 answers get no filler. The lines fit his mode, the drier ones come in when the humor setting is
-up, and he never says the same one twice in a row. They're in `tars_fillers.py` if you want to
-add your own. They don't use your Claude plan, and the Pi keeps short lines ready so they play
+up, and he never says the same one twice in a row. **They're his:** he can list them and add or
+retire his own whenever he likes (in conversation or in an idle moment), kept in
+`%USERPROFILE%\.claude_tars\fillers.json`. You can edit that file too. They don't use your Claude plan, and the Pi keeps short lines ready so they play
 at once.
 
 ## Idle moments: TARS on his own

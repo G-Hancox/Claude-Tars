@@ -13,6 +13,7 @@ _MEM = tempfile.mkdtemp()
 tars_memory.PATH = os.path.join(_MEM, "memory.md")
 tars_memory.DIARY = os.path.join(_MEM, "diary.md")
 import tars_fillers  # noqa: E402
+tars_fillers.FILE = os.path.join(_MEM, "fillers.json")   # never touch his real lines
 from tars_fillers import Fillers, LINES  # noqa: E402
 from tars_voice import Voice  # noqa: E402
 
@@ -103,6 +104,35 @@ class FillerTests(unittest.TestCase):
         self.f.tool("mcp__tars__remember")               # quiet tools say nothing
         self.assertEqual(len(self.said), 1)
         self.assertIn(self.said[0], LINES["tars"]["look"])
+
+
+class OwnLinesTests(unittest.TestCase):
+    def setUp(self):
+        tars_fillers.FILE = os.path.join(tempfile.mkdtemp(), "fillers.json")
+
+    def test_starts_with_the_defaults_and_he_can_add_his_own(self):
+        self.assertEqual(tars_fillers.lines(), LINES)
+        tars_fillers.add("Consulting my circuits.", "wait", "tars")
+        self.assertIn("Consulting my circuits.", tars_fillers.lines()["tars"]["wait"])
+        self.assertIn("Consulting my circuits.", tars_fillers.describe())
+        f = Fillers(lambda line: None, rand=random.Random(3))
+        f.persona = {"mode": "tars", "humor": 20}
+        self.assertIn("Consulting my circuits.", {f.pick("wait") for _ in range(300)})
+
+    def test_he_can_retire_one_but_never_empty_a_pool(self):
+        tars_fillers.drop("Stand by.")
+        self.assertNotIn("Stand by.", tars_fillers.lines()["tars"]["wait"])
+        for line in list(tars_fillers.lines()["tars"]["move"])[:-1]:
+            tars_fillers.drop(line)
+        with self.assertRaises(ValueError):
+            tars_fillers.drop(tars_fillers.lines()["tars"]["move"][0])   # his last "move" line
+
+    def test_keeps_them_short_and_sensible(self):
+        for bad in (("x" * 80, "wait", "tars"), ("Hi.", "sing", "tars"), ("Hi.", "wait", "robot"), ("  ", "wait", "tars")):
+            with self.assertRaises(ValueError):
+                tars_fillers.add(*bad)
+        with self.assertRaises(ValueError):
+            tars_fillers.drop("Something he never said.")
 
 
 class FakeTars:

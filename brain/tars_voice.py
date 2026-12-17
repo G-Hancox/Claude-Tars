@@ -43,7 +43,8 @@ SESSION_IDLE_S = 10 * 60          # a pause longer than this starts a fresh conv
 CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,"
-           "mcp__tars__diary,mcp__tars__read_diary,WebSearch,WebFetch")
+           "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
+           "mcp__tars__drop_filler,WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
             "yourself: take one look() around, then greet G with something of your own, short. "
             "Mention anything from your notes or diary worth picking up, if there's something.")
