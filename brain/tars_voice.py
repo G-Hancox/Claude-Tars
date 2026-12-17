@@ -131,11 +131,18 @@ def find_claude():
 
 
 def split_emotion(reply):
-    m = re.match(r"\s*\[(\w+)\]\s*", reply)
-    if m and m.group(1).lower() in EMOTIONS:
-        emotion = m.group(1).lower()
-        return reply[m.end():].strip(), None if emotion == "neutral" else emotion
-    return reply.strip(), None
+    """Take out emotion tags like [curiosity], wherever Claude put them; the first one counts."""
+    emotion = None
+
+    def drop(m):
+        nonlocal emotion
+        if m.group(1).lower() not in EMOTIONS:
+            return m.group(0)
+        emotion = emotion or m.group(1).lower()
+        return " "
+    text = re.sub(r"\s*\[(\w+)\]\s*", drop, reply or "")
+    text = re.sub(r"\s{2,}", " ", text).strip()
+    return text, None if emotion in (None, "neutral") else emotion
 
 
 def spoken(text):
@@ -273,6 +280,7 @@ class Voice:
             if text.strip().lower() in ("new conversation", "start over", "reset"):
                 self.session, local = None, "Starting fresh."
             reply, _ = (local, None) if local else self.ask_claude(text)
+            reply, _ = split_emotion(reply or "")
             tars_transcript.write("TARS", reply, "pc")
             return reply
 
