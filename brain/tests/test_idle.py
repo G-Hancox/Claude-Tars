@@ -14,6 +14,8 @@ _MEM = tempfile.mkdtemp()
 tars_memory.PATH = os.path.join(_MEM, "memory.md")     # never touch the real notes
 tars_memory.DIARY = os.path.join(_MEM, "diary.md")
 import tars_idle  # noqa: E402
+import tars_transcript  # noqa: E402
+tars_transcript.FOLDER = os.path.join(_MEM, "transcripts")   # never the real transcripts
 from tars_idle import Idle, parse_choice, in_quiet_hours  # noqa: E402
 from tars_voice import Voice  # noqa: E402
 
@@ -24,7 +26,7 @@ class FakeTars:
     def __init__(self):
         self.p = {"mode": "tars", "honesty": 90, "humor": 75}
         self.st = {"busy": False, "unused_for_s": 99999, "display": True}
-        self.said, self.shown = [], []
+        self.said, self.shown, self.notes = [], [], []
 
     def status(self):
         return dict(self.st)
@@ -38,6 +40,9 @@ class FakeTars:
 
     def show(self, text, seconds=15):
         self.shown.append(text)
+
+    def note(self, who, text, kind="note"):
+        self.notes.append((who, text, kind))
 
     def stop(self):
         pass
@@ -202,6 +207,8 @@ class MomentTests(Base):
         self.assertIn("| said: The workshop's quiet. | why: it felt right", log[0])
         self.assertIn("| showed: 12:04 |", log[1])
         self.assertRegex(log[2], r"^\d{4}-\d\d-\d\d \d\d:\d\d \| nothing \| why: Nothing needed saying\.$")
+        # and each one, with its why, in the transcript
+        self.assertEqual(self.tars.notes[2], ("TARS", "nothing (why: Nothing needed saying.)", "idle"))
 
     def test_claude_gets_a_look_and_his_memory_but_no_other_tools(self):
         idle = self.make(answer("nothing"))

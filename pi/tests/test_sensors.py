@@ -144,3 +144,20 @@ class ServerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TranscriptTests(unittest.TestCase):
+    def test_everything_said_and_shown_is_recorded(self):
+        from tars.transcript import Transcript, record_speech
+
+        class Speaker:
+            def say(self, text, emotion=None):
+                return True
+        t = Transcript()
+        sp = record_speech(Speaker(), t)
+        sp.say("Taking a look.")
+        t.add("G", "hey tars what's that", "voice")
+        items = t.after(0)
+        self.assertEqual([(i["who"], i["text"], i["kind"]) for i in items],
+                         [("TARS", "Taking a look.", "said"), ("G", "hey tars what's that", "voice")])
+        self.assertEqual(t.after(items[-1]["id"], wait=0.05), [])

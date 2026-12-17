@@ -151,6 +151,11 @@ class Idle:
 
     # -- the log -----------------------------------------------------------------------------
     def log(self, what, why, test=False):
+        try:                                     # and in the transcript, with the why
+            self.tars.note("TARS", f"{what} (why: {why})" + (" [test]" if test else ""), "idle")
+        except Exception:  # noqa: BLE001 - he may be off; the idle log still has it
+            import tars_transcript
+            tars_transcript.write("TARS", f"{what} (why: {why})", "idle")
         os.makedirs(FOLDER, exist_ok=True)
         stamp = self.now().strftime("%Y-%m-%d %H:%M")
         line = f"{stamp} | {one_line(what)} | why: {one_line(why, 160)}" + (" | test" if test else "")

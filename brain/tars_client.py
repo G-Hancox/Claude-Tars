@@ -79,6 +79,16 @@ class Tars:
     def release(self):
         return self._request("POST", "/release")
 
+    def transcript(self, after=0, wait=0):
+        """Lines of the running transcript newer than `after`: (items, latest_id)."""
+        out = self._request("GET", f"/transcript?after={int(after)}&wait={float(wait)}",
+                            timeout=float(wait) + 10)
+        return out.get("items", []), out.get("latest", after)
+
+    def note(self, who, text, kind="note"):
+        """Add a line to the transcript (what he heard, why he chose something)."""
+        return self._request("POST", "/transcript", {"who": who, "text": text, "kind": kind})
+
     def restart(self):
         """Restart his program on the Pi, which pulls the latest code from GitHub first."""
         return self._request("POST", "/restart", {})

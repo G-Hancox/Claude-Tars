@@ -4,6 +4,7 @@
   python tars_start.py voice    what Start TARS voice.bat runs: hands-free "Hey TARS", hello first
 Either way he starts in TARS mode.
   python tars_start.py update   what Update TARS.bat runs: update now, whatever's installed
+  python tars_start.py transcript   a live window onto today's transcript
   python tars_start.py dream    tidy his memory now (normally he does it once a night, ~3 AM)
   python tars_start.py always   runs him in the background for good: waits for his power to come
                                 on, says hello, listens and has his idle moments, and waits again
@@ -173,7 +174,8 @@ def find_claude():
 
 # ---- small PC settings (%USERPROFILE%\.claude_tars\settings.json) ----------------------------
 
-SETTINGS = {"open_chat_on_power_on": True}   # open the chat window when he's switched on
+SETTINGS = {"open_chat_on_power_on": True,        # open the chat window when he's switched on
+            "open_transcript_on_power_on": True}  # and the transcript window
 
 
 def load_settings():
@@ -244,6 +246,42 @@ def open_chat_window(popen=subprocess.Popen, force=False):
     popen(["cmd", "/c", "start", "Claude TARS", console_python(),
            os.path.abspath(__file__), "chat-quiet"], cwd=HERE)
     return True
+
+
+def _transcript_pid_file():
+    return os.path.join(DATA, "transcript.pid")
+
+
+def open_transcript_window(popen=subprocess.Popen, force=False):
+    """The live transcript window, unless it's already open."""
+    try:
+        with open(_transcript_pid_file(), encoding="utf-8") as f:
+            if not force and pid_alive(f.read().strip()):
+                return False
+    except (OSError, ValueError):
+        pass
+    flags = 0x00000008 | 0x00000200 | 0x08000000 if os.name == "nt" else 0
+    popen([pythonw(), os.path.abspath(__file__), "transcript"], cwd=HERE, creationflags=flags, close_fds=True)
+    return True
+
+
+def show_transcript():
+    sys.path.insert(0, HERE)
+    os.makedirs(DATA, exist_ok=True)
+    with open(_transcript_pid_file(), "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+    try:
+        import tars_transcript_window
+        tars_transcript_window.run(brain_running=_brain_running)
+    except Exception as e:  # noqa: BLE001 - no screen: say where the file is
+        import tars_transcript
+        print(f"Can't open the window ({e}). The transcript is in {tars_transcript.FOLDER}")
+    finally:
+        try:
+            os.remove(_transcript_pid_file())
+        except OSError:
+            pass
+    return 0
 
 
 def start_chat(greet=True):
@@ -418,6 +456,8 @@ def main(argv=None):
     what = argv[0] if argv else "chat"
     if what == "update":
         return manual_update()
+    if what == "transcript":
+        return show_transcript()
     if what == "chat-quiet":
         # Opened by the background brain when he's switched on: it already updated, set
         # TARS mode and said hello, so just open the window.

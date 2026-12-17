@@ -63,6 +63,10 @@ def main():
     if cfg.mic_enabled:
         mic = optional("Mic", lambda: MockMic(cfg) if mock else Mic(cfg))
 
+    from .transcript import Transcript, record_screen, record_speech
+    transcript = Transcript()
+    if speaker:
+        record_speech(speaker, transcript)
     persona = Persona(cfg)
     heard = listener = None
     if cfg.wake_enabled:
@@ -91,7 +95,7 @@ def main():
             d = Display(fb, cfg, legs=legs, speaker=speaker, mic=mic, persona=persona,
                         listener=listener)
             d.start()
-            return d
+            return record_screen(d, transcript)
         display = optional("Screen", start_display)
 
     def power_off():
@@ -143,7 +147,7 @@ def main():
     server = make_server(legs, cfg.host, cfg.port, camera=camera, speaker=speaker, mic=mic,
                          display=display, heard=heard, persona=persona, listener=listener,
                          power_off=power_off, sleeper=sleeper, restart=None if mock else restart,
-                         sensors=sensors)
+                         sensors=sensors, transcript=transcript)
     sleeper.unused_for = server.unused_for
     if cfg.sleep_after_minutes:
         sleeper.start()

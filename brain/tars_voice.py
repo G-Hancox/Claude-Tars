@@ -36,6 +36,7 @@ import tars_fillers
 import tars_idle
 import tars_memory
 import tars_settings
+import tars_transcript
 from tars_client import Tars, TarsError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -467,7 +468,10 @@ def main(argv=None):
         print("Can't find Claude Code. Install it first (see brain/README.md).")
         return 1
     voice.idle = tars_idle.Idle(Tars(tars.url, tars.token, idle=True), voice)
-    voice.dream = tars_dream.Dreamer(voice.dream_ask, log=lambda m: print(m, flush=True))
+    def dream_log(message):
+        print(message, flush=True)
+        tars_transcript.write("TARS", message, "dream")
+    voice.dream = tars_dream.Dreamer(voice.dream_ask, log=dream_log)
     if "--idle-now" in argv:
         # Test mode: one idle moment right now, whatever the timer, quiet hours, daily cap or
         # on/off switch say. It still won't interrupt him if he's listening, talking or moving.
@@ -496,13 +500,20 @@ def main(argv=None):
                 return UPDATED_EXIT
         first = False
         if always:
+            tars_transcript.write("PC", "TARS switched on and connected.", "event")
+            if not getattr(voice, "recorder", None):
+                voice.recorder = tars_transcript.Recorder(Tars(tars.url, tars.token, idle=True))
+                voice.recorder.start()
             try:
                 tars.persona(mode="tars")              # every power-on starts in TARS mode
             except TarsError:
                 pass
             try:
                 import tars_start
-                if tars_start.load_settings()["open_chat_on_power_on"]:
+                settings = tars_start.load_settings()
+                if settings["open_transcript_on_power_on"]:
+                    tars_start.open_transcript_window()   # the transcript window opens with him
+                if settings["open_chat_on_power_on"]:
                     tars_start.open_chat_window()      # the chat window opens with him
             except Exception as e:  # noqa: BLE001 - no window is no reason to stop
                 print(f"(Couldn't open the chat window: {e})", flush=True)
@@ -517,6 +528,7 @@ def main(argv=None):
         if result != "off":
             return result
         print("TARS is switched off. Waiting for him to come back.", flush=True)
+        tars_transcript.write("PC", "TARS switched off (lost touch for a minute).", "event")
 
 
 def run_session(tars, voice, after, stop_when_off=False):
@@ -544,6 +556,10 @@ def run_session(tars, voice, after, stop_when_off=False):
                 if text.strip().lower() in NOISE:
                     print("(heard nothing clear)", flush=True)
                     continue
+                try:
+                    tars.note("G", text, "voice")       # what he heard, for the transcript
+                except TarsError:
+                    pass
             else:
                 text = payload
             voice.handle(text)

@@ -136,6 +136,16 @@ waits for you to type. Untick it in the tray menu if you'd rather it didn't.
 The first time, it installs the small `pystray` package for itself. To keep the icon visible
 all the time, drag it from the ^ area down onto the taskbar.
 
+## The transcript
+
+Everything TARS says or shows, what's said to him (by voice or the phone page), why he chose
+what he did in idle moments, his overnight tidy, and when he's switched on or off, one line
+each with the time, in `%USERPROFILE%\.claude_tars\transcripts\<date>.txt`. The Pi records
+every spoken line wherever it came from, so the chat window's lines, fillers and a fall all
+show up. **Show transcript** in the tray opens a live window onto today's; it also opens by
+itself when he's switched on (untick it in `settings.json` if you'd rather not). The
+background brain has to be running for lines to be recorded.
+
 ## Dreaming: the nightly memory tidy
 
 Once a night, around 3 AM, TARS tidies his own memory, the way people sort theirs in sleep.
@@ -239,6 +249,7 @@ Claude will "see" a test pattern and walk a TARS that isn't there. Open
 - `tars_start.py` — what the .bat files run: updates the code, then starts him
 - `tars_fillers.py` — the filler lines he says while Claude thinks
 - `tars_update_window.py` — the update window with its progress bar
+- `tars_transcript.py`, `tars_transcript_window.py` — the transcript and its live window
 - `tars_tray.py` — the tray icon and the background brain's supervisor
 - `tars_dream.py` — the nightly memory tidy
 - `tars_idle.py` — idle moments: TARS doing one thing on his own now and then

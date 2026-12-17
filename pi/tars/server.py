@@ -9,6 +9,8 @@
   POST /stop          cut the current move short and return to standing
   POST /release       let the leg servos go limp now
   POST /shutdown      {"confirm": true}   say goodbye, go limp, then power the Pi off
+  GET  /transcript?after=N&wait=S   everything he's said and shown, and what was said to him
+  POST /transcript    {"who": ..., "text": ..., "kind": ...}   add a line (the PC does)
   POST /restart       restart his program, which pulls the latest code from GitHub first
   POST /sleep         doze: camera off, screen dark, servos limp; "Hey TARS" or any use wakes him
   POST /wake          wake up now
@@ -58,7 +60,7 @@ def _number(data, key, default=0.0):
 
 def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=None, display=None,
                 heard=None, persona=None, listener=None, power_off=None, sleeper=None,
-                restart=None, sensors=None):
+                restart=None, sensors=None, transcript=None):
     token = token if token is not None else os.environ.get("TARS_TOKEN") or None
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
@@ -146,6 +148,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                     self._send(503, {"error": "no camera"})
             elif path == "/heard":
                 self._get_heard()
+            elif path == "/transcript":
+                self._get_transcript()
             elif path == "/persona":
                 if persona:
                     self._send(200, persona.to_dict())
@@ -220,6 +224,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/display": self._display, "/heard": self._post_heard, "/persona": self._persona,
                 "/shutdown": self._shutdown,
                 "/sleep": self._sleep, "/wake": self._wake, "/restart": self._restart,
+                "/transcript": self._post_transcript,
             }.get(path)
             if not route:
                 return self._send(404, {"error": "not found"})
@@ -310,6 +315,27 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 raise BadRequest("emotion must be a string")
             self._send(200, {"saying": speaker.say(text, emotion)})
 
+        def _get_transcript(self):
+            if not transcript:
+                return self._send(503, {"error": "no transcript"})
+            from urllib.parse import parse_qs, urlsplit
+            q = parse_qs(urlsplit(self.path).query)
+            try:
+                after = int(q.get("after", ["0"])[0])
+                wait = max(0.0, min(30.0, float(q.get("wait", ["0"])[0])))
+            except ValueError:
+                return self._send(400, {"error": "after and wait must be numbers"})
+            self._send(200, {"items": transcript.after(after, wait), "latest": transcript.latest_id()})
+
+        def _post_transcript(self):
+            if not transcript:
+                return self._send(503, {"error": "no transcript"})
+            data = self._json()
+            who, text, kind = data.get("who", "PC"), data.get("text", ""), data.get("kind", "note")
+            if not all(isinstance(v, str) for v in (who, text, kind)) or not text.strip():
+                raise BadRequest("who, text and kind must be strings, text not empty")
+            self._send(200, {"id": transcript.add(who, text, kind)})
+
         def _post_heard(self):
             if not heard:
                 return self._send(503, {"error": "not listening"})
@@ -321,6 +347,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             text = self._json().get("text", "")
             if not isinstance(text, str) or not text.strip():
                 raise BadRequest("text must be a non-empty string")
+            if transcript:
+                transcript.add("G", text, "phone")
             self._send(200, {"id": heard.add(" ".join(text.split())[:500], "text")})
 
         def _persona(self):
