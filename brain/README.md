@@ -109,13 +109,14 @@ Every question uses your Claude plan, and answers take a few seconds.
 
 **Start TARS.bat** and **Start TARS voice.bat** check GitHub each time and update the code
 first if there's anything new, then start. No internet? He starts with what's here.
-**Update TARS.bat** (or **Update the PC brain now** in the tray) forces an update now, in a
-small window with a progress bar, and restarts the background brain on the new code. Updates never touch his notebook, diary or idle
+**Update TARS.bat** (or **Update everything now** in the tray) updates both now: the PC, in a
+small window with a progress bar (and the background brain restarts on the new code), then
+TARS's body, which restarts and pulls its update (about a minute; skipped if he's off). Updates never touch his notebook, diary or idle
 settings, which live in `%USERPROFILE%\.claude_tars`. To stop automatic updates, create an
 empty file named `no-auto-update` in that folder.
 
-The Pi pulls from GitHub every time his program starts (power-on, or
-`sudo systemctl restart claude-tars`).
+The Pi pulls from GitHub every time his program starts (power-on, **Update TARS's body** in
+the tray, or `sudo systemctl restart claude-tars`).
 
 ## The tray icon
 
@@ -124,9 +125,9 @@ Its little light shows how he is: **green** awake, **blue** asleep, **grey** swi
 Click it for his controls:
 
 - **Talk to TARS** (opens the chat window) and **Open the phone page**
-- **Sleep** / **Wake up**, **Restart TARS** (which also updates the Pi), **Shut TARS down...**
+- **Sleep** / **Wake up**, **Update TARS's body** (restarts him; he pulls his update as he starts), **Shut TARS down...**
 - **Idle moments** on/off, **Open the chat when he's switched on** on/off, **Tidy his memory now**
-- **Update the PC brain now**, **Restart the PC brain**, **Open the log**, **Open his memory folder**
+- **Update everything now (PC and TARS)**, **Restart the PC brain**, **Open the log**, **Open his memory folder**
 - **Quit until next login**
 
 When you switch his body on, the chat window opens on the PC by itself (only one: if it's

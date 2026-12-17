@@ -3,9 +3,9 @@
 The little light on the icon shows how he is: green awake, blue asleep, grey switched off.
 Right-click (or left-click) it for:
   Talk to TARS (chat window) · Show transcript · Classic chat (Claude Code) · Open the phone page
-  Sleep / Wake up · Restart TARS (also updates the Pi) · Shut TARS down...
+  Sleep / Wake up · Update TARS's body (restarts him) · Shut TARS down...
   Idle moments on/off · Open the chat when he's switched on · Tidy his memory now
-  Update the PC brain now · Restart the PC brain
+  Update everything now (PC and TARS) · Restart the PC brain
   Open the log · Open his memory folder · Quit until next login
 
 Started by tars_start.py always (Run TARS always.bat). Needs the pystray package, which is
@@ -187,7 +187,7 @@ class TrayState:
         self.refresh()
 
     def restart_tars(self):
-        self._try("restarting (and updating)", self.tars.restart)
+        self._try("restarting to update", self.tars.restart)
 
     def shut_down(self, ask=confirm):
         if ask("Shut TARS down? Someone will have to switch him back on by hand."):
@@ -209,7 +209,8 @@ class TrayState:
         self.message = "tidying his memory"
 
     def update_brain(self):
-        """The update window, with its progress bar; it restarts the brain if there's new code."""
+        """The update window, with its progress bar; it restarts the brain if there's new code,
+        then restarts TARS's body, which pulls its own update as it starts."""
         import tars_start
         self.launch([tars_start.pythonw(), os.path.join(HERE, "tars_start.py"), "update"])
         self.message = "updating"
@@ -261,7 +262,7 @@ def run_tray(pystray, state, brain):
         Menu.SEPARATOR,
         Item("Sleep", act(state.sleep), enabled=lambda item: state.power == "awake"),
         Item("Wake up", act(state.wake), enabled=lambda item: state.power == "asleep"),
-        Item("Restart TARS (also updates the Pi)", act(state.restart_tars), enabled=lambda item: state.on),
+        Item("Update TARS's body (restarts him)", act(state.restart_tars), enabled=lambda item: state.on),
         Item("Shut TARS down...", act(state.shut_down), enabled=lambda item: state.on),
         Menu.SEPARATOR,
         Item("Idle moments", act(state.toggle_idle), checked=lambda item: state.idle_enabled()),
@@ -269,7 +270,7 @@ def run_tray(pystray, state, brain):
              checked=lambda item: state.chat_on_power_on()),
         Item("Tidy his memory now", act(state.tidy_memory)),
         Menu.SEPARATOR,
-        Item("Update the PC brain now", act(state.update_brain)),
+        Item("Update everything now (PC and TARS)", act(state.update_brain)),
         Item("Restart the PC brain", act(state.restart_brain)),
         Item("Open the log", act(state.open_log)),
         Item("Open his memory folder", act(state.open_memory)),

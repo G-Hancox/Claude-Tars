@@ -1,6 +1,6 @@
 """The update window: a small box with a progress bar while TARS updates.
 
-Used by Update TARS.bat and the tray's "Update the PC brain now". Where there's no screen
+Used by Update TARS.bat and the tray's "Update everything now". Where there's no screen
 (or no tkinter), the same messages go to the console instead.
 """
 import os

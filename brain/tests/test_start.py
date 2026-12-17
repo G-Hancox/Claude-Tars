@@ -248,3 +248,26 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(restarted, [1])
         self.assertIn("Downloading", out.getvalue())
         self.assertIn("Restarted the background brain", out.getvalue())
+
+
+class UpdateBodyTests(unittest.TestCase):
+    def test_restarts_the_body_or_skips_when_hes_off(self):
+        import tars_client
+        real = tars_client.Tars
+        calls = []
+
+        class On:
+            def restart(self):
+                calls.append("restart")
+
+        class Off:
+            def restart(self):
+                raise tars_client.TarsError("can't reach TARS")
+        try:
+            tars_client.Tars = On
+            self.assertTrue(tars_start.update_body())
+            tars_client.Tars = Off
+            self.assertFalse(tars_start.update_body())
+        finally:
+            tars_client.Tars = real
+        self.assertEqual(calls, ["restart"])

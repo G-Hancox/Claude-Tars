@@ -147,7 +147,21 @@ def manual_update():
     import tars_update_window
     updated = tars_update_window.run(lambda progress: update(force=True, progress=progress),
                                      after=restart_brain_if_running)
+    update_body()
     return 10 if updated else 0
+
+
+def update_body():
+    """TARS's body updates itself whenever it starts (it pulls the code before starting), so
+    updating it is a restart. Skipped quietly if he's switched off. True if he restarted."""
+    try:
+        from tars_client import Tars, TarsError
+        Tars().restart()
+    except Exception:  # noqa: BLE001 - switched off: he updates when he's next switched on
+        print("TARS's body is switched off; it updates itself next time it starts.", flush=True)
+        return False
+    print("TARS's body is restarting to update (about a minute).", flush=True)
+    return True
 
 
 def restart_brain_if_running():
