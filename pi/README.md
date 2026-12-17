@@ -289,8 +289,9 @@ Anything not in your file keeps its default. All settings are in
 |---|---|---|
 | `GET /status` | | Legs, camera, speaker, mic state (JSON) |
 | `GET /moves` | | The moves, with a line about each |
-| `GET /stream.mjpg` | | Live video (MJPEG) |
-| `GET /snapshot.jpg` | | One still frame |
+| `GET /stream.mjpg` | | Live video (MJPEG); the camera stays on while it's open |
+| `GET /snapshot.jpg` | | Take a picture now (the camera is off until one's wanted, then warm for `camera_keep_warm_s`) |
+| `GET /last.jpg` | | The last picture taken, without taking a new one |
 | `POST /move` | `{"name": "step_forward", "times": 1}` | Start a move (returns at once; 409 if busy) |
 | `POST /stop` | | Cut the move short, return to standing |
 | `POST /release` | | Servos limp now |
