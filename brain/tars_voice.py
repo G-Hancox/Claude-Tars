@@ -12,6 +12,9 @@ Handled here without asking Claude (fast, and free):
   "TARS mode" / "Claude mode"       switch personality
   "set humor to 60" (or honesty)    change TARS's settings
   "new conversation" / "start over" forget the conversation so far (notes are kept)
+  "idle moments on" / "off"         let TARS do one thing on his own now and then (tars_idle.py)
+
+Try one idle moment right now:   python tars_voice.py --idle-now
 
 Claude keeps notes between conversations in brain/memory.md (see tars_memory.py).
 
@@ -26,6 +29,7 @@ import sys
 import tempfile
 import time
 
+import tars_idle
 import tars_memory
 import tars_settings
 from tars_client import Tars, TarsError
@@ -140,6 +144,9 @@ class Voice:
         self.session_mode = None
         self.last_turn = -1e9
         self.shutdown_asked = None   # when "shut down" was heard, waiting for a yes
+        self.idle = None             # tars_idle.Idle, set by main()
+        self.last_handled = -1e9     # when someone last talked to TARS through this program
+        self.last_session = None
 
     # -- things handled locally --------------------------------------------------------------
     def local_command(self, text):
@@ -174,12 +181,49 @@ class Voice:
                 return f"{which.capitalize()} only goes up to 100 percent.", None
             p = self.tars.persona(**{which: value})
             return tars_settings.confirmation({which: value}, p), None
+        m = re.fullmatch(r"(?:turn |switch )?(?:(on|off) )?(?:your )?(?:idle|idol|idle time|idol) moments?(?: mode)?(?: (on|off))?", t)
+        if m and (m.group(1) or m.group(2)) and self.idle is not None:
+            return self.idle.set_enabled((m.group(1) or m.group(2)) == "on"), None
         if t in ("new conversation", "start over", "forget that", "forget everything", "reset"):
             self.session = None
             return "Starting fresh.", None
         return None
 
     # -- everything else goes to Claude -------------------------------------------------------
+    def persona_prompt(self, persona):
+        """Who TARS is right now: Claude or TARS, with the humor and honesty settings."""
+        return (PERSONAS[persona["mode"]].format(**persona)
+                + "\n## Your settings\n" + tars_settings.describe(persona))
+
+    def claude_once(self, prompt, system, allowed=ALLOWED, denied=DENIED, session=None,
+                    max_turns=None, timeout=CLAUDE_TIMEOUT_S, model=None, env_extra=None):
+        """Run Claude Code once. Returns (reply, None), or (None, what went wrong)."""
+        if not self.claude:
+            return None, "can't find Claude Code on this PC"
+        cmd = [self.claude, "-p", prompt, "--output-format", "json",
+               "--append-system-prompt", system,
+               "--strict-mcp-config", "--mcp-config", os.path.join(HERE, ".mcp.json"),
+               "--allowedTools", allowed, "--disallowedTools", denied]
+        if session:
+            cmd += ["--resume", session]
+        if max_turns:
+            cmd += ["--max-turns", str(max_turns)]
+        if model:
+            cmd += ["--model", model]
+        try:
+            r = self.run(cmd, cwd=HERE, capture_output=True, text=True, encoding="utf-8",
+                         timeout=timeout, env={**os.environ, "TARS_URL": self.tars.url, **(env_extra or {})})
+        except subprocess.TimeoutExpired:
+            return None, "timed out"
+        try:
+            out = json.loads(r.stdout)
+        except ValueError:
+            return None, f"{r.stdout}\n{r.stderr}".strip() or "no reply"
+        if out.get("is_error"):
+            return None, str(out.get("result") or out.get("subtype") or "error")
+        self.last_session = out.get("session_id")
+        return out.get("result") or "", None
+
     def ask_claude(self, text):
         if not self.claude:
             return "I can't find Claude Code on this PC.", None
@@ -187,38 +231,26 @@ class Voice:
         now = self.clock()
         if self.session_mode != persona["mode"] or now - self.last_turn > SESSION_IDLE_S:
             self.session = None
-        system = (VOICE_RULES + PERSONAS[persona["mode"]].format(**persona)
-                  + "\n## Your settings\n" + tars_settings.describe(persona) + "\n" + tars_memory.RULES
+        system = (VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
                   + "\n" + tars_memory.for_prompt())
-        cmd = [self.claude, "-p", text, "--output-format", "json",
-               "--append-system-prompt", system,
-               "--strict-mcp-config", "--mcp-config", os.path.join(HERE, ".mcp.json"),
-               "--allowedTools", ALLOWED, "--disallowedTools", DENIED]
-        if self.session:
-            cmd += ["--resume", self.session]
-        try:
-            r = self.run(cmd, cwd=HERE, capture_output=True, text=True, encoding="utf-8",
-                         timeout=CLAUDE_TIMEOUT_S, env={**os.environ, "TARS_URL": self.tars.url})
-        except subprocess.TimeoutExpired:
+        reply, problem = self.claude_once(text, system, session=self.session)
+        if problem == "timed out":
             self.session = None
             return "That took too long, sorry. Try asking again.", None
-        try:
-            out = json.loads(r.stdout)
-        except ValueError:
-            print(f"Claude Code error:\n{r.stdout}\n{r.stderr}", flush=True)
+        if problem:
+            print(f"Claude Code error: {problem}", flush=True)
             self.session = None
+            if any(w in problem.lower() for w in tars_idle.LIMIT_WORDS):
+                return "I've hit the usage limit on your Claude plan for now.", None
             return "Something went wrong reaching Claude. Check the window on the PC.", None
-        if out.get("is_error"):
-            print(f"Claude Code error: {out.get('result')}", flush=True)
-            self.session = None
-            return "Something went wrong reaching Claude. Check the window on the PC.", None
-        self.session = out.get("session_id")
+        self.session = self.last_session
         self.session_mode = persona["mode"]
         self.last_turn = now
-        reply, emotion = split_emotion(out.get("result") or "")
+        reply, emotion = split_emotion(reply)
         return spoken(reply) or "Hmm.", emotion
 
     def handle(self, text):
+        self.last_handled = self.clock()
         print(f"\nYou:    {text}", flush=True)
         local = self.local_command(text)
         if local:
@@ -241,12 +273,21 @@ class Voice:
         return reply, emotion
 
 
-def main():
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
     tars = Tars()
     voice = Voice(tars)
     if not voice.claude:
         print("Can't find Claude Code. Install it first (see brain/README.md).")
         return 1
+    voice.idle = tars_idle.Idle(Tars(tars.url, tars.token, idle=True), voice)
+    if "--idle-now" in argv:
+        # Test mode: one idle moment right now, whatever the timer, quiet hours, daily cap or
+        # on/off switch say. It still won't interrupt him if he's listening, talking or moving.
+        print(f"Idle moment test: asking Claude (TARS at {tars.url})...", flush=True)
+        result = voice.idle.run_once(test=True)
+        print(f"Result: {result}. Log: {os.path.join(tars_idle.FOLDER, 'idle-log.txt')}")
+        return 0
     try:
         import faster_whisper  # noqa: F401
     except ImportError:
@@ -261,12 +302,13 @@ def main():
             print(f"  {e}  Retrying in 5 s.")
             time.sleep(5)
     print(f"Ready. Say \"Hey TARS\", or type in \"Ask something\" on the phone page. Ctrl+C to quit.\n"
-          f"Mode: {tars.persona()['mode']}")
+          f"Mode: {tars.persona()['mode']}.  {voice.idle.status_line()}")
     while True:
         try:
             num, kind, payload = tars.next_heard(after, wait=25)
             if kind is None:
                 after = num   # latest on TARS (also catches up if TARS was restarted)
+                voice.idle.tick(last_voice_turn_s_ago=voice.clock() - voice.last_handled)
                 continue
             after = num
             if kind == "wav":

@@ -291,6 +291,23 @@ class ServerTests(unittest.TestCase):
         with urllib.request.urlopen(self.url + path) as r:
             return r.read()
 
+    def test_status_says_when_he_was_last_used_and_if_hes_busy(self):
+        st = json.loads(self.get("/status"))
+        self.assertFalse(st["busy"])
+        self.assertGreater(st["unused_for_s"], 10**6)          # nobody's touched him yet
+        # an idle moment's own calls don't count as someone using him
+        req = urllib.request.Request(self.url + "/snapshot.jpg", headers={"X-TARS-Idle": "1"})
+        urllib.request.urlopen(req).read()
+        self.speaker._talk_s = 1.0                              # a speaker that takes time to talk
+        req = urllib.request.Request(self.url + "/say", data=b'{"text": "hi"}', method="POST",
+                                     headers={"X-TARS-Token": "secret", "X-TARS-Idle": "1"})
+        urllib.request.urlopen(req).read()
+        st = json.loads(self.get("/status"))
+        self.assertGreater(st["unused_for_s"], 10**6)
+        self.assertTrue(st["busy"])                             # talking right now
+        self.get("/snapshot.jpg")                               # someone looking through him
+        self.assertLess(json.loads(self.get("/status"))["unused_for_s"], 5)
+
     def test_shutdown_needs_confirm_and_a_power_hook(self):
         self.assertEqual(self.post("/shutdown", b'{"confirm": true}')[0], 503)  # no hook here
         powered_off = threading.Event()

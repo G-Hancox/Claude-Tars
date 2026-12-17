@@ -105,6 +105,36 @@ down: they can look, move, show things on the screen and search the web, but can
 or change files or run commands on this PC (anyone in the room can talk to TARS).
 Every question uses your Claude plan, and answers take a few seconds.
 
+## Idle moments: TARS on his own
+
+Every so often, with nobody talking to him, TARS wakes up, takes one look through his camera,
+and does one thing: says something, puts something on his screen, or nothing at all. Nobody
+gives him a topic. It's there to see what he picks when nobody's asking.
+
+- **On and off:** "Hey TARS, idle moments on" (or "off"). It starts **off**.
+- **Only while the voice program runs** (`Start TARS voice.bat`).
+- **When:** after a random wait, picked again after every idle moment (45 minutes to 3 hours to
+  start with). Never in quiet hours (9 PM to 8 AM), never while he's listening, talking or
+  moving, and never within 10 minutes of anyone using him. If he's busy when one comes due,
+  he looks again 10 to 20 minutes later.
+- **At most 6 a day.** Each one is a Claude call on your plan. If Claude says you're at your
+  limit, he skips it and backs off for a few hours.
+- **No walking.** He can only talk or use the screen (or neither). Showing something is only
+  offered once the screen is fitted.
+- **Settings:** `%USERPROFILE%\.claude_tars\idle.json`. Edit it with Notepad; changes take effect
+  within half a minute. `min_minutes`, `max_minutes`, `quiet_start`, `quiet_end`, `max_per_day`,
+  `recent_use_minutes`, and `model` (blank uses Claude Code's default).
+- **Log:** `%USERPROFILE%\.claude_tars\idle-log.txt`, one line each: the time, what he chose and
+  why, including when he chose nothing. Photos aren't kept. He's shown his last few lines so he
+  doesn't repeat himself.
+- **Try one now** (ignores the switch, the timer, quiet hours and the daily cap):
+
+  ```
+  python tars_voice.py --idle-now
+  ```
+
+Both files live in your user folder, not here, so downloading a new ZIP doesn't wipe them.
+
 ## Memory between conversations
 
 Claude keeps a notebook in **`brain/memory.md`** on this PC (never uploaded to GitHub). It
@@ -129,6 +159,7 @@ Claude will "see" a test pattern and walk a TARS that isn't there. Open
 
 - `tars_mcp.py` — the tools (an MCP server that Claude Code starts by itself)
 - `tars_voice.py` — the hands-free "Hey TARS" program (`Start TARS voice.bat`)
+- `tars_idle.py` — idle moments: TARS doing one thing on his own now and then
 - `tars_memory.py` — the notebook (`memory.md`)
 - `tars_client.py` — plain Python wrapper around TARS's web API
 - `.mcp.json` — tells Claude Code how to start the tools

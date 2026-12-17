@@ -1,0 +1,281 @@
+"""Idle moments: the random timer, the guards, one choice at a time, the log and test mode."""
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import tars_memory  # noqa: E402
+tars_memory.PATH = os.path.join(tempfile.mkdtemp(), "memory.md")   # never touch the real notes
+import tars_idle  # noqa: E402
+from tars_idle import Idle, parse_choice, in_quiet_hours  # noqa: E402
+from tars_voice import Voice  # noqa: E402
+
+
+class FakeTars:
+    url = "http://fake:8080"
+
+    def __init__(self):
+        self.p = {"mode": "tars", "honesty": 90, "humor": 75}
+        self.st = {"busy": False, "unused_for_s": 99999, "display": True}
+        self.said, self.shown = [], []
+
+    def status(self):
+        return dict(self.st)
+
+    def persona(self, **changes):
+        self.p.update(changes)
+        return dict(self.p)
+
+    def say(self, text, emotion=None):
+        self.said.append(text)
+
+    def show(self, text, seconds=15):
+        self.shown.append(text)
+
+    def stop(self):
+        pass
+
+
+class FakeClaude:
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.calls = []
+
+    def __call__(self, cmd, **kw):
+        self.calls.append((cmd, kw))
+        reply = self.replies.pop(0)
+        if isinstance(reply, dict):
+            reply = json.dumps({"type": "result", "session_id": "x", "is_error": False, **reply})
+        return subprocess.CompletedProcess(cmd, 0, stdout=reply, stderr="")
+
+
+def answer(choice, text="", why="it felt right"):
+    return {"result": f"Some thinking first.\nCHOICE: {choice}\nTEXT: {text}\nWHY: {why}"}
+
+
+class Now:
+    def __init__(self, when):
+        self.t = when
+
+    def __call__(self):
+        return self.t
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        tars_idle.FOLDER = self.folder
+        self.now = Now(dt.datetime(2026, 12, 16, 14, 0))
+        self.tars = FakeTars()
+        self.rolls = []
+
+    def rand(self, lo, hi):
+        self.rolls.append((lo, hi))
+        return lo + (hi - lo) * 0.5
+
+    def make(self, *replies, enabled=True, **settings):
+        s = dict(tars_idle.DEFAULTS, enabled=enabled, **settings)
+        tars_idle.save_settings(s)
+        self.claude = FakeClaude(*replies)
+        self.voice = Voice(self.tars, claude_cmd="claude", run=self.claude)
+        self.idle = Idle(self.tars, self.voice, now=self.now, rand=self.rand)
+        self.voice.idle = self.idle
+        return self.idle
+
+    def log(self):
+        path = os.path.join(self.folder, "idle-log.txt")
+        return open(path, encoding="utf-8").read().splitlines() if os.path.exists(path) else []
+
+    def fire(self, idle, last_voice=None):
+        """Start the timer, then jump past it and tick."""
+        idle.tick(last_voice)
+        self.now.t = idle.next_at + dt.timedelta(seconds=1)
+        return idle.tick(last_voice)
+
+
+class TimerTests(Base):
+    def test_off_by_default_and_writes_a_settings_file(self):
+        idle = Idle(self.tars, Voice(self.tars, claude_cmd="claude", run=FakeClaude()),
+                    now=self.now, rand=self.rand)
+        self.assertFalse(idle.settings["enabled"])
+        self.assertFalse(json.load(open(os.path.join(self.folder, "idle.json")))["enabled"])
+        self.assertIsNone(idle.tick())
+        self.assertIsNone(idle.next_at)
+
+    def test_each_wait_is_random_between_min_and_max(self):
+        import random
+        idle = self.make(answer("nothing"), answer("nothing"), answer("nothing"))
+        idle.rand = random.Random(7).uniform
+        waits = []
+        idle.tick()
+        for _ in range(3):
+            start = self.now.t
+            waits.append((idle.next_at - start).total_seconds() / 60)
+            self.now.t = idle.next_at + dt.timedelta(seconds=1)
+            idle.tick()
+        self.assertTrue(all(45 <= w <= 180 for w in waits), waits)
+        self.assertEqual(len(set(round(w, 3) for w in waits)), 3)   # a new wait every time
+
+    def test_wait_limits_come_from_the_settings(self):
+        idle = self.make(enabled=True, min_minutes=5, max_minutes=7)
+        idle.tick()
+        self.assertEqual(self.rolls[-1], (5, 7))
+
+    def test_quiet_hours_push_it_to_the_morning(self):
+        idle = self.make(answer("say", "hi"))
+        idle.tick()
+        self.now.t = dt.datetime(2026, 12, 16, 22, 30)
+        self.assertIsNone(idle.tick())
+        self.assertEqual(self.claude.calls, [])
+        self.assertEqual(idle.next_at.date(), dt.date(2026, 12, 17))
+        self.assertGreaterEqual(idle.next_at.time(), dt.time(8, 0))
+        self.assertTrue(in_quiet_hours(dt.datetime(2026, 1, 1, 3, 0), idle.settings))
+        self.assertFalse(in_quiet_hours(dt.datetime(2026, 1, 1, 8, 0), idle.settings))
+
+    def test_daily_cap(self):
+        idle = self.make(answer("say", "hi"), max_per_day=2)
+        with open(os.path.join(self.folder, "idle-log.txt"), "w") as f:
+            f.write("2026-12-16 09:00 | nothing | why: quiet\n2026-12-16 11:00 | said: hello | why: x\n"
+                    "2026-12-16 12:00 | skipped: Claude usage limit reached | why: limit\n"
+                    "2026-12-15 12:00 | nothing | why: yesterday\n")
+        self.assertIsNone(self.fire(idle))
+        self.assertEqual(self.claude.calls, [])
+        self.assertEqual(idle.next_at.date(), dt.date(2026, 12, 17))
+
+
+class GuardTests(Base):
+    def test_never_interrupts_a_busy_tars(self):
+        idle = self.make(answer("say", "hi"))
+        self.tars.st["busy"] = True
+        self.assertIsNone(self.fire(idle))
+        self.assertEqual(self.claude.calls, [])
+        self.assertEqual(self.rolls[-1], tars_idle.RETRY_MINUTES)   # looks again in 10-20 min
+
+    def test_skips_if_someone_used_him_recently(self):
+        idle = self.make(answer("say", "hi"))
+        self.tars.st["unused_for_s"] = 120
+        self.assertIsNone(self.fire(idle))
+        self.tars.st["unused_for_s"] = 9999
+        self.assertIsNone(self.fire(idle, last_voice=300))          # talked to him 5 min ago
+        self.assertEqual(self.claude.calls, [])
+        self.assertEqual(self.fire(idle, last_voice=900), "say")   # 15 min: fine
+
+    def test_drops_the_choice_if_someone_started_using_him_meanwhile(self):
+        idle = self.make(answer("say", "hello there"))
+        idle.tick()
+        self.now.t = idle.next_at + dt.timedelta(seconds=1)
+
+        def claude_then_busy(cmd, **kw):
+            self.tars.st["busy"] = True          # "Hey TARS" while Claude was thinking
+            return FakeClaude(answer("say", "hello there"))(cmd, **kw)
+        self.voice.run = claude_then_busy
+        self.assertEqual(idle.tick(), "dropped")
+        self.assertEqual(self.tars.said, [])
+        self.assertIn("dropped say: hello there", self.log()[-1])
+
+
+class MomentTests(Base):
+    def test_say_show_or_nothing_one_thing_only(self):
+        idle = self.make(answer("say", "The workshop's quiet."),
+                         answer("show", "12:04"),
+                         answer("nothing", "", "Nothing needed saying."))
+        self.assertEqual(self.fire(idle), "say")
+        self.assertEqual(self.fire(idle), "show")
+        self.assertEqual(self.fire(idle), "nothing")
+        self.assertEqual(self.tars.said, ["The workshop's quiet."])
+        self.assertEqual(self.tars.shown, ["12:04"])
+        log = self.log()
+        self.assertEqual(len(log), 3)
+        self.assertIn("| said: The workshop's quiet. | why: it felt right", log[0])
+        self.assertIn("| showed: 12:04 |", log[1])
+        self.assertRegex(log[2], r"^\d{4}-\d\d-\d\d \d\d:\d\d \| nothing \| why: Nothing needed saying\.$")
+
+    def test_claude_gets_only_one_look_and_no_other_tools(self):
+        idle = self.make(answer("nothing"))
+        self.fire(idle)
+        cmd, kw = self.claude.calls[0]
+        allowed = cmd[cmd.index("--allowedTools") + 1]
+        denied = cmd[cmd.index("--disallowedTools") + 1].split(",")
+        self.assertEqual(allowed, "mcp__tars__look")
+        for tool in ("mcp__tars__move", "mcp__tars__say", "mcp__tars__show", "Bash", "WebSearch"):
+            self.assertIn(tool, denied)
+        self.assertEqual(kw["env"]["TARS_IDLE"], "1")         # his own look doesn't count as "use"
+        self.assertIn("--max-turns", cmd)
+
+    def test_prompt_is_open_and_has_time_mode_and_recent_notes(self):
+        idle = self.make(answer("nothing"), answer("nothing"))
+        with open(os.path.join(self.folder, "idle-log.txt"), "w") as f:
+            f.write("2026-12-16 10:05 | said: Morning. | why: first light\n")
+        self.fire(idle)
+        cmd, _ = self.claude.calls[0]
+        prompt, system = cmd[cmd.index("-p") + 1], cmd[cmd.index("--append-system-prompt") + 1]
+        self.assertIn("Wednesday", prompt)
+        self.assertIn("afternoon", prompt)
+        self.assertIn("Doing nothing is a real choice", prompt)
+        self.assertIn("said: Morning. | why: first light", prompt)
+        self.assertIn("playing TARS", system)                   # his current mode
+        self.tars.p["mode"] = "claude"
+        self.fire(idle)
+        system = self.claude.calls[1][0][self.claude.calls[1][0].index("--append-system-prompt") + 1]
+        self.assertIn("speaking as yourself", system)
+
+    def test_no_screen_means_no_show_option(self):
+        idle = self.make(answer("nothing"))
+        self.tars.st["display"] = False
+        self.fire(idle)
+        prompt = self.claude.calls[0][0][self.claude.calls[0][0].index("-p") + 1]
+        self.assertIn("CHOICE: say or nothing", prompt)
+        self.assertNotIn("put something on your screen", prompt)
+
+    def test_usage_limit_is_logged_and_skipped(self):
+        idle = self.make({"is_error": True, "result": "Claude usage limit reached. Your limit will reset at 5pm."})
+        self.assertEqual(self.fire(idle), "limit")
+        self.assertEqual(self.tars.said, [])
+        self.assertIn("skipped: Claude usage limit reached", self.log()[-1])
+        self.assertEqual(idle.done_today(), 0)                   # doesn't count toward the 6
+        self.assertGreaterEqual((idle.next_at - self.now.t).total_seconds(), 120 * 60)
+
+    def test_no_photos_are_kept(self):
+        idle = self.make(answer("say", "hi"))
+        self.fire(idle)
+        self.assertEqual(sorted(os.listdir(self.folder)), ["idle-log.txt", "idle.json"])
+
+    def test_test_mode_ignores_switch_quiet_hours_cap_and_recent_use_but_not_busy(self):
+        idle = self.make(answer("say", "Testing."), enabled=False, max_per_day=0)
+        self.now.t = dt.datetime(2026, 12, 16, 23, 30)
+        self.tars.st["unused_for_s"] = 5
+        self.assertEqual(idle.run_once(test=True), "say")
+        self.assertTrue(self.log()[-1].endswith("| test"))
+        self.tars.st["busy"] = True
+        self.assertEqual(idle.run_once(test=True), "dropped")
+        self.assertEqual(len(self.claude.calls), 1)
+
+
+class VoiceCommandTests(Base):
+    def test_on_and_off_by_voice(self):
+        idle = self.make(enabled=False)
+        self.assertEqual(self.voice.handle("Hey TARS, idle moments on.")[0], "Idle moments on.")
+        self.assertTrue(json.load(open(os.path.join(self.folder, "idle.json")))["enabled"])
+        self.assertIsNotNone(idle.next_at)
+        self.assertEqual(self.voice.handle("turn off idle moments")[0], "Idle moments off.")
+        self.assertFalse(tars_idle.load_settings()["enabled"])
+        self.assertEqual(self.voice.handle("Idol moments on")[0], "Idle moments on.")  # Whisper's spelling
+        self.assertEqual(self.claude.calls, [])                   # handled without asking Claude
+
+
+class ParseTests(unittest.TestCase):
+    def test_parsing(self):
+        self.assertEqual(parse_choice("CHOICE: say\nTEXT: Hello.\nWHY: because"), ("say", "Hello.", "because"))
+        self.assertEqual(parse_choice("**CHOICE:** Show\n**TEXT:** 42\n**WHY:** neat"), ("show", "42", "neat"))
+        self.assertEqual(parse_choice("CHOICE: nothing\nTEXT:\nWHY: calm")[0], "nothing")
+        self.assertEqual(parse_choice("CHOICE: say\nTEXT:\nWHY: oops")[0], "nothing")    # nothing to say
+        self.assertEqual(parse_choice("I'd rather not answer in that format.")[0], "nothing")
+
+
+if __name__ == "__main__":
+    unittest.main()

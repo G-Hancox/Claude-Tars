@@ -1,0 +1,318 @@
+"""Idle moments: every so often, with nobody talking to him, TARS wakes up on his own, takes
+one look around, and does one thing: says something, puts something on his screen, or
+nothing at all. The point is to see what he picks when nobody asked him anything.
+
+Runs inside the voice program (tars_voice.py), so it only happens while that's running.
+Off until G turns it on: "Hey TARS, idle moments on" (or "off"), or in the settings file.
+
+Settings and the log live in your user folder, so a new ZIP download doesn't wipe them:
+  %USERPROFILE%\\.claude_tars\\idle.json      the settings (edit with Notepad)
+  %USERPROFILE%\\.claude_tars\\idle-log.txt   one line per idle moment: time, choice, why
+
+Try one right now, whatever the settings say:  python tars_voice.py --idle-now
+"""
+import datetime as dt
+import json
+import os
+import random
+import re
+import subprocess
+
+import tars_memory
+import tars_settings
+from tars_client import TarsError
+
+FOLDER = os.environ.get("TARS_IDLE_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
+DEFAULTS = {
+    "enabled": False,         # off until G turns it on
+    "min_minutes": 45,        # each wait is picked at random between these two
+    "max_minutes": 180,
+    "quiet_start": "21:00",   # no idle moments from quiet_start to quiet_end
+    "quiet_end": "08:00",
+    "max_per_day": 6,         # each one is a Claude call on G's plan
+    "recent_use_minutes": 10, # skip if anyone used TARS this recently
+    "model": "",              # blank: Claude Code's default model
+}
+RETRY_MINUTES = (10, 20)      # when he's busy or was just used, look again in 10-20 minutes
+NOTES_SHOWN = 5               # how many past idle moments he's reminded of
+SHOW_SECONDS = 60
+CLAUDE_TIMEOUT_S = 180
+ALLOWED = "mcp__tars__look"   # one look; everything else is decided by this program
+DENIED = ("Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,WebSearch,WebFetch,Task,"
+          "mcp__tars__move,mcp__tars__stop,mcp__tars__say,mcp__tars__show,mcp__tars__listen,"
+          "mcp__tars__personality,mcp__tars__remember,mcp__tars__forget,mcp__tars__recall,"
+          "mcp__tars__list_moves,mcp__tars__shut_down")
+LIMIT_WORDS = ("usage limit", "limit reached", "reached your", "rate limit", "out of usage",
+               "limit will reset", "limit resets")
+
+PROMPT = """\
+Nobody has asked you anything. This is an idle moment: you've woken up on your own for a
+minute, in G's home, in the TARS body he's building. It's {when}.
+
+Take one look through your camera with look(). Then choose one thing, or nothing:
+{options}
+
+There's no task here. You don't have to be funny, useful or interesting, and you don't have
+to fill the silence. Doing nothing is a real choice, as good as any other. Whatever you pick
+is yours; G is curious what you choose when nobody's asking.
+
+You can't move or do more than one thing. Keep anything you say short enough to speak in a
+breath or two, and anything you show short enough to read on a small screen.
+
+{recent}
+
+End your reply with exactly these three lines and nothing after them:
+CHOICE: {choices}
+TEXT: the words to say or show (leave blank for nothing)
+WHY: one short line on why, for your own log
+"""
+
+
+def _path(name):
+    return os.path.join(FOLDER, name)
+
+
+def load_settings():
+    settings = dict(DEFAULTS)
+    try:
+        with open(_path("idle.json"), encoding="utf-8") as f:
+            settings.update({k: v for k, v in json.load(f).items() if k in DEFAULTS})
+    except FileNotFoundError:
+        save_settings(settings)          # write the defaults so G has a file to edit
+    except (ValueError, OSError) as e:
+        print(f"Idle moments: couldn't read idle.json ({e}); using the defaults.", flush=True)
+    lo = max(1, float(settings["min_minutes"]))
+    settings["min_minutes"], settings["max_minutes"] = lo, max(lo, float(settings["max_minutes"]))
+    return settings
+
+
+def save_settings(settings):
+    os.makedirs(FOLDER, exist_ok=True)
+    with open(_path("idle.json"), "w", encoding="utf-8") as f:
+        json.dump(settings, f, indent=2)
+
+
+def _hm(text):
+    h, m = str(text).split(":")
+    return dt.time(int(h), int(m))
+
+
+def in_quiet_hours(now, settings):
+    start, end = _hm(settings["quiet_start"]), _hm(settings["quiet_end"])
+    t = now.time()
+    if start == end:
+        return False
+    return (start <= t or t < end) if start > end else (start <= t < end)
+
+
+def quiet_ends_after(now, settings):
+    """The next moment quiet hours are over, at or after `now`."""
+    end = dt.datetime.combine(now.date(), _hm(settings["quiet_end"]))
+    return end if end > now else end + dt.timedelta(days=1)
+
+
+def one_line(text, limit=200):
+    text = " ".join(str(text).split()).replace("|", "/")
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def parse_choice(reply):
+    """Read the CHOICE / TEXT / WHY lines at the end of Claude's reply."""
+    found = {}
+    for key in ("CHOICE", "TEXT", "WHY"):
+        m = re.findall(rf"^[ \t]*[*_]*{key}[*_]*[ \t]*:[*_ \t]*(.*?)[*_ \t]*$", reply or "",
+                       re.MULTILINE | re.IGNORECASE)
+        found[key] = m[-1].strip() if m else ""
+    choice = found["CHOICE"].lower().strip(" .*")
+    choice = next((c for c in ("say", "show", "nothing") if choice.startswith(c)), None)
+    text = found["TEXT"].strip().strip('"').strip()
+    if choice in ("say", "show") and not text:
+        choice = "nothing"
+    if choice is None:
+        return "nothing", "", "couldn't read his reply, so nothing happened"
+    return choice, (text if choice != "nothing" else ""), found["WHY"] or "(no reason given)"
+
+
+class Idle:
+    def __init__(self, tars, voice, now=dt.datetime.now, rand=random.uniform):
+        self.tars = tars          # a Tars client with idle=True, so its calls don't count as use
+        self.voice = voice        # the Voice from tars_voice: finds Claude, runs it, knows personas
+        self.now = now
+        self.rand = rand
+        self.settings = load_settings()
+        self.next_at = None       # set on the first tick
+        self.was_enabled = self.settings["enabled"]
+
+    # -- the log -----------------------------------------------------------------------------
+    def log(self, what, why, test=False):
+        os.makedirs(FOLDER, exist_ok=True)
+        stamp = self.now().strftime("%Y-%m-%d %H:%M")
+        line = f"{stamp} | {one_line(what)} | why: {one_line(why, 160)}" + (" | test" if test else "")
+        with open(_path("idle-log.txt"), "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+        print(f"Idle moment: {line}", flush=True)
+
+    def log_lines(self):
+        try:
+            with open(_path("idle-log.txt"), encoding="utf-8") as f:
+                return [ln.rstrip("\n") for ln in f if ln.strip()]
+        except FileNotFoundError:
+            return []
+
+    def moments(self):
+        """Past idle moments that really happened (not skips or limit notes)."""
+        return [ln for ln in self.log_lines() if not ln.split(" | ")[1].startswith(("skipped", "dropped"))]
+
+    def done_today(self):
+        today = self.now().strftime("%Y-%m-%d")
+        return sum(1 for ln in self.moments() if ln.startswith(today))
+
+    # -- switching on and off ----------------------------------------------------------------
+    def set_enabled(self, on):
+        self.settings = load_settings()
+        self.settings["enabled"] = bool(on)
+        save_settings(self.settings)
+        self.was_enabled = bool(on)
+        if on:
+            self.roll()
+        return self.status_line()
+
+    def status_line(self):
+        if not self.settings["enabled"]:
+            return "Idle moments off."
+        return "Idle moments on."
+
+    def roll(self, minutes=None):
+        lo, hi = minutes or (self.settings["min_minutes"], self.settings["max_minutes"])
+        self.next_at = self.now() + dt.timedelta(minutes=self.rand(lo, hi))
+        return self.next_at
+
+    # -- the timer -----------------------------------------------------------------------------
+    def tick(self, last_voice_turn_s_ago=None):
+        """Called often by the voice loop. Runs an idle moment when it's due and allowed."""
+        self.settings = load_settings()          # pick up edits to idle.json without a restart
+        s = self.settings
+        if not s["enabled"]:
+            self.was_enabled = False
+            return None
+        if not self.was_enabled or self.next_at is None:
+            self.was_enabled = True
+            self.roll()
+            print(f"Idle moments: next one around {self.next_at:%H:%M}.", flush=True)
+            return None
+        now = self.now()
+        if now < self.next_at:
+            return None
+        if in_quiet_hours(now, s):
+            self.next_at = quiet_ends_after(now, s) + dt.timedelta(
+                minutes=self.rand(s["min_minutes"], s["max_minutes"]))
+            print(f"Idle moments: quiet hours, next one around {self.next_at:%a %H:%M}.", flush=True)
+            return None
+        if self.done_today() >= s["max_per_day"]:
+            tomorrow = dt.datetime.combine(now.date() + dt.timedelta(days=1), dt.time(0, 0))
+            self.next_at = quiet_ends_after(max(now, tomorrow), s) + dt.timedelta(
+                minutes=self.rand(s["min_minutes"], s["max_minutes"]))
+            print(f"Idle moments: {s['max_per_day']} today already, next one {self.next_at:%a %H:%M}.",
+                  flush=True)
+            return None
+        why_not = self.why_not_now(last_voice_turn_s_ago)
+        if why_not:
+            self.roll(RETRY_MINUTES)
+            print(f"Idle moments: not now ({why_not}), checking again around {self.next_at:%H:%M}.",
+                  flush=True)
+            return None
+        result = self.run_once()
+        if result == "limit":
+            self.roll((max(120, s["min_minutes"]), max(240, s["max_minutes"])))
+        else:
+            self.roll()
+        print(f"Idle moments: next one around {self.next_at:%a %H:%M}.", flush=True)
+        return result
+
+    def why_not_now(self, last_voice_turn_s_ago=None, test=False):
+        """A reason to leave TARS alone right now, or None."""
+        try:
+            st = self.tars.status()
+        except TarsError as e:
+            return f"can't reach TARS: {e}"
+        if st.get("busy"):
+            return "he's busy listening, talking or moving"
+        if test:
+            return None
+        recent = self.settings["recent_use_minutes"] * 60
+        unused = st.get("unused_for_s")
+        if unused is not None and unused < recent:
+            return "someone used him in the last few minutes"
+        if last_voice_turn_s_ago is not None and last_voice_turn_s_ago < recent:
+            return "someone talked to him in the last few minutes"
+        return None
+
+    # -- one idle moment ---------------------------------------------------------------------
+    def build_prompt(self, persona, has_screen=True):
+        now = self.now()
+        part = ("early morning" if now.hour < 9 else "morning" if now.hour < 12 else
+                "afternoon" if now.hour < 17 else "evening" if now.hour < 21 else "night")
+        when = f"{now:%A}, {now.hour % 12 or 12}:{now:%M} {'AM' if now.hour < 12 else 'PM'}"
+        recent = self.moments()[-NOTES_SHOWN:]
+        if recent:
+            lines = []
+            for ln in recent:
+                stamp, rest = ln.split(" | ", 1)
+                lines.append(f"- {stamp} | {rest.replace(' | test', '')}")
+            recent_text = ("Your last few idle moments, so you know what you've already done "
+                           "(when | what you did | why):\n" + "\n".join(lines))
+        else:
+            recent_text = "This is your first idle moment."
+        system = (self.voice.persona_prompt(persona) + "\n" + tars_memory.for_prompt())
+        if has_screen:
+            options = "- say something out loud,\n- put something on your screen,\n- or do nothing at all."
+            choices = "say, show or nothing"
+        else:
+            options = ("- say something out loud,\n- or do nothing at all.\n"
+                       "(Your screen isn't fitted yet, so showing something isn't an option today.)")
+            choices = "say or nothing"
+        return PROMPT.format(when=f"{when} ({part})", recent=recent_text,
+                             options=options, choices=choices), system
+
+    def run_once(self, test=False):
+        """One idle moment. Returns "say", "show", "nothing", "limit", "dropped" or "error"."""
+        if test:
+            why_not = self.why_not_now(test=True)
+            if why_not:
+                print(f"Idle moment (test): not now, {why_not}.", flush=True)
+                return "dropped"
+        try:
+            persona = self.tars.persona()
+            has_screen = self.tars.status().get("display", True) is not False
+        except TarsError as e:
+            print(f"Idle moment: can't reach TARS ({e}).", flush=True)
+            return "error"
+        prompt, system = self.build_prompt(persona, has_screen)
+        reply, problem = self.voice.claude_once(
+            prompt, system, allowed=ALLOWED, denied=DENIED, max_turns=4,
+            timeout=CLAUDE_TIMEOUT_S, model=self.settings.get("model") or None,
+            env_extra={"TARS_IDLE": "1"})
+        if problem:
+            if any(w in problem.lower() for w in LIMIT_WORDS):
+                self.log("skipped: Claude usage limit reached", one_line(problem, 120), test)
+                return "limit"
+            print(f"Idle moment: Claude call failed ({one_line(problem, 200)}).", flush=True)
+            return "error"
+        choice, text, why = parse_choice(reply)
+        # Someone may have started using him while Claude was thinking: don't interrupt.
+        if choice != "nothing":
+            late = self.why_not_now(test=test)
+            if late:
+                self.log(f"dropped {choice}: {text}", f"{why} (not done: {late})", test)
+                return "dropped"
+        try:
+            if choice == "say":
+                self.tars.say(text)
+            elif choice == "show":
+                self.tars.show(text, SHOW_SECONDS)
+        except TarsError as e:
+            self.log(f"dropped {choice}: {text}", f"{why} (TARS error: {e})", test)
+            return "error"
+        what = "nothing" if choice == "nothing" else f"{'said' if choice == 'say' else 'showed'}: {text}"
+        self.log(what, why, test)
+        return choice

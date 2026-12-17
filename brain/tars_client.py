@@ -31,12 +31,14 @@ def _ipv4_for_local(url):
 
 
 class Tars:
-    def __init__(self, url=None, token=None):
+    def __init__(self, url=None, token=None, idle=None):
         self.url = _ipv4_for_local((url or os.environ.get("TARS_URL") or DEFAULT_URL).rstrip("/"))
         self.token = token if token is not None else os.environ.get("TARS_TOKEN") or None
+        # An idle moment's own calls carry a header so TARS doesn't count them as someone using him.
+        self.idle = bool(os.environ.get("TARS_IDLE")) if idle is None else idle
 
     def _request(self, method, path, body=None, timeout=5.0, raw=False):
-        headers = {}
+        headers = {"X-TARS-Idle": "1"} if self.idle else {}
         data = None
         if method == "POST":
             if isinstance(body, bytes):

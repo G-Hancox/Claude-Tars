@@ -26,6 +26,7 @@ import json
 import math
 import os
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -58,6 +59,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
 
+    last_use = [time.monotonic() - 1e9]   # when someone last used TARS (not counting idle moments)
+
     def full_status():
         return {
             "legs": legs.status(),
@@ -72,6 +75,11 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "error": listener.error,
             },
             "heard_latest": heard.latest_id() if heard else None,
+            "busy": bool(legs.status()["moving"]
+                         or (speaker and speaker.status().get("speaking"))
+                         or (mic and mic.listening)
+                         or (listener and listener.capturing)),
+            "unused_for_s": round(time.monotonic() - last_use[0]),
         }
 
     moves_list = [{"name": n, "about": m["about"], "travels": n in TRAVEL} for n, m in MOVES.items()]
@@ -107,8 +115,15 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
 
         # ---- GET --------------------------------------------------------
 
+        def _note_use(self):
+            # Idle moments mark their own calls so they don't count as someone using TARS.
+            if not self.headers.get("X-TARS-Idle"):
+                last_use[0] = time.monotonic()
+
         def do_GET(self):
             path = self.path.split("?")[0]
+            if path in ("/", "/snapshot.jpg", "/stream.mjpg"):
+                self._note_use()
             if path == "/":
                 self._send(200, index, "text/html; charset=utf-8")
             elif path == "/status":
@@ -199,6 +214,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             }.get(path)
             if not route:
                 return self._send(404, {"error": "not found"})
+            self._note_use()
             try:
                 route()
             except BadRequest as e:
