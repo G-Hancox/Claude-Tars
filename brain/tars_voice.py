@@ -42,6 +42,9 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,"
            "mcp__tars__diary,mcp__tars__read_diary,WebSearch,WebFetch")
+GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
+            "yourself: take one look() around, then greet G with something of your own, short. "
+            "Mention anything from your notes or diary worth picking up, if there's something.")
 WRAP_UP = ("This conversation is over. Write one or two short lines for your diary about it, in your "
            "own words: what happened, anything you learned, anything to follow up. Reply with just "
            "the entry, or the single word NOTHING if there's truly nothing worth keeping.")
@@ -315,6 +318,13 @@ class Voice:
         reply, emotion = split_emotion(reply)
         return spoken(reply) or "Hmm.", emotion
 
+    def greet(self):
+        """He speaks first when the program starts, like Start TARS.bat does."""
+        reply, emotion = self.ask_claude(GREETING)
+        print(f"TARS:   {reply}", flush=True)
+        self.tars.say(reply, emotion)
+        return reply
+
     def wrap_up(self):
         """When a conversation ends, TARS writes a line or two about it in his diary, so he
         remembers the big picture and not only the notes he chose to save. Only for real
@@ -390,6 +400,11 @@ def main(argv=None):
             time.sleep(5)
     print(f"Ready. Say \"Hey TARS\", or type in \"Ask something\" on the phone page. Ctrl+C to quit.\n"
           f"Mode: {tars.persona()['mode']}.  {voice.idle.status_line()}")
+    if "--no-greeting" not in argv:
+        try:
+            voice.greet()
+        except TarsError as e:
+            print(f"(Couldn't say hello: {e})", flush=True)
     while True:
         try:
             num, kind, payload = tars.next_heard(after, wait=25)

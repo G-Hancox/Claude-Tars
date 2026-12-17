@@ -94,3 +94,21 @@ class BatchFileTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StartsInTarsModeTests(unittest.TestCase):
+    def test_every_start_is_in_tars_mode(self):
+        import tars_client
+        asked = []
+
+        class FakeTars:
+            def persona(self, **changes):
+                asked.append(changes)
+
+        real = tars_client.Tars
+        tars_client.Tars = FakeTars
+        try:
+            tars_start.tars_mode()
+        finally:
+            tars_client.Tars = real
+        self.assertEqual(asked, [{"mode": "tars"}])

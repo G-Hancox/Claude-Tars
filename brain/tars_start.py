@@ -1,7 +1,8 @@
 """Starts TARS on the PC, updating the code first if GitHub has something newer.
 
   python tars_start.py chat     what Start TARS.bat runs: Claude Code, and he says hello first
-  python tars_start.py voice    what Start TARS voice.bat runs: hands-free "Hey TARS"
+  python tars_start.py voice    what Start TARS voice.bat runs: hands-free "Hey TARS", hello first
+Either way he starts in TARS mode.
   python tars_start.py update   what Update TARS.bat runs: update now, whatever's installed
 
 Updates only ever replace the code in this folder. His notebook, diary and idle settings
@@ -100,6 +101,15 @@ def update(force=False, fetch=None, root=ROOT):
     return True
 
 
+def tars_mode():
+    """Every start is in TARS mode, whatever he was left in last time."""
+    try:
+        from tars_client import Tars, TarsError
+        Tars().persona(mode="tars")
+    except Exception:  # noqa: BLE001 - can't reach him: the chat/voice start says so itself
+        pass
+
+
 def find_claude():
     found = shutil.which("claude")
     if found:
@@ -136,6 +146,7 @@ def main(argv=None):
         # Run the new code from the start, so this launch uses it.
         os.environ["TARS_JUST_UPDATED"] = "1"
         return subprocess.call([sys.executable, os.path.abspath(__file__)] + argv)
+    tars_mode()
     return start_voice() if what == "voice" else start_chat()
 
 

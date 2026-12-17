@@ -147,6 +147,19 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(tars.said[-1], reply)
         self.assertTrue(all(t.cancelled for t in FakeTimer.made))    # no filler after the answer
 
+    def test_voice_program_says_hello_first(self):
+        tars = FakeTars()
+
+        def run(cmd, **kw):
+            import subprocess
+            self.assertIn("switched on", cmd[cmd.index("-p") + 1])
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(
+                {"type": "result", "is_error": False, "session_id": "g1", "result": "Morning. Bench looks busy."}))
+        v = Voice(tars, claude_cmd="claude", run=run)
+        v.fillers = Fillers(tars.say, timer=FakeTimer)
+        self.assertEqual(v.greet(), "Morning. Bench looks busy.")
+        self.assertEqual(tars.said[-1], "Morning. Bench looks busy.")
+
     def test_local_commands_get_no_filler(self):
         FakeTimer.made = []
         tars = FakeTars()
