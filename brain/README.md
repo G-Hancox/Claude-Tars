@@ -116,6 +116,22 @@ empty file named `no-auto-update` in that folder.
 The Pi pulls from GitHub every time his program starts (power-on, or
 `sudo systemctl restart claude-tars`).
 
+## Dreaming: the nightly memory tidy
+
+Once a night, around 3 AM, TARS tidies his own memory, the way people sort theirs in sleep.
+It runs on the PC, so his body can stay switched off. If anything new went into his notebook
+or diary that day, he reads both back and writes a tidier version: the last week's diary word
+for word, older days boiled down to a line (a line a week once they're over a month old),
+duplicate and out-of-date notes merged. Then he writes a diary line saying what he tidied.
+
+- **Nothing is lost.** Every raw diary line is kept in `%USERPROFILE%\.claude_tars\diary-archive`
+  (one file a month), and the notebook is copied to `backups` before each tidy (the last 30 kept).
+- **Safe:** if a tidy would drop more than half his notes, change the last week, or comes back
+  garbled, the originals stay and it's logged.
+- **Missed a night?** If the PC was off at 3 AM, he catches up the next time he starts.
+- **One Claude call a night**, and only on days something happened.
+- **Try it now:** `python tars_start.py dream`
+
 ## Sleep mode
 
 To save power while he's switched on, TARS dozes: camera off, screen dark, servos limp. The
@@ -201,6 +217,7 @@ Claude will "see" a test pattern and walk a TARS that isn't there. Open
 - `tars_voice.py` — the hands-free "Hey TARS" program (`Start TARS voice.bat`)
 - `tars_start.py` — what the .bat files run: updates the code, then starts him
 - `tars_fillers.py` — the filler lines he says while Claude thinks
+- `tars_dream.py` — the nightly memory tidy
 - `tars_idle.py` — idle moments: TARS doing one thing on his own now and then
 - `tars_memory.py` — his notebook (`memory.md`) and diary (`diary.md`)
 - `tars_client.py` — plain Python wrapper around TARS's web API

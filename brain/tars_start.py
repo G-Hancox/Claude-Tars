@@ -4,6 +4,7 @@
   python tars_start.py voice    what Start TARS voice.bat runs: hands-free "Hey TARS", hello first
 Either way he starts in TARS mode.
   python tars_start.py update   what Update TARS.bat runs: update now, whatever's installed
+  python tars_start.py dream    tidy his memory now (normally he does it once a night, ~3 AM)
   python tars_start.py always   runs him in the background for good: waits for his power to come
                                 on, says hello, listens and has his idle moments, and waits again
                                 when he's switched off. "Run TARS always.bat" sets it to start
@@ -225,6 +226,55 @@ def remove_always():
     return 0
 
 
+def dream(only_if_due=False):
+    """Tidy his memory now (the nightly tidy, tars_dream.py)."""
+    sys.path.insert(0, HERE)
+    import tars_dream
+    from tars_client import Tars
+    from tars_voice import Voice
+    voice = Voice(Tars())
+    if not voice.claude:
+        print("Can't find Claude Code.")
+        return 1
+    d = tars_dream.Dreamer(voice.dream_ask)
+    if only_if_due and not d.due():
+        return 0
+    if not (tars_dream.tars_memory.notes() or tars_dream.tars_memory.diary_all()):
+        print("Nothing in his memory to tidy yet.")
+        return 0
+    print("Tidying his memory...", flush=True)
+    tidied = d.dream()
+    print(f"Done: {tidied}" if tidied else "Left his memory as it was (see above).")
+    return 0
+
+
+def catch_up_dream(popen=subprocess.Popen):
+    """If last night's tidy was missed (PC off at 3 AM), do it in the background now, unless the
+    always-running brain is there to do it itself."""
+    try:
+        sys.path.insert(0, HERE)
+        import tars_dream
+        if _brain_running():
+            return False
+        if not tars_dream.Dreamer(lambda p: (None, "unused")).due():
+            return False
+    except Exception:  # noqa: BLE001
+        return False
+    flags = 0x00000008 | 0x00000200 | 0x08000000 if os.name == "nt" else 0
+    popen([pythonw(), os.path.abspath(__file__), "dream-if-due"], cwd=HERE, creationflags=flags, close_fds=True)
+    return True
+
+
+def _brain_running():
+    import socket
+    import tars_voice
+    try:
+        with socket.create_connection(("127.0.0.1", tars_voice.LOCK_PORT), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
 def start_voice():
     sys.path.insert(0, HERE)
     import tars_voice
@@ -237,6 +287,8 @@ def main(argv=None):
     if what == "update":
         update(force=True)
         return 0
+    if what in ("dream", "dream-if-due"):
+        return dream(only_if_due=what == "dream-if-due")
     if what == "always":
         return run_always()
     if what == "install-always":
@@ -248,6 +300,7 @@ def main(argv=None):
         os.environ["TARS_JUST_UPDATED"] = "1"
         return subprocess.call([sys.executable, os.path.abspath(__file__)] + argv)
     tars_mode()
+    catch_up_dream()
     return start_voice() if what == "voice" else start_chat()
 
 

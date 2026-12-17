@@ -119,6 +119,22 @@ def diary_add(entry, path=None, now=None):
     return "Written in your diary."
 
 
+def diary_all(path=None):
+    return _diary_lines(path)
+
+
+def replace_all(new_notes, new_diary, notes_path=None, diary_path=None):
+    """Swap in a tidied notebook and diary in one go (the nightly tidy, tars_dream.py)."""
+    notes_path, diary_path = notes_path or PATH, diary_path or DIARY
+    with _lock:
+        _write(["- " + n for n in new_notes], notes_path)
+        os.makedirs(os.path.dirname(diary_path) or ".", exist_ok=True)
+        tmp = diary_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(DIARY_HEADER + "".join(f"- {ln}\n" for ln in new_diary))
+        os.replace(tmp, diary_path)
+
+
 def diary_recent(count=12, path=None):
     return _diary_lines(path)[-count:]
 

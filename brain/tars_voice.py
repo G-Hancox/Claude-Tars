@@ -31,6 +31,7 @@ import sys
 import tempfile
 import time
 
+import tars_dream
 import tars_fillers
 import tars_idle
 import tars_memory
@@ -179,6 +180,7 @@ class Voice:
         self.last_turn = -1e9
         self.shutdown_asked = None   # when "shut down" was heard, waiting for a yes
         self.idle = None             # tars_idle.Idle, set by main()
+        self.dream = None            # tars_dream.Dreamer, set by main()
         self.last_handled = -1e9     # when someone last talked to TARS through this program
         self.last_session = None
         self.turns = 0               # exchanges with Claude in the current conversation
@@ -326,6 +328,12 @@ class Voice:
         reply, emotion = split_emotion(reply)
         return spoken(reply) or "Hmm.", emotion
 
+    def dream_ask(self, prompt):
+        """One quiet Claude call for the nightly memory tidy: no body, no tools needed."""
+        system = ("You are Claude, the mind of the TARS robot G built, tidying your own memory "
+                  "overnight. Same memory in Claude mode and TARS mode.\n" + tars_memory.RULES)
+        return self.claude_once(prompt, system, allowed="mcp__tars__recall", max_turns=2)
+
     def greet(self):
         """He speaks first when the program starts, like Start TARS.bat does."""
         reply, emotion = self.ask_claude(GREETING)
@@ -417,8 +425,9 @@ def stop_running_copy():
         return False
 
 
-def wait_for_tars(tars, quiet=False):
-    """Block until TARS answers. Returns the latest heard id."""
+def wait_for_tars(tars, quiet=False, meanwhile=None):
+    """Block until TARS answers. Returns the latest heard id. `meanwhile` runs between tries
+    (the nightly memory tidy doesn't need his body)."""
     said = False
     while True:
         try:
@@ -428,6 +437,11 @@ def wait_for_tars(tars, quiet=False):
             if not said:
                 print("Waiting for TARS to be switched on..." if quiet else f"  {e}  Retrying.", flush=True)
                 said = True
+            if meanwhile:
+                try:
+                    meanwhile()
+                except Exception as err:  # noqa: BLE001 - keep waiting
+                    print(f"({err})", flush=True)
             time.sleep(20 if quiet else 5)
 
 
@@ -440,6 +454,7 @@ def main(argv=None):
         print("Can't find Claude Code. Install it first (see brain/README.md).")
         return 1
     voice.idle = tars_idle.Idle(Tars(tars.url, tars.token, idle=True), voice)
+    voice.dream = tars_dream.Dreamer(voice.dream_ask, log=lambda m: print(m, flush=True))
     if "--idle-now" in argv:
         # Test mode: one idle moment right now, whatever the timer, quiet hours, daily cap or
         # on/off switch say. It still won't interrupt him if he's listening, talking or moving.
@@ -460,7 +475,7 @@ def main(argv=None):
     print(f"Connecting to TARS at {tars.url} ...", flush=True)
     first = True
     while True:
-        after = wait_for_tars(tars, quiet=always)
+        after = wait_for_tars(tars, quiet=always, meanwhile=voice.dream.tick if always else None)
         if always and not first:
             # He's just been switched on again: pick up any new code first, as the Pi does.
             import tars_start
@@ -498,6 +513,8 @@ def run_session(tars, voice, after, stop_when_off=False):
                 if voice.session and voice.clock() - voice.last_turn > SESSION_IDLE_S:
                     voice.wrap_up()          # the conversation went quiet: diary it
                 voice.idle.tick(last_voice_turn_s_ago=voice.clock() - voice.last_handled)
+                if voice.dream:
+                    voice.dream.tick(busy=bool(voice.session))
                 continue
             after = num
             if kind == "wav":
