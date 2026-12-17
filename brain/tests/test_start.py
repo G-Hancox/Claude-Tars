@@ -168,20 +168,32 @@ class ChatWindowTests(unittest.TestCase):
         tars_start.DATA = tempfile.mkdtemp()
         self.real_name = tars_start.os.name
 
-    def test_opens_once_and_not_on_top_of_an_open_one(self):
-        if os.name != "nt":
-            tars_start.os.name = "nt"                 # pretend, just for the launch decision
-        opened = []
+    def test_opens_the_app_window_once_and_starts_the_brain_if_needed(self):
+        import tars_chat_app
+        real = (tars_chat_app.serving, tars_chat_app.window_open, tars_chat_app.find_app_browser,
+                tars_start._brain_running)
+        opened, up, shown = [], [False], [False]
+        tars_chat_app.serving = lambda port=0: up[0]
+        tars_chat_app.window_open = lambda port=0: shown[0]
+        tars_chat_app.find_app_browser = lambda: "msedge.exe"
+        tars_start._brain_running = lambda: False
+
+        def popen(cmd, **kw):
+            opened.append(cmd)
+            if "always" in cmd:
+                up[0] = True                           # the brain starts and serves the page
         try:
-            self.assertTrue(tars_start.open_chat_window(popen=lambda cmd, **kw: opened.append(cmd)))
-            self.assertIn("chat-quiet", opened[0])
-            with open(os.path.join(tars_start.DATA, "chat.pid"), "w") as f:
-                f.write(str(os.getpid()))             # a chat window that's still open
-            tars_start.pid_alive = lambda pid: True
-            self.assertFalse(tars_start.open_chat_window(popen=lambda cmd, **kw: opened.append(cmd)))
-            self.assertEqual(len(opened), 1)
+            self.assertTrue(tars_start.open_chat_window(popen=popen))
+            self.assertIn("always", opened[0])         # brain first
+            self.assertEqual(opened[1][0], "msedge.exe")
+            self.assertTrue(opened[1][1].startswith("--app=http://127.0.0.1:"))
+            shown[0] = True                            # the page is open and polling
+            self.assertFalse(tars_start.open_chat_window(popen=popen))
+            self.assertEqual(len(opened), 2)
+            self.assertTrue(tars_start.open_chat_window(popen=popen, force=True))
         finally:
-            tars_start.os.name = self.real_name
+            (tars_chat_app.serving, tars_chat_app.window_open, tars_chat_app.find_app_browser,
+             tars_start._brain_running) = real
 
     def test_setting_defaults_on_and_can_be_turned_off(self):
         self.assertTrue(tars_start.load_settings()["open_chat_on_power_on"])

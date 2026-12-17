@@ -2,7 +2,7 @@
 
 The little light on the icon shows how he is: green awake, blue asleep, grey switched off.
 Right-click (or left-click) it for:
-  Talk to TARS (chat window) · Show transcript · Open the phone page
+  Talk to TARS (chat window) · Show transcript · Classic chat (Claude Code) · Open the phone page
   Sleep / Wake up · Restart TARS (also updates the Pi) · Shut TARS down...
   Idle moments on/off · Open the chat when he's switched on · Tidy his memory now
   Update the PC brain now · Restart the PC brain
@@ -156,6 +156,10 @@ class TrayState:
         if not tars_start.open_chat_window():
             self.message = "the chat window's already open"
 
+    def classic_chat(self):
+        import tars_start
+        tars_start.open_classic_chat()
+
     def transcript(self):
         import tars_start
         if not tars_start.open_transcript_window():
@@ -251,7 +255,8 @@ def run_tray(pystray, state, brain):
         Item(lambda item: state.status_text(), None, enabled=False),
         Menu.SEPARATOR,
         Item("Talk to TARS (chat window)", act(state.chat), default=True),
-        Item("Show transcript", act(state.transcript)),
+        Item("Show transcript (plain window)", act(state.transcript)),
+        Item("Classic chat (Claude Code)", act(state.classic_chat)),
         Item("Open the phone page", act(state.phone_page), enabled=lambda item: state.on),
         Menu.SEPARATOR,
         Item("Sleep", act(state.sleep), enabled=lambda item: state.power == "awake"),

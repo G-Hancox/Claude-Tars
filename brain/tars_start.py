@@ -1,6 +1,7 @@
 """Starts TARS on the PC, updating the code first if GitHub has something newer.
 
-  python tars_start.py chat     what Start TARS.bat runs: Claude Code, and he says hello first
+  python tars_start.py chat     what Start TARS.bat runs: TARS's chat window (starts the brain if needed)
+  python tars_start.py chat-classic   the old Claude Code chat in a console, for fixing things
   python tars_start.py voice    what Start TARS voice.bat runs: hands-free "Hey TARS", hello first
 Either way he starts in TARS mode.
   python tars_start.py update   what Update TARS.bat runs: update now, whatever's installed
@@ -23,6 +24,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import tempfile
 import urllib.request
 import zipfile
@@ -175,7 +177,8 @@ def find_claude():
 # ---- small PC settings (%USERPROFILE%\.claude_tars\settings.json) ----------------------------
 
 SETTINGS = {"open_chat_on_power_on": True,        # open the chat window when he's switched on
-            "open_transcript_on_power_on": True}  # and the transcript window
+            # The chat window shows the transcript now, so the old separate window stays shut.
+            "open_transcript_window_on_power_on": False}
 
 
 def load_settings():
@@ -236,15 +239,34 @@ def console_python():
     return exe
 
 
-def open_chat_window(popen=subprocess.Popen, force=False):
-    """Open the chat window, unless one's already open. Its greeting is left to the brain,
-    which has already said hello out loud."""
-    if not force and chat_open():
+def open_chat_window(popen=subprocess.Popen, force=False, wait=25.0):
+    """Open TARS's chat window (served by the background brain), unless it's already open.
+    Starts the brain first if it isn't running."""
+    sys.path.insert(0, HERE)
+    import tars_chat_app
+    if not tars_chat_app.serving():
+        if not _brain_running():
+            start_brain_in_background(popen)
+        deadline = time.monotonic() + wait
+        while not tars_chat_app.serving() and time.monotonic() < deadline:
+            time.sleep(0.5)
+    if not force and tars_chat_app.window_open():
         return False
+    return tars_chat_app.open_window(popen)
+
+
+def start_brain_in_background(popen=subprocess.Popen):
+    """The always-running brain (tray icon and all), if it isn't running already."""
+    flags = 0x00000008 | 0x00000200 | 0x08000000 if os.name == "nt" else 0
+    popen([pythonw(), os.path.abspath(__file__), "always"], cwd=HERE, creationflags=flags, close_fds=True)
+
+
+def open_classic_chat(popen=subprocess.Popen):
+    """The old Claude Code chat in a console window, for when something needs fixing."""
     if os.name != "nt":
         return False
-    popen(["cmd", "/c", "start", "Claude TARS", console_python(),
-           os.path.abspath(__file__), "chat-quiet"], cwd=HERE)
+    popen(["cmd", "/c", "start", "Claude TARS (classic)", console_python(),
+           os.path.abspath(__file__), "chat-classic"], cwd=HERE)
     return True
 
 
@@ -459,8 +481,10 @@ def main(argv=None):
     if what == "transcript":
         return show_transcript()
     if what == "chat-quiet":
-        # Opened by the background brain when he's switched on: it already updated, set
-        # TARS mode and said hello, so just open the window.
+        # Older brains opened the chat this way: it's the new window now.
+        open_chat_window()
+        return 0
+    if what == "chat-classic":
         return start_chat(greet=False)
     if what in ("dream", "dream-if-due"):
         return dream(only_if_due=what == "dream-if-due")
@@ -476,7 +500,10 @@ def main(argv=None):
         return subprocess.call([sys.executable, os.path.abspath(__file__)] + argv)
     tars_mode()
     catch_up_dream()
-    return start_voice() if what == "voice" else start_chat()
+    if what == "voice":
+        return start_voice()
+    open_chat_window(force=True)     # Start TARS.bat: the chat window (it starts the brain if needed)
+    return 0
 
 
 if __name__ == "__main__":

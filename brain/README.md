@@ -136,6 +136,24 @@ waits for you to type. Untick it in the tray menu if you'd rather it didn't.
 The first time, it installs the small `pystray` package for itself. To keep the icon visible
 all the time, drag it from the ^ area down onto the taskbar.
 
+## The chat window
+
+TARS has his own chat window now, instead of the Claude Code console. It opens when he's
+switched on, from "Start TARS.bat", and from "Talk to TARS" in the tray. It's a small page the
+background brain serves on this PC only (http://127.0.0.1:47812), shown in an Edge app window.
+
+- **Left:** his camera, his readouts (mode, humor, honesty, the sensors once fitted, when his
+  next idle moment is due) and buttons: Look, Sleep/Wake, mode, New chat, Stop, Shut down
+  (it asks first).
+- **Right:** today's conversation, which is also the transcript: what he says (orange), what
+  you say by typing or out loud (blue), idle moments with his reasons, and power on/off.
+- **Typing** goes into the same conversation as "Hey TARS", so he answers out loud too.
+  **Mic** has him listen through his own microphone for 7 seconds.
+- **Body off:** you can still type; the PC answers in the window, without a voice.
+
+The old Claude Code chat is still there for fixing things: "Classic chat (Claude Code)" in the
+tray, or `python tars_start.py chat-classic`.
+
 ## The transcript
 
 Everything TARS says or shows, what's said to him (by voice or the phone page), why he chose

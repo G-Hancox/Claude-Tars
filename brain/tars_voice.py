@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 import tars_dream
@@ -186,6 +187,9 @@ class Voice:
         self.last_handled = -1e9     # when someone last talked to TARS through this program
         self.last_session = None
         self.turns = 0               # exchanges with Claude in the current conversation
+        self.lock = threading.RLock()  # one conversation turn at a time (voice, chat window)
+        self.thinking = False          # waiting on Claude: the chat window shows it
+        self.last_persona = {"mode": "tars", "honesty": 90, "humor": 75}
 
     # -- things handled locally --------------------------------------------------------------
     def local_command(self, text):
@@ -241,7 +245,34 @@ class Voice:
                 + "\n## Your settings\n" + tars_settings.describe(persona))
 
     def _say_filler(self, line):
-        self.tars.say(line)
+        try:
+            self.tars.say(line)
+        except TarsError:
+            tars_transcript.write("TARS", line, "said")   # body's off: still show it in the chat
+
+    def current_persona(self):
+        try:
+            self.last_persona = self.tars.persona()
+        except TarsError:
+            pass                                         # body's off: keep the last one we saw
+        return self.last_persona
+
+    def new_conversation(self):
+        with self.lock:
+            self.wrap_up()
+            self.session = None
+
+    def offline_reply(self, text):
+        """The chat window while his body's switched off: answer on the PC, no voice."""
+        with self.lock:
+            self.last_handled = self.clock()
+            tars_transcript.write("G", text, "chat")
+            local = None
+            if text.strip().lower() in ("new conversation", "start over", "reset"):
+                self.session, local = None, "Starting fresh."
+            reply, _ = (local, None) if local else self.ask_claude(text)
+            tars_transcript.write("TARS", reply, "pc")
+            return reply
 
     def claude_once(self, prompt, system, allowed=ALLOWED, denied=DENIED, session=None,
                     max_turns=None, timeout=CLAUDE_TIMEOUT_S, model=None, env_extra=None,
@@ -301,7 +332,7 @@ class Voice:
     def ask_claude(self, text):
         if not self.claude:
             return "I can't find Claude Code on this PC.", None
-        persona = self.tars.persona()
+        persona = self.current_persona()
         now = self.clock()
         if self.session_mode != persona["mode"] or now - self.last_turn > SESSION_IDLE_S:
             self.wrap_up()
@@ -309,10 +340,12 @@ class Voice:
         system = (VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
                   + "\n" + tars_memory.for_prompt())
         self.fillers.start(persona)
+        self.thinking = True
         try:
             reply, problem = self.claude_once(text, system, session=self.session,
                                               on_tool=self.fillers.tool)
         finally:
+            self.thinking = False
             self.fillers.stop()
         if problem == "timed out":
             self.session = None
@@ -365,6 +398,10 @@ class Voice:
         return entry
 
     def handle(self, text):
+        with self.lock:
+            return self._handle(text)
+
+    def _handle(self, text):
         self.last_handled = self.clock()
         print(f"\nYou:    {text}", flush=True)
         local = self.local_command(text)
@@ -484,6 +521,8 @@ def main(argv=None):
         print("TARS's voice program is already running (in the background, if you set him to run\n"
               "always). He's listening already; there's nothing more to start.")
         return 0
+    import tars_chat_app
+    voice.chat_app = tars_chat_app.start(voice, Tars(tars.url, tars.token, idle=True))
     try:
         import faster_whisper  # noqa: F401
     except ImportError:
@@ -511,7 +550,7 @@ def main(argv=None):
             try:
                 import tars_start
                 settings = tars_start.load_settings()
-                if settings["open_transcript_on_power_on"]:
+                if settings["open_transcript_window_on_power_on"]:
                     tars_start.open_transcript_window()   # the transcript window opens with him
                 if settings["open_chat_on_power_on"]:
                     tars_start.open_chat_window()      # the chat window opens with him

@@ -14,7 +14,8 @@ import time
 FOLDER = os.path.join(os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars")),
                       "transcripts")
 _lock = threading.Lock()
-LABELS = {"said": "", "screen": " (screen)", "voice": " (voice)", "phone": " (phone page)",
+LABELS = {"said": "", "screen": " (screen)", "voice": " (voice)", "phone": " (phone page)", "chat": " (chat)",
+          "pc": " (PC, body off)",
           "idle": " (idle moment)", "dream": " (overnight)", "event": ""}
 
 

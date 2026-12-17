@@ -1,0 +1,305 @@
+"""TARS's own chat window: a small web app the always-running brain serves on this PC only,
+opened as an app window (Edge, without the browser bars). It replaces the Claude Code chat.
+
+  http://127.0.0.1:47812        (only this PC can reach it)
+
+What you type goes the same way as "Hey TARS": into his conversation on the Pi, so he answers
+out loud and typed and spoken messages are one conversation. If his body is switched off,
+the brain answers here itself (no voice, no camera). The conversation pane is today's
+transcript, so idle moments, filler lines and power on/off show up as they happen.
+"""
+import datetime as dt
+import json
+import os
+import re
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import tars_transcript
+from tars_client import TarsError
+
+PORT = 47812
+HERE = os.path.dirname(os.path.abspath(__file__))
+UI = os.path.join(HERE, "chat_ui")
+LINE = re.compile(r"^(\d\d:\d\d:\d\d)  (\S+?)(?: \(([^)]*)\))?: (.*)$")
+OPEN_FOR_S = 10            # a page that's asked for news this recently counts as "open"
+MAX_TEXT = 500
+LOOK = "Have a look around and tell me what you see."
+
+
+def parse(line):
+    m = LINE.match(line)
+    if not m:
+        return None
+    return {"time": m.group(1), "who": m.group(2), "label": m.group(3) or "", "text": m.group(4)}
+
+
+def read_day(day=None):
+    try:
+        with open(tars_transcript.path_for(day), encoding="utf-8") as f:
+            return f.read().splitlines()
+    except OSError:
+        return []
+
+
+class ChatApp:
+    """Everything the page can ask for. `voice` is the brain's tars_voice.Voice; `tars` a
+    client that marks its calls as idle, so watching him isn't "using" him."""
+
+    def __init__(self, voice, tars, clock=time.monotonic):
+        self.voice = voice
+        self.tars = tars
+        self.clock = clock
+        self.last_seen = -1e9
+        self.state = {"online": False}
+        self.state_at = -1e9
+        self._state_lock = threading.Lock()
+
+    # -- what he's up to --------------------------------------------------------------------
+    def status(self, max_age=2.0):
+        with self._state_lock:
+            if self.clock() - self.state_at < max_age:
+                return dict(self.state)
+            try:
+                st = self.tars.status()
+                persona = st.get("persona") or {}
+                s = {"online": True, "asleep": bool(st.get("asleep")), "busy": bool(st.get("busy")),
+                     "mode": persona.get("mode"), "humor": persona.get("humor"),
+                     "honesty": persona.get("honesty"), "sensors": st.get("sensors"),
+                     "camera": bool(st.get("camera")), "url": self.tars.url}
+            except TarsError:
+                s = {"online": False, "url": self.tars.url}
+            self.state, self.state_at = s, self.clock()
+        s = dict(s)
+        s["thinking"] = bool(getattr(self.voice, "thinking", False))
+        idle = getattr(self.voice, "idle", None)
+        if idle is not None:
+            s["idle_on"] = bool(idle.settings.get("enabled"))
+            s["idle_next"] = idle.next_at.strftime("%H:%M") if idle.next_at and s["idle_on"] else None
+        return s
+
+    def seen(self):
+        self.last_seen = self.clock()
+
+    def is_open(self):
+        return self.clock() - self.last_seen < OPEN_FOR_S
+
+    # -- the conversation -------------------------------------------------------------------
+    def log(self, day, after, wait=20.0):
+        """Transcript lines after line number `after` of `day` (today if not given)."""
+        today = dt.date.today().isoformat()
+        if day and day != today:
+            after = 0                       # midnight passed: start the new day's page
+        deadline = self.clock() + wait
+        while True:
+            lines = read_day()
+            if len(lines) > after or self.clock() >= deadline:
+                break
+            time.sleep(0.4)
+        out = []
+        for n, line in enumerate(lines[after:], start=after + 1):
+            item = parse(line)
+            if item and item["text"] not in ("…", "..."):
+                item["n"] = n
+                out.append(item)
+        return {"day": today, "total": len(lines), "items": out}
+
+    def send(self, text):
+        text = " ".join(str(text or "").split())[:MAX_TEXT]
+        if not text:
+            return {"ok": False, "error": "Type something first."}
+        if self.status(max_age=0)["online"]:
+            try:
+                self.tars._request("POST", "/heard", {"text": text, "via": "chat"})
+                return {"ok": True, "via": "body"}
+            except TarsError:
+                pass
+        # His body's off: the brain answers here, without a voice.
+        threading.Thread(target=self.voice.offline_reply, args=(text,), daemon=True).start()
+        return {"ok": True, "via": "pc"}
+
+    def listen(self, seconds=7):
+        """Talk out loud: TARS listens through his own mic, as if you'd said "Hey TARS"."""
+        def go():
+            try:
+                wav = self.tars.listen(seconds)
+                self.tars._request("POST", "/heard", wav)
+            except TarsError as e:
+                tars_transcript.write("PC", f"Couldn't listen: {e}", "event")
+        threading.Thread(target=go, daemon=True).start()
+        return {"ok": True}
+
+    def action(self, name, confirmed=False):
+        t = self.tars
+        try:
+            if name == "look":
+                return self.send(LOOK)
+            if name == "mic":
+                return self.listen()
+            if name == "new":
+                def fresh():
+                    self.voice.new_conversation()      # diaries the old one first, if it mattered
+                    tars_transcript.write("PC", "Started a fresh conversation.", "event")
+                threading.Thread(target=fresh, daemon=True).start()
+                return {"ok": True}
+            if name == "sleep":
+                t.sleep()
+            elif name == "wake":
+                t.wake()
+            elif name == "stop":
+                t.stop()
+            elif name == "mode":
+                mode = "claude" if (t.persona() or {}).get("mode") == "tars" else "tars"
+                t.persona(mode=mode)
+            elif name == "shutdown":
+                if not confirmed:
+                    return {"ok": False, "error": "Not confirmed."}
+                t.shutdown()
+            else:
+                return {"ok": False, "error": "Unknown button."}
+        except TarsError as e:
+            return {"ok": False, "error": str(e)}
+        self.state_at = -1e9                     # show the change straight away
+        return {"ok": True}
+
+    def camera(self):
+        try:
+            return self.tars.snapshot()
+        except TarsError:
+            return None
+
+
+def make_server(app, port=PORT, host="127.0.0.1"):
+    files = {"/": ("index.html", "text/html; charset=utf-8"),
+             "/favicon.png": (os.path.join("..", "icons", "tars-tray.png"), "image/png")}
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, body, ctype="application/json"):
+            if not isinstance(body, bytes):
+                body = json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _local_only(self):
+            # Only pages from this app may use it (no other website in a browser tab).
+            host = (self.headers.get("Host") or "").split(":")[0]
+            origin = self.headers.get("Origin")
+            if host not in ("127.0.0.1", "localhost"):
+                return False
+            return origin in (None, "null") or urllib.parse.urlsplit(origin).hostname in ("127.0.0.1", "localhost")
+
+        def do_GET(self):
+            if not self._local_only():
+                return self._send(403, {"error": "local only"})
+            url = urllib.parse.urlsplit(self.path)
+            q = dict(urllib.parse.parse_qsl(url.query))
+            if url.path in files:
+                name, ctype = files[url.path]
+                try:
+                    with open(os.path.join(UI, name), "rb") as f:
+                        return self._send(200, f.read(), ctype)
+                except OSError:
+                    return self._send(404, {"error": "missing"})
+            if url.path == "/api/state":
+                app.seen()
+                return self._send(200, app.status())
+            if url.path == "/api/open":
+                return self._send(200, {"open": app.is_open()})
+            if url.path == "/api/log":
+                app.seen()
+                try:
+                    after = max(0, int(q.get("after", 0)))
+                    wait = min(25.0, max(0.0, float(q.get("wait", 20))))
+                except ValueError:
+                    return self._send(400, {"error": "bad numbers"})
+                return self._send(200, app.log(q.get("day"), after, wait))
+            if url.path == "/api/camera.jpg":
+                jpg = app.camera()
+                return self._send(200, jpg, "image/jpeg") if jpg else self._send(503, {"error": "no picture"})
+            self._send(404, {"error": "not found"})
+
+        def do_POST(self):
+            if not self._local_only():
+                return self._send(403, {"error": "local only"})
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(n, 10_000)) or b"{}")
+            except ValueError:
+                return self._send(400, {"error": "bad JSON"})
+            if self.path == "/api/send":
+                return self._send(200, app.send(body.get("text")))
+            if self.path == "/api/action":
+                return self._send(200, app.action(str(body.get("name")), bool(body.get("confirmed"))))
+            self._send(404, {"error": "not found"})
+
+    return ThreadingHTTPServer((host, port), Handler)
+
+
+def start(voice, tars, port=PORT):
+    """Serve the chat app in the background. Returns the ChatApp, or None if the port's taken."""
+    app = ChatApp(voice, tars)
+    try:
+        server = make_server(app, port)
+    except OSError as e:
+        print(f"(The chat window can't start: {e})", flush=True)
+        return None
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    app.server = server
+    return app
+
+
+# ---- opening the window ------------------------------------------------------------------------
+
+def url(port=PORT):
+    return f"http://127.0.0.1:{port}/"
+
+
+def window_open(port=PORT):
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url(port) + "api/open", timeout=2) as r:
+            return bool(json.loads(r.read()).get("open"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def serving(port=PORT):
+    import socket
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def find_app_browser():
+    """Edge (on every Windows PC) or Chrome, which can open a page as a plain app window."""
+    import shutil
+    pf = [os.environ.get(k) for k in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+    for exe in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe"):
+        for base in pf:
+            if base and os.path.exists(os.path.join(base, exe)):
+                return os.path.join(base, exe)
+    return shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+
+
+def open_window(popen=None, port=PORT):
+    import subprocess
+    popen = popen or subprocess.Popen
+    browser = find_app_browser()
+    if browser:
+        popen([browser, f"--app={url(port)}", "--window-size=1180,780"], close_fds=True)
+    else:
+        import webbrowser
+        webbrowser.open(url(port))
+    return True

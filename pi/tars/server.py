@@ -19,7 +19,7 @@
   POST /display       {"text": "...", "seconds": 15}      show text on the screen ("" clears)
   GET  /heard?after=N&wait=25   next thing said after "Hey TARS" (audio/wav, or JSON for
                       typed text) with its number in X-Heard-Id; 204 if nothing yet
-  POST /heard         {"text": "..."} or a WAV body: talk to TARS without the wake word
+  POST /heard         {"text": "...", "via": "chat"?} or a WAV body: talk to TARS without the wake word
   GET/POST /persona   {"mode": "claude"|"tars", "honesty": 0-100, "humor": 0-100}
   POST /play          WAV file as the body       play it through the speaker
   POST /listen        {"seconds": 1..30}         record the mic, returns a WAV
@@ -344,11 +344,12 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 if body[:4] != b"RIFF":
                     raise BadRequest("not a WAV file")
                 return self._send(200, {"id": heard.add(body, "wav")})
-            text = self._json().get("text", "")
+            body = self._json()
+            text = body.get("text", "")
             if not isinstance(text, str) or not text.strip():
                 raise BadRequest("text must be a non-empty string")
             if transcript:
-                transcript.add("G", text, "phone")
+                transcript.add("G", text, "chat" if body.get("via") == "chat" else "phone")
             self._send(200, {"id": heard.add(" ".join(text.split())[:500], "text")})
 
         def _persona(self):
