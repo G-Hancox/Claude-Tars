@@ -112,7 +112,7 @@ class ChatApp:
         text = " ".join(str(text or "").split())[:MAX_TEXT]
         if not text:
             return {"ok": False, "error": "Type something first."}
-        if self.status(max_age=0)["online"]:
+        if self.status(max_age=3)["online"]:      # recent enough; no extra round trip per message
             try:
                 self.tars._request("POST", "/heard", {"text": text, "via": "chat"})
                 return {"ok": True, "via": "body"}

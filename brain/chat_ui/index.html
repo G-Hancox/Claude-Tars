@@ -66,10 +66,11 @@ font:14px var(--sans);padding:11px 14px;outline:none}
 .typing .bars i{width:4px;height:100%;background:var(--amber);border-radius:1px;animation:bar 1s ease-in-out infinite}
 .typing .bars i:nth-child(2){animation-delay:.15s}.typing .bars i:nth-child(3){animation-delay:.3s}.typing .bars i:nth-child(4){animation-delay:.45s}
 .typing .word{font:12px var(--mono);letter-spacing:.14em;color:var(--amber2)}
-.typing .sweep{position:absolute;left:0;bottom:0;height:2px;width:30%;background:var(--amber);animation:sweep 1.6s linear infinite}
+.typing .sweep{position:absolute;left:0;bottom:0;height:2px;width:30%;background:var(--amber);animation:sweep 1.6s linear infinite;will-change:transform}
+.msg.sending{opacity:.55}.msg.lost{border-color:#e2554a}
 .msg.typing{overflow:hidden}
 @keyframes bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
-@keyframes sweep{0%{left:-30%}100%{left:100%}}
+@keyframes sweep{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
 .ring.think i{animation:p 1.2s infinite}
 .view img{width:100%;height:100%;object-fit:cover;display:block}
 .view .none{position:absolute;inset:0;display:grid;place-items:center;font:11px var(--mono);letter-spacing:.12em;color:var(--faint)}
@@ -146,7 +147,16 @@ setInterval(()=>{if(busy())showTyping()},1000);
 function nearBottom(){return log.scrollHeight-log.scrollTop-log.clientHeight<80}
 function el(tag,cls,text){const d=document.createElement(tag);if(cls)d.className=cls;if(text!=null)d.textContent=text;return d}
 const VIA={"voice":"voice","phone page":"phone","chat":"","":"","screen":"on screen","PC, body off":"PC · body off"};
+let echoes=[];
+function echo(text){   // your message, shown the moment you send it; confirmed when it lands
+  const d=el("div","msg g sending"),s=el("small",null,"YOU · SENDING");d.append(s,document.createTextNode(text));
+  if(typing&&typing.parentNode)log.insertBefore(d,typing);else log.append(d);log.scrollTop=log.scrollHeight;
+  const e={text,d,s,t:Date.now()};echoes.push(e);
+  setTimeout(()=>{if(echoes.includes(e)){s.textContent="YOU · NOT CONFIRMED YET";d.classList.add("lost")}},15000);
+}
 function add(it){
+  if(it.who==="G"&&it.label==="chat"){const i=echoes.findIndex(e=>e.text===it.text);
+    if(i>=0){const e=echoes.splice(i,1)[0];e.d.classList.remove("sending","lost");e.s.textContent="YOU · "+fmt(it.time);return}}
   const stick=nearBottom(); let d;
   if(it.who==="PC"){d=el("div","ev",it.text.replace(/\.$/,"").toUpperCase()+" · "+fmt(it.time))}
   else if(it.label==="idle moment"||it.label==="overnight"){
@@ -201,8 +211,8 @@ $("yes").onclick=()=>{$("confirm").hidden=true;act("shutdown",true)}; $("no").on
 $("mic").onclick=()=>act("mic");
 $("text").oninput=()=>err("");
 $("form").onsubmit=async e=>{e.preventDefault();const t=$("text").value.trim();if(!t){err("Type something first.");return}
-  $("text").value="";pending=Date.now();sawThinking=false;showTyping();
-  const j=await post("/api/send",{text:t});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping()}};
+  $("text").value="";echo(t.split(/\s+/).join(" "));pending=Date.now();sawThinking=false;showTyping();
+  const j=await post("/api/send",{text:t});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping();const e=echoes.pop();if(e)e.d.remove()}};
 let camBusy=false;
 function cam(){if(document.hidden||camBusy)return; if(!st.online||st.asleep){$("camimg").hidden=true;$("camnone").hidden=false;$("camnone").textContent=st.asleep?"ASLEEP · CAMERA OFF":"NO SIGNAL";return}
   camBusy=true;const img=new Image();img.onload=()=>{$("camimg").src=img.src;$("camimg").hidden=false;$("camnone").hidden=true;camBusy=false};
@@ -214,7 +224,7 @@ if(new URLSearchParams(location.search).has("demo")){
    ["16:12:05","TARS","","Present and accounted for. Mostly accounted for."]].forEach(([time,who,label,text])=>add({time,who,label,text}));
   $("ring").className="ring";$("state").textContent="● ONLINE · AWAKE";$("mode").textContent="TARS";pct("humor",75);pct("honesty",90);
   $("floor").textContent="not fitted";$("ahead").textContent="not fitted";$("tilt").textContent="not fitted";$("idle").textContent="3:42 PM";$("day").textContent="THURSDAY, DEC 17";
-}else{(function tick(){state().finally(()=>setTimeout(tick,busy()?800:2500))})();poll();setInterval(cam,1500);$("text").focus();}
+}else{(function tick(){state().finally(()=>setTimeout(tick,busy()?800:2500))})();poll();setInterval(cam,3000);$("text").focus();}
 </script>
 </body>
 </html>
