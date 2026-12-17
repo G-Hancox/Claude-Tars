@@ -381,10 +381,17 @@ class Voice:
 
     def greet(self):
         """He speaks first when the program starts, like Start TARS.bat does."""
-        reply, emotion = self.ask_claude(GREETING)
-        print(f"TARS:   {reply}", flush=True)
-        self.tars.say(reply, emotion)
-        return reply
+        with self.lock:
+            reply, emotion = self.ask_claude(GREETING)
+            reply, tag = split_emotion(reply or "")
+            emotion = emotion or tag
+            print(f"TARS:   {reply}", flush=True)
+            try:
+                self.tars.say(reply, emotion)
+            except TarsError:
+                tars_transcript.write("TARS", reply, "said")   # couldn't reach him: still show it
+                raise
+            return reply
 
     def wrap_up(self):
         """When a conversation ends, TARS writes a line or two about it in his diary, so he
