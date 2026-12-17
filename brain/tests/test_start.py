@@ -187,3 +187,52 @@ class ChatWindowTests(unittest.TestCase):
         self.assertTrue(tars_start.load_settings()["open_chat_on_power_on"])
         tars_start.save_settings({"open_chat_on_power_on": False})
         self.assertFalse(tars_start.load_settings()["open_chat_on_power_on"])
+
+
+class ProgressTests(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.root, "brain"))
+        tars_start.DATA = tempfile.mkdtemp()
+        self.zip = make_zip({"brain/tars_voice.py": "new"})
+
+    def test_reports_each_stage_with_a_rising_bar(self):
+        seen = []
+        ok = tars_start.update(force=True, fetch=FakeGitHub("abc1234", self.zip), root=self.root,
+                               progress=lambda st, fr, tx: seen.append((st, fr, tx)))
+        self.assertTrue(ok)
+        stages = [s for s, _, _ in seen]
+        self.assertEqual(stages[0], "check")
+        self.assertIn("download", stages)
+        self.assertIn("install", stages)
+        self.assertEqual(seen[-1][:2], ("done", 1.0))
+        self.assertIn("abc1234", seen[-1][2])
+        fractions = [f for _, f, _ in seen if f is not None]
+        self.assertEqual(fractions, sorted(fractions))      # the bar only goes forward
+
+    def test_failures_and_already_current_are_reported(self):
+        seen = []
+        tars_start.update(force=True, fetch=FakeGitHub("x", offline=True), root=self.root,
+                          progress=lambda st, fr, tx: seen.append(st))
+        self.assertEqual(seen[-1], "failed")
+        tars_start.update(fetch=FakeGitHub("abc1234", self.zip), root=self.root)
+        seen.clear()
+        tars_start.update(fetch=FakeGitHub("abc1234", self.zip), root=self.root,
+                          progress=lambda st, fr, tx: seen.append(st))
+        self.assertEqual(seen[-1], "current")
+
+    def test_without_a_screen_it_prints_and_restarts_the_brain(self):
+        import io
+        import contextlib
+        import tars_update_window
+        restarted = []
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            updated = tars_update_window._console(
+                lambda progress: tars_start.update(force=True, fetch=FakeGitHub("abc1234", self.zip),
+                                                   root=self.root, progress=progress),
+                after=lambda: restarted.append(1) or True)
+        self.assertTrue(updated)
+        self.assertEqual(restarted, [1])
+        self.assertIn("Downloading", out.getvalue())
+        self.assertIn("Restarted the background brain", out.getvalue())

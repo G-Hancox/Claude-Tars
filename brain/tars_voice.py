@@ -409,21 +409,33 @@ def single_instance():
         while True:
             conn, _ = srv.accept()
             with conn:
-                if conn.recv(16).strip() == b"quit":
+                ask = conn.recv(16).strip()
+                if ask == b"quit":
                     print("Asked to stop. Bye.", flush=True)
                     os._exit(0)
+                if ask == b"restart":
+                    print("Restarting on the new code.", flush=True)
+                    os._exit(UPDATED_EXIT)
     threading.Thread(target=serve, daemon=True).start()
     return srv
 
 
-def stop_running_copy():
+def _tell_running_copy(what):
     import socket
     try:
         with socket.create_connection(("127.0.0.1", LOCK_PORT), timeout=3) as c:
-            c.sendall(b"quit")
+            c.sendall(what)
         return True
     except OSError:
         return False
+
+
+def stop_running_copy():
+    return _tell_running_copy(b"quit")
+
+
+def restart_running_copy():
+    return _tell_running_copy(b"restart")
 
 
 def wait_for_tars(tars, quiet=False, meanwhile=None):

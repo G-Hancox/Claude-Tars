@@ -200,12 +200,10 @@ class TrayState:
         self.message = "tidying his memory"
 
     def update_brain(self):
+        """The update window, with its progress bar; it restarts the brain if there's new code."""
         import tars_start
-        if tars_start.update(force=True):
-            self.message = "PC brain updated"
-            self.brain.restart()
-        else:
-            self.message = "PC brain already up to date (or GitHub unreachable)"
+        self.launch([tars_start.pythonw(), os.path.join(HERE, "tars_start.py"), "update"])
+        self.message = "updating"
 
     def restart_brain(self):
         self.brain.restart()

@@ -109,7 +109,8 @@ Every question uses your Claude plan, and answers take a few seconds.
 
 **Start TARS.bat** and **Start TARS voice.bat** check GitHub each time and update the code
 first if there's anything new, then start. No internet? He starts with what's here.
-**Update TARS.bat** forces an update now. Updates never touch his notebook, diary or idle
+**Update TARS.bat** (or **Update the PC brain now** in the tray) forces an update now, in a
+small window with a progress bar, and restarts the background brain on the new code. Updates never touch his notebook, diary or idle
 settings, which live in `%USERPROFILE%\.claude_tars`. To stop automatic updates, create an
 empty file named `no-auto-update` in that folder.
 
@@ -237,6 +238,7 @@ Claude will "see" a test pattern and walk a TARS that isn't there. Open
 - `tars_voice.py` — the hands-free "Hey TARS" program (`Start TARS voice.bat`)
 - `tars_start.py` — what the .bat files run: updates the code, then starts him
 - `tars_fillers.py` — the filler lines he says while Claude thinks
+- `tars_update_window.py` — the update window with its progress bar
 - `tars_tray.py` — the tray icon and the background brain's supervisor
 - `tars_dream.py` — the nightly memory tidy
 - `tars_idle.py` — idle moments: TARS doing one thing on his own now and then

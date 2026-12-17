@@ -65,12 +65,26 @@ def latest_version(fetch=None):
         return None
 
 
-def download(sha, fetch=None):
+def download(sha, fetch=None, progress=None):
+    """The ZIP of that exact version. progress(done_bytes, total_bytes_or_None) as it comes in."""
     if fetch:
-        return fetch(ZIP_URL.format(sha=sha))
+        data = fetch(ZIP_URL.format(sha=sha))
+        if progress:
+            progress(len(data), len(data))
+        return data
     req = urllib.request.Request(ZIP_URL.format(sha=sha), headers={"User-Agent": "claude-tars-updater"})
     with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
+        total = int(r.headers.get("Content-Length") or 0) or None
+        chunks, done = [], 0
+        while True:
+            chunk = r.read(64 * 1024)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            done += len(chunk)
+            if progress:
+                progress(done, total)
+        return b"".join(chunks)
 
 
 def install(zip_bytes, root=ROOT):
@@ -84,27 +98,60 @@ def install(zip_bytes, root=ROOT):
         shutil.copytree(os.path.join(tmp, tops[0]), root, dirs_exist_ok=True)
 
 
-def update(force=False, fetch=None, root=ROOT):
-    """Returns True if new code was installed."""
+def _console_progress(stage, fraction, text):
+    print(text, flush=True)
+
+
+def update(force=False, fetch=None, root=ROOT, progress=None):
+    """Returns True if new code was installed. progress(stage, fraction_or_None, text) hears
+    how it's going: stages check, download, install, done, current, failed."""
+    report = progress or (lambda stage, fraction, text: stage in ("download",) or _console_progress(stage, fraction, text))
     if not force and os.path.exists(os.path.join(DATA, "no-auto-update")):
         return False
+    report("check", 0.05, "Checking GitHub for updates...")
     sha = latest_version(fetch)
     if not sha:
-        print("Couldn't check for updates; starting with what's here.", flush=True)
+        report("failed", None, "Couldn't reach GitHub. TARS keeps the code he has.")
         return False
     if sha == installed_version() and not force:
+        report("current", 1.0, "TARS is already up to date.")
         return False
-    print("Updating TARS...", flush=True)
+
+    def got(done, total):
+        mb = done / 1_000_000
+        if total:
+            report("download", 0.1 + 0.7 * done / total, f"Downloading... {mb:.1f} of {total / 1_000_000:.1f} MB")
+        else:
+            report("download", None, f"Downloading... {mb:.1f} MB")
+    report("download", 0.1, "Downloading the latest TARS...")
     try:
-        install(download(sha, fetch), root)
+        data = download(sha, fetch, got)
+        report("install", 0.85, "Installing...")
+        install(data, root)
     except Exception as e:  # noqa: BLE001
-        print(f"Update didn't work ({e}); starting with what's here.", flush=True)
+        report("failed", None, f"The update didn't work ({e}). TARS keeps the code he has.")
         return False
     os.makedirs(DATA, exist_ok=True)
     with open(_version_file(), "w", encoding="utf-8") as f:
         f.write(sha + "\n")
-    print("TARS is up to date.", flush=True)
+    report("done", 1.0, f"TARS is up to date (version {sha[:7]}).")
     return True
+
+
+def manual_update():
+    """Update now, with a window and a progress bar if there's a screen, and restart the
+    background brain on the new code. Exit code 10 if something new was installed."""
+    import tars_update_window
+    updated = tars_update_window.run(lambda progress: update(force=True, progress=progress),
+                                     after=restart_brain_if_running)
+    return 10 if updated else 0
+
+
+def restart_brain_if_running():
+    """If the always-running brain is up, have it start again on the new code."""
+    sys.path.insert(0, HERE)
+    import tars_voice
+    return tars_voice.restart_running_copy()
 
 
 def tars_mode():
@@ -370,8 +417,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     what = argv[0] if argv else "chat"
     if what == "update":
-        update(force=True)
-        return 0
+        return manual_update()
     if what == "chat-quiet":
         # Opened by the background brain when he's switched on: it already updated, set
         # TARS mode and said hello, so just open the window.
