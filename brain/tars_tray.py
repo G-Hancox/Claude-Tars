@@ -1,0 +1,273 @@
+"""TARS in the Windows tray: the always-running brain's icon, with his controls in its menu.
+
+The little light on the icon shows how he is: green awake, blue asleep, grey switched off.
+Right-click (or left-click) it for:
+  Talk to TARS (chat window) · Open the phone page
+  Sleep / Wake up · Restart TARS (also updates the Pi) · Shut TARS down...
+  Idle moments on/off · Tidy his memory now
+  Update the PC brain now · Restart the PC brain
+  Open the log · Open his memory folder · Quit until next login
+
+Started by tars_start.py always (Run TARS always.bat). Needs the pystray package, which is
+installed for you the first time if it's missing; without it, the brain runs with no icon.
+"""
+import importlib
+import os
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+POLL_S = 15
+LIGHTS = {"awake": (80, 220, 120), "asleep": (90, 150, 255), "off": (140, 140, 140),
+          "starting": (255, 200, 60)}
+
+
+class Brain:
+    """Keeps the voice program (tars_voice.py --always) running, and lets the tray restart or
+    stop it."""
+
+    def __init__(self, log, popen=subprocess.Popen, sleep=time.sleep, on_exit=None):
+        self.log = log
+        self.popen = popen
+        self.sleep = sleep
+        self.on_exit = on_exit
+        self.proc = None
+        self._restart = False
+        self._stopping = False
+
+    def run(self, max_runs=None):
+        runs = 0
+        while not self._stopping and (max_runs is None or runs < max_runs):
+            runs += 1
+            self.proc = self.popen([sys.executable, os.path.join(HERE, "tars_voice.py"), "--always"],
+                                   cwd=HERE, stdout=self.log, stderr=subprocess.STDOUT,
+                                   creationflags=NO_WINDOW)
+            code = self.proc.wait()
+            if self._stopping:
+                break
+            if self._restart:
+                self._restart = False
+                self.log.write("--- restarting the brain ---\n")
+                continue
+            if code == 0:                              # asked to quit (Stop TARS always.bat)
+                break
+            if code == 3:                              # tars_voice.UPDATED_EXIT
+                self.log.write("--- new code installed, starting it ---\n")
+                continue
+            self.log.write(f"--- voice program stopped unexpectedly (code {code}); restarting in 30 s ---\n")
+            self.sleep(30)
+        self.log.write("--- stopped ---\n")
+        if self.on_exit:
+            self.on_exit()
+        return 0
+
+    def restart(self):
+        self._restart = True
+        self._kill()
+
+    def stop(self):
+        self._stopping = True
+        self._kill()
+
+    def _kill(self):
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+
+
+def ensure_pystray(log):
+    """Import pystray, installing it for this user the first time if it's missing."""
+    try:
+        return importlib.import_module("pystray")
+    except ImportError:
+        pass
+    log.write("Installing the tray icon package (pystray), once...\n")
+    subprocess.call([sys.executable, "-m", "pip", "install", "--user", "--quiet", "pystray", "pillow"],
+                    stdout=log, stderr=subprocess.STDOUT, creationflags=NO_WINDOW)
+    import site
+    user_site = site.getusersitepackages()
+    if user_site not in sys.path:
+        sys.path.append(user_site)
+    importlib.invalidate_caches()
+    try:
+        return importlib.import_module("pystray")
+    except ImportError as e:
+        log.write(f"No tray icon ({e}); the brain runs without one.\n")
+        return None
+
+
+def confirm(question, title="TARS"):
+    """A Yes/No box. True for Yes. (Windows only; elsewhere, yes.)"""
+    if os.name != "nt":
+        return True
+    import ctypes
+    return ctypes.windll.user32.MessageBoxW(0, question, title, 0x04 | 0x20 | 0x40000) == 6
+
+
+class TrayState:
+    """What the tray knows about TARS, refreshed in the background, and its actions."""
+
+    def __init__(self, tars, brain, data_dir, launch=None, open_path=None):
+        self.tars = tars              # a Tars client with idle=True: polling isn't "using" him
+        self.brain = brain
+        self.data_dir = data_dir
+        self.launch = launch or (lambda args: subprocess.Popen(args, cwd=HERE, creationflags=NO_WINDOW))
+        self.open_path = open_path or (os.startfile if os.name == "nt" else (lambda p: None))
+        self.power = "starting"       # awake, asleep, off
+        self.mode = None
+        self.message = None           # a short note after an action
+
+    # -- reading his state ---------------------------------------------------------------------
+    def refresh(self):
+        from tars_client import TarsError
+        try:
+            st = self.tars.status()
+            self.power = "asleep" if st.get("asleep") else "awake"
+            self.mode = (st.get("persona") or {}).get("mode") or self.tars.persona().get("mode")
+        except TarsError:
+            self.power, self.mode = "off", None
+        return self.power
+
+    def status_text(self):
+        words = {"awake": "TARS is on", "asleep": "TARS is asleep", "off": "TARS is switched off",
+                 "starting": "Checking on TARS..."}[self.power]
+        if self.mode and self.power != "off":
+            words += f" · {'TARS' if self.mode == 'tars' else 'Claude'} mode"
+        return words + (f" · {self.message}" if self.message else "")
+
+    @property
+    def on(self):
+        return self.power in ("awake", "asleep")
+
+    # -- actions -------------------------------------------------------------------------------
+    def _try(self, what, fn):
+        from tars_client import TarsError
+        try:
+            fn()
+            self.message = what
+        except TarsError as e:
+            self.message = f"couldn't: {e}"
+
+    def chat(self):
+        if os.name == "nt":
+            subprocess.Popen(["cmd", "/c", "start", "", os.path.join(HERE, "Start TARS.bat")], cwd=HERE)
+
+    def phone_page(self):
+        webbrowser.open(self.tars.url)
+
+    def sleep(self):
+        self._try("asleep", self.tars.sleep)
+        self.refresh()
+
+    def wake(self):
+        self._try("awake", self.tars.wake)
+        self.refresh()
+
+    def restart_tars(self):
+        self._try("restarting (and updating)", self.tars.restart)
+
+    def shut_down(self, ask=confirm):
+        if ask("Shut TARS down? Someone will have to switch him back on by hand."):
+            self._try("shutting down", self.tars.shutdown)
+
+    def idle_enabled(self):
+        import tars_idle
+        return bool(tars_idle.load_settings()["enabled"])
+
+    def toggle_idle(self):
+        import tars_idle
+        s = tars_idle.load_settings()
+        s["enabled"] = not s["enabled"]
+        tars_idle.save_settings(s)
+        self.message = "idle moments " + ("on" if s["enabled"] else "off")
+
+    def tidy_memory(self):
+        self.launch([sys.executable, os.path.join(HERE, "tars_start.py"), "dream"])
+        self.message = "tidying his memory"
+
+    def update_brain(self):
+        import tars_start
+        if tars_start.update(force=True):
+            self.message = "PC brain updated"
+            self.brain.restart()
+        else:
+            self.message = "PC brain already up to date (or GitHub unreachable)"
+
+    def restart_brain(self):
+        self.brain.restart()
+        self.message = "PC brain restarted"
+
+    def open_log(self):
+        self.open_path(os.path.join(self.data_dir, "brain.log"))
+
+    def open_memory(self):
+        self.open_path(self.data_dir)
+
+
+def icon_image(power):
+    """The tray picture with his status light in the corner."""
+    from PIL import Image, ImageDraw
+    im = Image.open(os.path.join(HERE, "icons", "tars-tray.png")).convert("RGBA")
+    w = im.width
+    d = ImageDraw.Draw(im)
+    r = w * 0.17
+    cx = cy = w - r - w * 0.04
+    d.ellipse([cx - r - w * 0.03, cy - r - w * 0.03, cx + r + w * 0.03, cy + r + w * 0.03], fill=(20, 24, 30, 255))
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=LIGHTS.get(power, LIGHTS["off"]) + (255,))
+    return im
+
+
+def run_tray(pystray, state, brain):
+    Item, Menu = pystray.MenuItem, pystray.Menu
+
+    def act(fn):
+        def run(icon, item):
+            threading.Thread(target=lambda: (fn(), redraw(icon)), daemon=True).start()
+        return run
+
+    def redraw(icon):
+        icon.icon = icon_image(state.power)
+        icon.title = state.status_text()[:120]
+        icon.update_menu()
+
+    menu = Menu(
+        Item(lambda item: state.status_text(), None, enabled=False),
+        Menu.SEPARATOR,
+        Item("Talk to TARS (chat window)", act(state.chat), default=True),
+        Item("Open the phone page", act(state.phone_page), enabled=lambda item: state.on),
+        Menu.SEPARATOR,
+        Item("Sleep", act(state.sleep), enabled=lambda item: state.power == "awake"),
+        Item("Wake up", act(state.wake), enabled=lambda item: state.power == "asleep"),
+        Item("Restart TARS (also updates the Pi)", act(state.restart_tars), enabled=lambda item: state.on),
+        Item("Shut TARS down...", act(state.shut_down), enabled=lambda item: state.on),
+        Menu.SEPARATOR,
+        Item("Idle moments", act(state.toggle_idle), checked=lambda item: state.idle_enabled()),
+        Item("Tidy his memory now", act(state.tidy_memory)),
+        Menu.SEPARATOR,
+        Item("Update the PC brain now", act(state.update_brain)),
+        Item("Restart the PC brain", act(state.restart_brain)),
+        Item("Open the log", act(state.open_log)),
+        Item("Open his memory folder", act(state.open_memory)),
+        Menu.SEPARATOR,
+        Item("Quit until next login", lambda icon, item: (brain.stop(), icon.stop())),
+    )
+    icon = pystray.Icon("TARS", icon_image("starting"), "TARS", menu)
+
+    def poll():
+        last = None
+        while True:
+            state.refresh()
+            if state.power != last:
+                state.message = None
+                last = state.power
+            try:
+                redraw(icon)
+            except Exception:  # noqa: BLE001 - the icon may not be up yet
+                pass
+            time.sleep(POLL_S)
+    threading.Thread(target=poll, daemon=True).start()
+    brain.on_exit = icon.stop      # Stop TARS always.bat also takes the icon away
+    icon.run()

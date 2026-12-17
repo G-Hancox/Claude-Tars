@@ -116,6 +116,21 @@ empty file named `no-auto-update` in that folder.
 The Pi pulls from GitHub every time his program starts (power-on, or
 `sudo systemctl restart claude-tars`).
 
+## The tray icon
+
+When he's running always, TARS has an icon in the Windows tray (click the ^ by the clock).
+Its little light shows how he is: **green** awake, **blue** asleep, **grey** switched off.
+Click it for his controls:
+
+- **Talk to TARS** (opens the chat window) and **Open the phone page**
+- **Sleep** / **Wake up**, **Restart TARS** (which also updates the Pi), **Shut TARS down...**
+- **Idle moments** on/off, **Tidy his memory now**
+- **Update the PC brain now**, **Restart the PC brain**, **Open the log**, **Open his memory folder**
+- **Quit until next login**
+
+The first time, it installs the small `pystray` package for itself. To keep the icon visible
+all the time, drag it from the ^ area down onto the taskbar.
+
 ## Dreaming: the nightly memory tidy
 
 Once a night, around 3 AM, TARS tidies his own memory, the way people sort theirs in sleep.
@@ -217,6 +232,7 @@ Claude will "see" a test pattern and walk a TARS that isn't there. Open
 - `tars_voice.py` — the hands-free "Hey TARS" program (`Start TARS voice.bat`)
 - `tars_start.py` — what the .bat files run: updates the code, then starts him
 - `tars_fillers.py` — the filler lines he says while Claude thinks
+- `tars_tray.py` — the tray icon and the background brain's supervisor
 - `tars_dream.py` — the nightly memory tidy
 - `tars_idle.py` — idle moments: TARS doing one thing on his own now and then
 - `tars_memory.py` — his notebook (`memory.md`) and diary (`diary.md`)

@@ -9,6 +9,7 @@
   POST /stop          cut the current move short and return to standing
   POST /release       let the leg servos go limp now
   POST /shutdown      {"confirm": true}   say goodbye, go limp, then power the Pi off
+  POST /restart       restart his program, which pulls the latest code from GitHub first
   POST /sleep         doze: camera off, screen dark, servos limp; "Hey TARS" or any use wakes him
   POST /wake          wake up now
   GET  /screen.png    what the front screen is showing right now
@@ -56,7 +57,8 @@ def _number(data, key, default=0.0):
 
 
 def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=None, display=None,
-                heard=None, persona=None, listener=None, power_off=None, sleeper=None):
+                heard=None, persona=None, listener=None, power_off=None, sleeper=None,
+                restart=None):
     token = token if token is not None else os.environ.get("TARS_TOKEN") or None
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
@@ -216,7 +218,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/say": self._say, "/play": self._play, "/listen": self._listen,
                 "/display": self._display, "/heard": self._post_heard, "/persona": self._persona,
                 "/shutdown": self._shutdown,
-                "/sleep": self._sleep, "/wake": self._wake,
+                "/sleep": self._sleep, "/wake": self._wake, "/restart": self._restart,
             }.get(path)
             if not route:
                 return self._send(404, {"error": "not found"})
@@ -241,6 +243,12 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
         def _release(self):
             legs.release()
             self._send(200, full_status())
+
+        def _restart(self):
+            if not restart:
+                return self._send(503, {"error": "restarting isn't set up here"})
+            self._send(202, {"restarting": True})
+            threading.Thread(target=restart, daemon=True).start()
 
         def _sleep(self):
             if not sleeper:

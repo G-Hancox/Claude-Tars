@@ -123,3 +123,21 @@ class ServerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RestartTests(unittest.TestCase):
+    def test_restart_replies_then_restarts(self):
+        cfg = Config()
+        cfg.positions_file = ""
+        restarted = threading.Event()
+        server = make_server(Legs(MockPCA9685(), cfg), "127.0.0.1", 0, restart=restarted.set)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            req = urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}/restart",
+                                         data=b"{}", method="POST")
+            with urllib.request.urlopen(req, timeout=5) as r:
+                self.assertEqual(r.status, 202)
+            self.assertTrue(restarted.wait(5))
+        finally:
+            server.shutdown()
+            server.server_close()

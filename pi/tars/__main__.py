@@ -1,7 +1,9 @@
 """Run TARS:  python3 -m tars [--mock] [--config tars.json] [--port 8080]"""
 import argparse
+import os
 import signal
 import sys
+import time
 
 from . import config as config_mod
 from .audio import Mic, MockMic, MockSpeaker, Speaker
@@ -103,6 +105,16 @@ def main():
             print("Couldn't power off (run pi/install-service.sh again to allow it):",
                   r.stderr.strip())
 
+    def restart():
+        # Exit with an error code so systemd starts us again (Restart=on-failure), which
+        # pulls the latest code from GitHub first. Give the reply a moment to get out.
+        time.sleep(1.0)
+        try:
+            legs.release()
+        finally:
+            print("Restarting (and pulling any updates).", flush=True)
+            os._exit(75)
+
     from .sleep import Sleeper
     sleeper = Sleeper(legs, camera=camera, display=display, sleep_after_minutes=cfg.sleep_after_minutes,
                       busy=lambda: bool(legs.busy() or (speaker and speaker.status()["speaking"])
@@ -111,7 +123,7 @@ def main():
         listener.on_wake = sleeper.wake          # "Hey TARS" wakes him
     server = make_server(legs, cfg.host, cfg.port, camera=camera, speaker=speaker, mic=mic,
                          display=display, heard=heard, persona=persona, listener=listener,
-                         power_off=power_off, sleeper=sleeper)
+                         power_off=power_off, sleeper=sleeper, restart=None if mock else restart)
     sleeper.unused_for = server.unused_for
     if cfg.sleep_after_minutes:
         sleeper.start()

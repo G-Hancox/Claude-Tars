@@ -79,6 +79,10 @@ class Tars:
     def release(self):
         return self._request("POST", "/release")
 
+    def restart(self):
+        """Restart his program on the Pi, which pulls the latest code from GitHub first."""
+        return self._request("POST", "/restart", {})
+
     def sleep(self):
         """Doze: camera off, screen dark, servos limp. "Hey TARS" or any use wakes him."""
         return self._request("POST", "/sleep", {})

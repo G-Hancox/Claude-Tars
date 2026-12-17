@@ -1,0 +1,116 @@
+"""The tray icon's brains: what it shows and what its menu does (no real tray needed)."""
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import tars_idle  # noqa: E402
+from tars_client import TarsError  # noqa: E402
+from tars_tray import TrayState, icon_image  # noqa: E402
+
+
+class FakeTars:
+    url = "http://192.168.50.180:8080"
+
+    def __init__(self):
+        self.st = {"asleep": False, "persona": {"mode": "tars"}}
+        self.off = False
+        self.calls = []
+
+    def status(self):
+        if self.off:
+            raise TarsError("can't reach TARS")
+        return dict(self.st)
+
+    def persona(self):
+        return self.st["persona"]
+
+    def sleep(self):
+        self.calls.append("sleep")
+        self.st["asleep"] = True
+
+    def wake(self):
+        self.calls.append("wake")
+        self.st["asleep"] = False
+
+    def restart(self):
+        self.calls.append("restart")
+
+    def shutdown(self):
+        self.calls.append("shutdown")
+
+
+class FakeBrain:
+    restarted = 0
+
+    def restart(self):
+        self.restarted += 1
+
+
+class TrayTests(unittest.TestCase):
+    def setUp(self):
+        self.tars, self.brain = FakeTars(), FakeBrain()
+        self.data = tempfile.mkdtemp()
+        tars_idle.FOLDER = self.data
+        self.launched, self.opened = [], []
+        self.t = TrayState(self.tars, self.brain, self.data, launch=self.launched.append,
+                           open_path=self.opened.append)
+
+    def test_status_follows_his_power(self):
+        self.assertEqual(self.t.refresh(), "awake")
+        self.assertEqual(self.t.status_text(), "TARS is on · TARS mode")
+        self.tars.st["asleep"] = True
+        self.assertEqual(self.t.refresh(), "asleep")
+        self.tars.off = True
+        self.assertEqual(self.t.refresh(), "off")
+        self.assertEqual(self.t.status_text(), "TARS is switched off")
+        self.assertFalse(self.t.on)
+
+    def test_sleep_wake_restart(self):
+        self.t.refresh()
+        self.t.sleep()
+        self.assertEqual(self.t.power, "asleep")
+        self.t.wake()
+        self.assertEqual(self.t.power, "awake")
+        self.t.restart_tars()
+        self.assertEqual(self.tars.calls, ["sleep", "wake", "restart"])
+
+    def test_shut_down_asks_first(self):
+        self.t.shut_down(ask=lambda q: False)
+        self.assertNotIn("shutdown", self.tars.calls)
+        self.t.shut_down(ask=lambda q: True)
+        self.assertIn("shutdown", self.tars.calls)
+
+    def test_errors_show_in_the_status_instead_of_crashing(self):
+        def broken():
+            raise TarsError("timed out")
+        self.tars.restart = broken
+        self.t.refresh()
+        self.t.restart_tars()
+        self.assertIn("couldn't: timed out", self.t.status_text())
+
+    def test_idle_moments_toggle(self):
+        tars_idle.save_settings(dict(tars_idle.DEFAULTS, enabled=True))
+        self.t.toggle_idle()
+        self.assertFalse(self.t.idle_enabled())
+        self.t.toggle_idle()
+        self.assertTrue(self.t.idle_enabled())
+
+    def test_brain_tidy_log_and_folder(self):
+        self.t.restart_brain()
+        self.assertEqual(self.brain.restarted, 1)
+        self.t.tidy_memory()
+        self.assertEqual(self.launched[0][-1], "dream")
+        self.t.open_log()
+        self.t.open_memory()
+        self.assertEqual(self.opened, [os.path.join(self.data, "brain.log"), self.data])
+
+    def test_icon_has_a_light_for_each_state(self):
+        colors = {p: icon_image(p).getpixel((100, 100))[:3] for p in ("awake", "asleep", "off")}
+        self.assertEqual(len(set(colors.values())), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

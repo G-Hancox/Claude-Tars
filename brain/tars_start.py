@@ -7,8 +7,9 @@ Either way he starts in TARS mode.
   python tars_start.py dream    tidy his memory now (normally he does it once a night, ~3 AM)
   python tars_start.py always   runs him in the background for good: waits for his power to come
                                 on, says hello, listens and has his idle moments, and waits again
-                                when he's switched off. "Run TARS always.bat" sets it to start
-                                with Windows; "Stop TARS always.bat" undoes that.
+                                when he's switched off, with his icon and controls in the tray.
+                                "Run TARS always.bat" sets it to start with Windows; "Stop TARS
+                                always.bat" undoes that.
 
 Updates only ever replace the code in this folder. His notebook, diary and idle settings
 live in %USERPROFILE%\\.claude_tars and aren't touched. If GitHub can't be reached, he just
@@ -158,28 +159,28 @@ def open_log():
     return open(path, "a", encoding="utf-8", buffering=1)
 
 
-def run_always(run=subprocess.call, sleep=None, max_runs=None):
-    """Keep the voice program running in the background: start it again with the new code
-    after an update, and after a crash (30 s later). Stops when it's asked to stop."""
-    import time
-    sleep = sleep or time.sleep
+def run_always(tray=True):
+    """Keep the voice program running in the background, with TARS's icon in the tray."""
     log = open_log()
     log.write(f"\n--- TARS brain starting in the background ({os.getpid()}) ---\n")
     update()
-    runs = 0
-    while max_runs is None or runs < max_runs:
-        runs += 1
-        code = run([sys.executable, os.path.join(HERE, "tars_voice.py"), "--always"],
-                   cwd=HERE, stdout=log, stderr=subprocess.STDOUT,
-                   creationflags=0x08000000 if os.name == "nt" else 0)
-        if code == 0:
-            log.write("--- stopped ---\n")
-            return 0
-        if code == 3:                                  # tars_voice.UPDATED_EXIT
-            log.write("--- new code installed, starting it ---\n")
-            continue
-        log.write(f"--- voice program stopped unexpectedly (code {code}); restarting in 30 s ---\n")
-        sleep(30)
+    sys.path.insert(0, HERE)
+    import tars_tray
+    brain = tars_tray.Brain(log)
+    pystray = tars_tray.ensure_pystray(log) if tray else None
+    if not pystray:
+        return brain.run()
+    from tars_client import Tars
+    state = tars_tray.TrayState(Tars(idle=True), brain, DATA)
+    threading = __import__("threading")
+    threading.Thread(target=brain.run, daemon=True).start()
+    try:
+        tars_tray.run_tray(pystray, state, brain)
+    except Exception as e:  # noqa: BLE001 - no tray (no desktop session?): keep the brain going
+        log.write(f"Tray icon failed ({e}); running without it.\n")
+        while brain.proc is None or brain.proc.poll() is None:
+            __import__("time").sleep(5)
+    brain.stop()
     return 0
 
 

@@ -124,19 +124,31 @@ class AlwaysRunningTests(unittest.TestCase):
         tars_start.update = self.real_update
 
     def test_restarts_after_updates_and_crashes_and_stops_when_asked(self):
+        import io
+        import tars_tray
         codes, slept, cmds = [3, 1, 0], [], []
 
-        def run(cmd, **kw):
-            cmds.append(cmd)
-            return codes.pop(0)
-        self.assertEqual(tars_start.run_always(run=run, sleep=slept.append), 0)
+        class Proc:
+            def __init__(self, cmd, **kw):
+                cmds.append(cmd)
+                self.code = codes.pop(0)
+
+            def wait(self):
+                return self.code
+
+            def poll(self):
+                return self.code
+
+        log = io.StringIO()
+        exited = []
+        brain = tars_tray.Brain(log, popen=Proc, sleep=slept.append, on_exit=lambda: exited.append(1))
+        self.assertEqual(brain.run(), 0)
         self.assertEqual(len(cmds), 3)                       # updated -> again, crashed -> again, stopped
         self.assertEqual(slept, [30])                        # only the crash waits
         self.assertIn("--always", cmds[0])
-        with open(tars_start.log_path(), encoding="utf-8") as f:
-            log = f.read()
-        self.assertIn("new code installed", log)
-        self.assertIn("stopped unexpectedly", log)
+        self.assertIn("new code installed", log.getvalue())
+        self.assertIn("stopped unexpectedly", log.getvalue())
+        self.assertEqual(exited, [1])                        # the tray icon goes away too
 
     def test_install_adds_a_startup_shortcut_and_starts_now(self):
         ran, started = [], []
