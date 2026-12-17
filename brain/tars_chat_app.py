@@ -60,25 +60,27 @@ class ChatApp:
     # -- what he's up to --------------------------------------------------------------------
     def status(self, max_age=2.0):
         with self._state_lock:
-            if self.clock() - self.state_at < max_age:
-                return dict(self.state)
-            try:
-                st = self.tars.status()
-                persona = st.get("persona") or {}
-                s = {"online": True, "asleep": bool(st.get("asleep")), "busy": bool(st.get("busy")),
-                     "mode": persona.get("mode"), "humor": persona.get("humor"),
-                     "honesty": persona.get("honesty"), "sensors": st.get("sensors"),
-                     "camera": bool(st.get("camera")), "url": self.tars.url}
-            except TarsError:
-                s = {"online": False, "url": self.tars.url}
-            self.state, self.state_at = s, self.clock()
-        s = dict(s)
+            if self.clock() - self.state_at >= max_age:
+                self._refresh()
+            s = dict(self.state)
         s["thinking"] = bool(getattr(self.voice, "thinking", False))
         idle = getattr(self.voice, "idle", None)
         if idle is not None:
             s["idle_on"] = bool(idle.settings.get("enabled"))
             s["idle_next"] = idle.next_at.strftime("%H:%M") if idle.next_at and s["idle_on"] else None
         return s
+
+    def _refresh(self):
+        try:
+            st = self.tars.status()
+            persona = st.get("persona") or {}
+            s = {"online": True, "asleep": bool(st.get("asleep")), "busy": bool(st.get("busy")),
+                 "mode": persona.get("mode"), "humor": persona.get("humor"),
+                 "honesty": persona.get("honesty"), "sensors": st.get("sensors"),
+                 "camera": bool(st.get("camera")), "url": self.tars.url}
+        except TarsError:
+            s = {"online": False, "url": self.tars.url}
+        self.state, self.state_at = s, self.clock()
 
     def seen(self):
         self.last_seen = self.clock()

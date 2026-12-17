@@ -117,6 +117,11 @@ class ChatAppTests(unittest.TestCase):
         self.app.state_at = -1e9
         self.assertFalse(json.loads(self.get("/api/state")[0])["online"])
 
+    def test_thinking_shows_even_from_the_cache(self):
+        self.assertFalse(self.app.status()["thinking"])
+        self.voice.thinking = True                 # the status is still cached from just now
+        self.assertTrue(self.app.status()["thinking"])
+
     def test_typed_message_goes_through_his_body_when_hes_on(self):
         self.assertEqual(self.post("/api/send", {"text": "  how's the print?  "}), {"ok": True, "via": "body"})
         self.assertIn(("POST", "/heard", {"text": "how's the print?", "via": "chat"}), self.tars.calls)

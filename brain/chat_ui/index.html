@@ -61,6 +61,15 @@ font:14px var(--sans);padding:11px 14px;outline:none}
 .thinking i{display:inline-block;width:6px;height:6px;margin-left:3px;background:var(--amber);border-radius:50%;animation:p 1.2s infinite}
 .thinking i:nth-child(2){animation-delay:.2s}.thinking i:nth-child(3){animation-delay:.4s}
 @keyframes p{0%,100%{opacity:.2}50%{opacity:1}}
+.typing{display:flex;align-items:center;gap:10px}
+.typing .bars{display:flex;gap:3px;align-items:flex-end;height:16px}
+.typing .bars i{width:4px;height:100%;background:var(--amber);border-radius:1px;animation:bar 1s ease-in-out infinite}
+.typing .bars i:nth-child(2){animation-delay:.15s}.typing .bars i:nth-child(3){animation-delay:.3s}.typing .bars i:nth-child(4){animation-delay:.45s}
+.typing .word{font:12px var(--mono);letter-spacing:.14em;color:var(--amber2)}
+.typing .sweep{position:absolute;left:0;bottom:0;height:2px;width:30%;background:var(--amber);animation:sweep 1.6s linear infinite}
+.msg.typing{overflow:hidden}
+@keyframes bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+@keyframes sweep{0%{left:-30%}100%{left:100%}}
 .ring.think i{animation:p 1.2s infinite}
 .view img{width:100%;height:100%;object-fit:cover;display:block}
 .view .none{position:absolute;inset:0;display:grid;place-items:center;font:11px var(--mono);letter-spacing:.12em;color:var(--faint)}
@@ -120,6 +129,20 @@ button:disabled{opacity:.4;cursor:default}
 const $=id=>document.getElementById(id), log=$("log");
 let day=null, after=0, st={};
 function fmt(hms){const [h,m]=hms.split(":").map(Number);return (h%12||12)+":"+String(m).padStart(2,"0")+(h<12?" AM":" PM")}
+let pending=0, sawThinking=false, typing=null;
+const WORDS=["PROCESSING","THINKING","COMPUTING","CONSIDERING"];
+function makeTyping(){const d=el("div","msg t typing");const b=el("div","bars");for(let i=0;i<4;i++)b.append(el("i"));
+  d.append(b,el("span","word","PROCESSING"),el("div","sweep"));return d}
+function busy(){return !!st.thinking||(pending&&Date.now()-pending<120000)}
+function showTyping(){
+  if(!typing)typing=makeTyping();
+  const on=busy(); $("thinking").hidden=!on;
+  if(on){const stick=nearBottom(); if(log.lastChild!==typing)log.append(typing);
+    typing.querySelector(".word").textContent=WORDS[Math.floor(Date.now()/4000)%WORDS.length];
+    if(stick)log.scrollTop=log.scrollHeight;}
+  else if(typing.parentNode)typing.remove();
+}
+setInterval(()=>{if(busy())showTyping()},1000);
 function nearBottom(){return log.scrollHeight-log.scrollTop-log.clientHeight<80}
 function el(tag,cls,text){const d=document.createElement(tag);if(cls)d.className=cls;if(text!=null)d.textContent=text;return d}
 const VIA={"voice":"voice","phone page":"phone","chat":"","":"","screen":"on screen","PC, body off":"PC · body off"};
@@ -136,7 +159,9 @@ function add(it){
     const s=el("small",null,(mine?"YOU":"TARS")+" · "+fmt(it.time));
     const v=VIA[it.label]??it.label; if(v)s.append(el("span","via"," · "+v.toUpperCase()));
     d.append(s,document.createTextNode(it.text));}
-  log.append(d); if(stick)log.scrollTop=log.scrollHeight;
+  if(typing&&typing.parentNode)log.insertBefore(d,typing);else log.append(d);
+  if(stick)log.scrollTop=log.scrollHeight;
+  if(it.who==="TARS"&&pending&&!st.thinking&&Date.now()-pending>1500&&!d.classList.contains("fill")){pending=0;sawThinking=false;showTyping();}
 }
 async function poll(){
   for(;;){
@@ -152,10 +177,12 @@ function pct(id,v){$(id).textContent=v==null?"—":v+"%";$(id+"bar").style.width
 function mm(v){return v==null?"—":(v/10).toFixed(1)+" cm"}
 async function state(){
   try{st=await (await fetch("/api/state")).json()}catch(e){st={online:false,brain:false}}
-  const ring=$("ring"); ring.className="ring"+(!st.online?" off":st.asleep?" sleep":"")+(st.thinking?" think":"");
+  const ring=$("ring"); ring.className="ring"+(!st.online?" off":st.asleep?" sleep":"")+(busy()?" think":"");
   $("state").textContent=st.brain===false?"● PC BRAIN NOT RUNNING":!st.online?"○ BODY OFF · PC ONLY":st.asleep?"● ONLINE · ASLEEP":st.busy?"● ONLINE · BUSY":"● ONLINE · AWAKE";
   $("state").style.color=!st.online?"var(--dim)":st.asleep?"var(--blue)":"var(--green)";
-  $("thinking").hidden=!st.thinking;
+  if(st.thinking)sawThinking=true;
+  if(pending&&sawThinking&&!st.thinking){pending=0;sawThinking=false;}
+  showTyping();
   $("mode").textContent=st.mode?st.mode.toUpperCase():"—"; pct("humor",st.humor); pct("honesty",st.honesty);
   const se=st.sensors;
   $("floor").textContent=!se?"not fitted":se.edge?"EDGE · "+mm(se.floor_mm):mm(se.floor_mm);
@@ -174,7 +201,8 @@ $("yes").onclick=()=>{$("confirm").hidden=true;act("shutdown",true)}; $("no").on
 $("mic").onclick=()=>act("mic");
 $("text").oninput=()=>err("");
 $("form").onsubmit=async e=>{e.preventDefault();const t=$("text").value.trim();if(!t){err("Type something first.");return}
-  $("text").value="";const j=await post("/api/send",{text:t});if(!j.ok){err(j.error);$("text").value=t}else{st.thinking=true;$("thinking").hidden=false;}};
+  $("text").value="";pending=Date.now();sawThinking=false;showTyping();
+  const j=await post("/api/send",{text:t});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping()}};
 let camBusy=false;
 function cam(){if(document.hidden||camBusy)return; if(!st.online||st.asleep){$("camimg").hidden=true;$("camnone").hidden=false;$("camnone").textContent=st.asleep?"ASLEEP · CAMERA OFF":"NO SIGNAL";return}
   camBusy=true;const img=new Image();img.onload=()=>{$("camimg").src=img.src;$("camimg").hidden=false;$("camnone").hidden=true;camBusy=false};
@@ -186,7 +214,7 @@ if(new URLSearchParams(location.search).has("demo")){
    ["16:12:05","TARS","","Present and accounted for. Mostly accounted for."]].forEach(([time,who,label,text])=>add({time,who,label,text}));
   $("ring").className="ring";$("state").textContent="● ONLINE · AWAKE";$("mode").textContent="TARS";pct("humor",75);pct("honesty",90);
   $("floor").textContent="not fitted";$("ahead").textContent="not fitted";$("tilt").textContent="not fitted";$("idle").textContent="3:42 PM";$("day").textContent="THURSDAY, DEC 17";
-}else{state();setInterval(state,2500);poll();setInterval(cam,1500);$("text").focus();}
+}else{(function tick(){state().finally(()=>setTimeout(tick,busy()?800:2500))})();poll();setInterval(cam,1500);$("text").focus();}
 </script>
 </body>
 </html>
