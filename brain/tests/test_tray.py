@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import tars_idle  # noqa: E402
 from tars_client import TarsError  # noqa: E402
+import tars_tray  # noqa: E402
 from tars_tray import TrayState, icon_image  # noqa: E402
 
 
@@ -114,3 +115,28 @@ class TrayTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RelaunchAfterUpdateTests(unittest.TestCase):
+    def test_an_update_restarts_everything_not_just_the_brain(self):
+        import io
+
+        class Proc:
+            def __init__(self, code):
+                self.code = code
+
+            def wait(self):
+                return self.code
+
+            def poll(self):
+                return self.code
+        runs, relaunched = [], []
+
+        def popen(cmd, **kw):
+            runs.append(cmd)
+            return Proc(3)                          # "new code installed"
+        brain = tars_tray.Brain(io.StringIO(), popen=popen, sleep=lambda s: None,
+                                relaunch=lambda: relaunched.append(True))
+        brain.run(max_runs=5)
+        self.assertEqual(len(runs), 1)              # didn't just loop the brain
+        self.assertEqual(relaunched, [True])

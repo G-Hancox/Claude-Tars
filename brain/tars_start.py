@@ -371,7 +371,12 @@ def run_always(tray=True):
     update()
     sys.path.insert(0, HERE)
     import tars_tray
-    brain = tars_tray.Brain(log)
+    def relaunch():
+        # The tray icon runs from this process, so new code (new menu items) only shows if this
+        # process starts over too. Start a fresh copy, then leave.
+        start_brain_in_background()
+        os._exit(0)
+    brain = tars_tray.Brain(log, relaunch=relaunch)
     pystray = tars_tray.ensure_pystray(log) if tray else None
     if not pystray:
         return brain.run()

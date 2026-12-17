@@ -30,8 +30,9 @@ class Brain:
     """Keeps the voice program (tars_voice.py --always) running, and lets the tray restart or
     stop it."""
 
-    def __init__(self, log, popen=subprocess.Popen, sleep=time.sleep, on_exit=None):
+    def __init__(self, log, popen=subprocess.Popen, sleep=time.sleep, on_exit=None, relaunch=None):
         self.log = log
+        self.relaunch = relaunch    # after an update: start the whole thing (tray too) afresh
         self.popen = popen
         self.sleep = sleep
         self.on_exit = on_exit
@@ -56,6 +57,11 @@ class Brain:
             if code == 0:                              # asked to quit (Stop TARS always.bat)
                 break
             if code == 3:                              # tars_voice.UPDATED_EXIT
+                if self.relaunch:
+                    self.log.write("--- new code installed: restarting everything, tray icon too ---\n")
+                    self.log.flush()
+                    self.relaunch()
+                    return 0
                 self.log.write("--- new code installed, starting it ---\n")
                 continue
             self.log.write(f"--- voice program stopped unexpectedly (code {code}); restarting in 30 s ---\n")
