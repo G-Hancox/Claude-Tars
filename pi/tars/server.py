@@ -67,10 +67,12 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
     stopping = threading.Event()
 
     last_use = [time.monotonic() - 1e9]   # when someone last used TARS (not counting idle moments)
+    started = time.monotonic()
 
     def full_status():
         return {
             "legs": legs.status(),
+            "uptime_s": round(time.monotonic() - started),
             "camera": camera is not None,
             "photo": camera.status() if hasattr(camera, "status") else None,
             "speaker": speaker.status() if speaker else None,

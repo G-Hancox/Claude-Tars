@@ -552,13 +552,16 @@ def main(argv=None):
             if tars_start.update():
                 return UPDATED_EXIT
         first = False
+        fresh = just_switched_on(tars)           # a real power-on, or only the PC brain restarting?
         if always:
-            tars_transcript.write("PC", "TARS switched on and connected.", "event")
+            tars_transcript.write("PC", "TARS switched on and connected." if fresh
+                                  else "PC brain connected to TARS.", "event")
             if not getattr(voice, "recorder", None):
                 voice.recorder = tars_transcript.Recorder(Tars(tars.url, tars.token, idle=True))
                 voice.recorder.start()
             try:
-                tars.persona(mode="tars")              # every power-on starts in TARS mode
+                if fresh:
+                    tars.persona(mode="tars")          # every power-on starts in TARS mode
             except TarsError:
                 pass
             try:
@@ -571,8 +574,8 @@ def main(argv=None):
             except Exception as e:  # noqa: BLE001 - no window is no reason to stop
                 print(f"(Couldn't open the chat window: {e})", flush=True)
         print(f"Ready. Say \"Hey TARS\", or type in \"Ask something\" on the phone page. Ctrl+C to quit.\n"
-              f"Mode: {tars.persona()['mode']}.  {voice.idle.status_line()}", flush=True)
-        if "--no-greeting" not in argv:
+              f"Mode: {voice.current_persona().get('mode')}.  {voice.idle.status_line()}", flush=True)
+        if "--no-greeting" not in argv and fresh:
             try:
                 voice.greet()
             except TarsError as e:
@@ -582,6 +585,16 @@ def main(argv=None):
             return result
         print("TARS is switched off. Waiting for him to come back.", flush=True)
         tars_transcript.write("PC", "TARS switched off (lost touch for a minute).", "event")
+
+
+def just_switched_on(tars, within_s=300):
+    """True if TARS's program started in the last few minutes (a real power-on), not when only
+    the PC brain restarted while he was already running. Unknown (older Pi code): True."""
+    try:
+        up = tars.status().get("uptime_s")
+    except TarsError:
+        return False
+    return up is None or up < within_s
 
 
 def run_session(tars, voice, after, stop_when_off=False):

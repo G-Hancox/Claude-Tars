@@ -384,3 +384,21 @@ class LiveLoopTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JustSwitchedOnTests(unittest.TestCase):
+    def test_only_a_fresh_pi_counts_as_a_power_on(self):
+        import tars_voice
+
+        class T:
+            def __init__(self, up):
+                self.up = up
+
+            def status(self):
+                if self.up == "off":
+                    raise tars_voice.TarsError("no")
+                return {} if self.up is None else {"uptime_s": self.up}
+        self.assertTrue(tars_voice.just_switched_on(T(40)))
+        self.assertFalse(tars_voice.just_switched_on(T(3600)))   # only the PC brain restarted
+        self.assertTrue(tars_voice.just_switched_on(T(None)))    # older Pi code: assume fresh
+        self.assertFalse(tars_voice.just_switched_on(T("off")))
