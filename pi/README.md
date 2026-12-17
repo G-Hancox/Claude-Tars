@@ -208,8 +208,7 @@ the servo board (3.3V, GND, SDA pin 3, SCL pin 5):
 | VL53L0X "ahead" | straight forward | none |
 | MPU-6050 | anywhere on the body, fixed | none |
 
-Printed mounts for all three: see `cad/sensors/README.md` (a pod on the front of the lower lid
-holds both lasers; a small tray inside the lid holds the tilt sensor).
+All three mount inside a reprinted lower lid with two small windows: see `cad/sensors/README.md`.
 
 What they do:
 - **Edge ahead** (the floor drops away or isn't seen): forward moves won't start, and stop if
