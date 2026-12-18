@@ -65,15 +65,26 @@ def checks(cfg, startup, legs=None, camera=None, speaker=None, mic=None, listene
     else:
         out.append(_c("camera", OK, "ready (on when a picture's wanted)"))
     # sound
-    if speaker is None:
+    no_card = getattr(cfg, "sound_card_found", True) is False and \
+        getattr(cfg, "audio_in_device", "") == "default"
+    if speaker is not None and no_card:
+        out.append(_c("speaker", NOT_FITTED, "no USB sound card plugged in yet (until then sound "
+                                             "goes to the Pi's headphone jack)"))
+    elif speaker is None:
         out.append(_c("speaker", NOT_FITTED if "Speaker" in startup else OFF, startup.get("Speaker", "not set up")))
     else:
         err = speaker.status().get("error")
         out.append(_c("speaker", PROBLEM if err else OK,
                       err or f"voice: {speaker.status().get('voice')}, on {getattr(cfg, 'audio_out_device', '?')}"))
-    out.append(_c("microphone", OK if mic else NOT_FITTED, startup.get("Mic", "") if not mic
-                  else f"on {getattr(cfg, 'audio_in_device', '?')}"))
-    if listener is None:
+    if no_card:
+        out.append(_c("microphone", NOT_FITTED, "no USB sound card plugged in yet (picked up "
+                                                "within a few seconds of plugging it in)"))
+    else:
+        out.append(_c("microphone", OK if mic else NOT_FITTED, startup.get("Mic", "") if not mic
+                      else f"on {getattr(cfg, 'audio_in_device', '?')}"))
+    if no_card:
+        out.append(_c("wake word (\"Hey TARS\")", NOT_FITTED, "waiting for the sound card's microphone"))
+    elif listener is None:
         out.append(_c("wake word (\"Hey TARS\")", NOT_FITTED if not mic else PROBLEM,
                       "needs the microphone" if not mic else startup.get("Wake word", "not running")))
     else:

@@ -87,7 +87,8 @@ def main():
                     if speaker:
                         speaker.play_wav(beep_wav())
 
-                lst = WakeListener(ArecordStream(cfg.audio_in_device), Detector(cfg.wake_threshold),
+                from .config import refresh_audio
+                lst = WakeListener(ArecordStream(lambda: refresh_audio(cfg)), Detector(cfg.wake_threshold),
                                    heard, busy=busy, beep=beep)
                 mic.before_record, mic.after_record = lst.pause, lst.resume
                 lst.start()

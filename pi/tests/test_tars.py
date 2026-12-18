@@ -1126,3 +1126,23 @@ class SoundCardTests(unittest.TestCase):
         named = resolve_audio(Config(audio_in_device="plughw:1,0"), f.name)
         self.assertEqual(named.audio_in_device, "plughw:1,0")            # a named one is kept
         self.assertEqual(resolve_audio(Config(), "/nonexistent").audio_in_device, "default")
+
+
+class NoSoundCardYetTests(unittest.TestCase):
+    def test_reported_as_not_fitted_and_picked_up_when_plugged_in(self):
+        import tempfile
+        from tars import health
+        from tars.config import Config, refresh_audio, resolve_audio
+        cards = tempfile.NamedTemporaryFile("w", delete=False)
+        cards.write(" 0 [Headphones     ]: bcm2835_headphonbcm2835 Headphones - bcm2835 Headphones\n")
+        cards.close()
+        cfg = resolve_audio(Config(), cards.name)
+        checks = {c["part"]: c for c in health.checks(cfg, {}, mic=object(), speaker=None)}
+        self.assertEqual(checks["microphone"]["state"], "not fitted")
+        self.assertEqual(checks["wake word (\"Hey TARS\")"]["state"], "not fitted")
+        with open(cards.name, "a") as f:                                  # plugged in
+            f.write(" 2 [Device         ]: USB-Audio - USB Audio Device\n")
+        self.assertEqual(refresh_audio(cfg, cards.name), "plughw:CARD=Device,DEV=0")
+        self.assertEqual(cfg.audio_out_device, "plughw:CARD=Device,DEV=0")
+        checks = {c["part"]: c for c in health.checks(cfg, {}, mic=object(), speaker=None)}
+        self.assertEqual(checks["microphone"]["state"], "ok")

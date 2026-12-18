@@ -131,12 +131,26 @@ def usb_sound_card(cards_file="/proc/asound/cards"):
 
 
 def resolve_audio(cfg, cards_file="/proc/asound/cards"):
+    """Fill in "auto" (or "default") with the USB sound card. Remembers which were automatic,
+    so a card plugged in later is picked up (refresh_audio) without restarting TARS."""
     usb = usb_sound_card(cards_file)
-    for key in ("audio_out_device", "audio_in_device"):
+    auto = getattr(cfg, "_audio_auto", None)
+    if auto is None:
         # "default" too: on a Pi it means the headphone jack, never what a USB card was fitted for
-        if getattr(cfg, key) in ("auto", "default", "", None):
-            setattr(cfg, key, usb or "default")
+        auto = {k for k in ("audio_out_device", "audio_in_device")
+                if getattr(cfg, k) in ("auto", "default", "", None)}
+        cfg._audio_auto = auto
+    for key in auto:
+        setattr(cfg, key, usb or "default")
+    cfg.sound_card_found = bool(usb)
     return cfg
+
+
+def refresh_audio(cfg, cards_file="/proc/asound/cards"):
+    """Look again for the USB sound card (it may have been plugged in since). Returns the mic
+    device to use now."""
+    resolve_audio(cfg, cards_file)
+    return cfg.audio_in_device
 
 
 def load(path=None):

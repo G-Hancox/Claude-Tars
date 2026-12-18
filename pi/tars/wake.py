@@ -272,12 +272,16 @@ def beep_wav():
 
 class ArecordStream:
     def __init__(self, device):
+        """device: an ALSA name, or a function giving the one to use now (so a sound card
+        plugged in after start is picked up on the next try)."""
         if not shutil.which("arecord"):
             raise RuntimeError("not installed: arecord")
-        self._device = device
+        self._device_fn = device if callable(device) else (lambda: device)
+        self._device = self._device_fn()
         self._proc = None
 
     def open(self):
+        self._device = self._device_fn()
         self._proc = subprocess.Popen(
             ["arecord", "-q", "-D", self._device, "-f", "S16_LE", "-r", str(RATE), "-c", "1", "-t", "raw"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
