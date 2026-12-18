@@ -402,3 +402,39 @@ class JustSwitchedOnTests(unittest.TestCase):
         self.assertFalse(tars_voice.just_switched_on(T(3600)))   # only the PC brain restarted
         self.assertTrue(tars_voice.just_switched_on(T(None)))    # older Pi code: assume fresh
         self.assertFalse(tars_voice.just_switched_on(T("off")))
+
+
+class ConversationSurvivesRestartTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        import tars_memory
+        self.old = tars_memory.FOLDER, tars_memory.DIARY
+        tars_memory.FOLDER = tempfile.mkdtemp()
+        tars_memory.DIARY = os.path.join(tars_memory.FOLDER, "diary.md")
+
+    def tearDown(self):
+        import tars_memory
+        tars_memory.FOLDER, tars_memory.DIARY = self.old
+
+    def test_a_restarted_brain_still_diaries_the_conversation(self):
+        clock = Clock()
+        claude = FakeClaude([ok("Hi.", "s9"), ok("Sure.", "s9")])
+        v = Voice(FakeTars(), claude_cmd="claude", run=claude, clock=clock)
+        v.restore_conversation()                    # the real brain does this at start
+        v.ask_claude("hello")
+        v.ask_claude("and another thing")
+        # ...the brain restarts: a new Voice picks the conversation up
+        clock2 = Clock()
+        claude2 = FakeClaude([ok("Talked with G about the hull print.")])
+        v2 = Voice(FakeTars(), claude_cmd="claude", run=claude2, clock=clock2)
+        v2.restore_conversation()
+        self.assertEqual((v2.session, v2.turns), ("s9", 2))
+        clock2.t += 11 * 60                          # quiet for a while
+        v2.quiet_check()
+        self.assertIn("--resume", claude2.calls[0])
+        import tars_memory
+        self.assertIn("hull print", open(tars_memory.DIARY, encoding="utf-8").read())
+        self.assertIsNone(v2.session)
+        v3 = Voice(FakeTars(), claude_cmd="claude", run=FakeClaude([]), clock=Clock())
+        v3.restore_conversation()
+        self.assertIsNone(v3.session)                # written up once, then gone

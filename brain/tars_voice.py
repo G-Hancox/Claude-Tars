@@ -279,6 +279,43 @@ class Voice:
             pass                                         # body's off: keep the last one we saw
         return self.last_persona
 
+    # -- the open conversation survives a restart of the brain, so it still gets its diary line
+    persist = False                      # only the real brain sets this (not tests or one-off runs)
+
+    def _conversation_file(self):
+        return os.path.join(tars_memory.FOLDER, "conversation.json")
+
+    def save_conversation(self, clear=False):
+        if not self.persist:
+            return
+        try:
+            if clear or not self.session:
+                os.remove(self._conversation_file())
+                return
+            with open(self._conversation_file(), "w", encoding="utf-8") as f:
+                json.dump({"session": self.session, "turns": self.turns, "mode": self.session_mode,
+                           "last_turn": time.time() - (self.clock() - self.last_turn)}, f)
+        except OSError:
+            pass
+
+    def restore_conversation(self):
+        """Pick up a conversation the brain was in the middle of when it restarted."""
+        self.persist = True
+        try:
+            with open(self._conversation_file(), encoding="utf-8") as f:
+                c = json.load(f)
+            self.session, self.turns, self.session_mode = c["session"], int(c["turns"]), c["mode"]
+            self.last_turn = self.clock() - max(0.0, time.time() - float(c["last_turn"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+
+    def quiet_check(self):
+        """A conversation that's gone quiet for a while gets its diary line."""
+        if self.session and self.clock() - self.last_turn > SESSION_IDLE_S:
+            with self.lock:
+                self.wrap_up()
+                self.session = None
+
     def new_conversation(self):
         with self.lock:
             self.wrap_up()
@@ -393,6 +430,7 @@ class Voice:
         self.session_mode = persona["mode"]
         self.last_turn = now
         self.turns += 1
+        self.save_conversation()
         reply, emotion = split_emotion(reply)
         return spoken(reply) or "Hmm.", emotion
 
@@ -421,6 +459,7 @@ class Voice:
         remembers the big picture and not only the notes he chose to save. Only for real
         conversations (two or more exchanges), since each one is a Claude call."""
         session, turns, self.turns = self.session, self.turns, 0
+        self.save_conversation(clear=True)
         if not session or turns < 2:
             return None
         tars_idle.clear_questions()       # a real conversation has happened since he asked
@@ -566,6 +605,7 @@ def main(argv=None):
         print("TARS's voice program is already running (in the background, if you set him to run\n"
               "always). He's listening already; there's nothing more to start.")
         return 0
+    voice.restore_conversation()     # a conversation the brain was in when it last stopped
     import tars_chat_app
     voice.chat_app = tars_chat_app.start(voice, Tars(tars.url, tars.token, idle=True))
     try:
@@ -576,7 +616,10 @@ def main(argv=None):
     print(f"Connecting to TARS at {tars.url} ...", flush=True)
     first = True
     while True:
-        after = wait_for_tars(tars, quiet=always, meanwhile=voice.dream.tick if always else None)
+        def meanwhile():                 # while his body's off: chats on the PC still get diaried
+            voice.quiet_check()
+            voice.dream.tick()
+        after = wait_for_tars(tars, quiet=always, meanwhile=meanwhile if always else None)
         if always and not first:
             # He's just been switched on again: pick up any new code first, as the Pi does.
             import tars_start
@@ -638,8 +681,7 @@ def run_session(tars, voice, after, stop_when_off=False):
             unreachable_since = None
             if kind is None:
                 after = num   # latest on TARS (also catches up if TARS was restarted)
-                if voice.session and voice.clock() - voice.last_turn > SESSION_IDLE_S:
-                    voice.wrap_up()          # the conversation went quiet: diary it
+                voice.quiet_check()          # the conversation went quiet: diary it
                 voice.idle.tick(last_voice_turn_s_ago=voice.clock() - voice.last_handled)
                 if voice.dream:
                     voice.dream.tick(busy=bool(voice.session))
