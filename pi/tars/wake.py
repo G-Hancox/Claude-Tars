@@ -462,11 +462,11 @@ def _say_pcm16(cmd, text):
 
 
 def main():
-    """python3 -m tars.wake test      check the model with synthetic speech
-       python3 -m tars.wake live      print live scores from the mic (say "Hey TARS")"""
+    """python3 -m tars.wake test [--config tars.json]   check the model with synthetic speech
+       python3 -m tars.wake live [--config tars.json]   live scores from the mic (say "Hey TARS")"""
     import sys
     from . import config as config_mod
-    args = sys.argv[1:]
+    args = [a for a in sys.argv[1:] if a != "--config"]      # "live tars.json" or "live --config tars.json"
     cfg = config_mod.load(args[1] if len(args) > 1 else None)
     det = Detector(cfg.wake_threshold)
     if args[:1] == ["test"]:
