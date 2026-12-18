@@ -306,7 +306,8 @@ class HelperTests(unittest.TestCase):
     def test_split_emotion(self):
         self.assertEqual(split_emotion("[surprise] Oh!"), ("Oh!", "surprise"))
         self.assertEqual(split_emotion("[neutral] Fine."), ("Fine.", None))
-        self.assertEqual(split_emotion("[smug] Fine."), ("[smug] Fine.", None))
+        self.assertEqual(split_emotion("[smug] Fine."), ("Fine.", None))
+        self.assertEqual(split_emotion("[curious] Hi."), ("Hi.", "curiosity"))
 
     def test_spoken_trims_long_replies_at_a_sentence(self):
         long = "This is a sentence. " * 40
