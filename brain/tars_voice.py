@@ -36,6 +36,7 @@ import tars_dream
 import tars_fillers
 import tars_idle
 import tars_memory
+import tars_wonder
 import tars_settings
 import tars_transcript
 from tars_client import Tars, TarsError
@@ -46,7 +47,8 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,WebSearch,WebFetch")
+           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,"
+           "WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
             "yourself: take a look() around first if you're curious (your call), then greet G with "
             "something of your own, short. "
@@ -309,6 +311,35 @@ class Voice:
         except (OSError, ValueError, KeyError, TypeError):
             pass
 
+    def ask_urgent(self, now=None):
+        """Ask the top 9-10 wonder out loud if it may be asked now. A 10 may interrupt a
+        conversation (once he's finished speaking); a 9 waits for a pause. Not in quiet hours,
+        unless G's talking to him anyway. Returns the question asked, or None."""
+        w = tars_wonder.urgent_to_ask(now)
+        if not w or self.thinking:
+            return None
+        talking = bool(self.session) and self.clock() - self.last_turn < 120
+        if int(w["urgency"]) < 10 and talking:
+            return None                          # a 9 waits for a pause in the conversation
+        try:
+            quiet = tars_idle.in_quiet_hours(now or tars_idle.dt.datetime.now(), self.idle.settings)
+        except Exception:  # noqa: BLE001
+            quiet = False
+        if quiet and not talking:
+            return None
+        if not self.lock.acquire(blocking=False):
+            return None                          # mid-reply: next tick
+        try:
+            tars_wonder.mark_urgent_asked(w["q"], now)
+            try:
+                self.tars.say(w["q"], "curiosity")
+            except TarsError:
+                tars_transcript.write("TARS", w["q"], "said")
+            print(f"(asked, wanting to know {w['urgency']}/10: {w['q']})", flush=True)
+            return w["q"]
+        finally:
+            self.lock.release()
+
     def quiet_check(self):
         """A conversation that's gone quiet for a while gets its diary line."""
         if self.session and self.clock() - self.last_turn > SESSION_IDLE_S:
@@ -408,7 +439,7 @@ class Voice:
             self.wrap_up()
             self.session = None
         system = (VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
-                  + "\n" + tars_memory.for_prompt() + tars_idle.questions_for_prompt())
+                  + "\n" + tars_memory.for_prompt() + tars_wonder.for_prompt())
         self.fillers.start(persona)
         self.thinking = True
         try:
@@ -462,7 +493,6 @@ class Voice:
         self.save_conversation(clear=True)
         if not session or turns < 2:
             return None
-        tars_idle.clear_questions()       # a real conversation has happened since he asked
         try:
             persona = self.tars.persona()
         except TarsError:
@@ -618,6 +648,7 @@ def main(argv=None):
     while True:
         def meanwhile():                 # while his body's off: chats on the PC still get diaried
             voice.quiet_check()
+            voice.ask_urgent()           # body's off: it shows in the chat window instead
             voice.dream.tick()
         after = wait_for_tars(tars, quiet=always, meanwhile=meanwhile if always else None)
         if always and not first:
@@ -677,11 +708,13 @@ def run_session(tars, voice, after, stop_when_off=False):
     unreachable_since = None
     while True:
         try:
-            num, kind, payload = tars.next_heard(after, wait=25)
+            # Check back sooner while he's itching to ask something.
+            num, kind, payload = tars.next_heard(after, wait=8 if tars_wonder.urgent_to_ask() else 25)
             unreachable_since = None
             if kind is None:
                 after = num   # latest on TARS (also catches up if TARS was restarted)
                 voice.quiet_check()          # the conversation went quiet: diary it
+                voice.ask_urgent()           # something he badly wants to know: ask it
                 voice.idle.tick(last_voice_turn_s_ago=voice.clock() - voice.last_handled)
                 if voice.dream:
                     voice.dream.tick(busy=bool(voice.session))

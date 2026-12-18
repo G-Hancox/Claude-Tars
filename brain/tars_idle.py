@@ -19,6 +19,7 @@ import re
 import subprocess
 
 import tars_memory
+import tars_wonder
 import tars_settings
 from tars_client import TarsError
 
@@ -40,7 +41,7 @@ CLAUDE_TIMEOUT_S = 180
 # A look if he wants one, plus his own memory. Saying or showing is done by this program, once.
 ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler")
+           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered")
 DENIED = ("Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,WebSearch,WebFetch,Task,"
           "mcp__tars__move,mcp__tars__stop,mcp__tars__say,mcp__tars__show,mcp__tars__listen,"
           "mcp__tars__personality,mcp__tars__list_moves,mcp__tars__shut_down")
@@ -140,58 +141,9 @@ def parse_choice(reply):
     return choice, (text if choice != "nothing" else ""), found["WHY"] or "(no reason given)"
 
 
-# ---- questions he asked on his own -------------------------------------------------------------
-# An idle moment is its own Claude call, so the conversation that hears G's answer wouldn't know
-# what was asked. Open questions are kept here and handed to the next conversations.
-QUESTION_HOURS = 12
-
-
-def _questions_path():
-    return _path("open-questions.json")
-
-
-def remember_question(text, why, when):
-    qs = [q for q in open_questions(when) if q["q"] != text][-2:]
-    qs.append({"asked": when.isoformat(timespec="minutes"), "q": text, "why": why})
-    os.makedirs(FOLDER, exist_ok=True)
-    with open(_questions_path(), "w", encoding="utf-8") as f:
-        json.dump(qs, f, indent=1)
-
-
-def open_questions(now=None):
-    """Questions he asked on his own in the last few hours that may not be answered yet."""
-    now = now or dt.datetime.now()
-    try:
-        with open(_questions_path(), encoding="utf-8") as f:
-            qs = json.load(f)
-    except (OSError, ValueError):
-        return []
-    keep = []
-    for q in qs if isinstance(qs, list) else []:
-        try:
-            if now - dt.datetime.fromisoformat(q["asked"]) < dt.timedelta(hours=QUESTION_HOURS):
-                keep.append(q)
-        except (KeyError, ValueError, TypeError):
-            pass
-    return keep
-
-
-def clear_questions():
-    try:
-        os.remove(_questions_path())
-    except OSError:
-        pass
-
-
-def questions_for_prompt(now=None):
-    qs = open_questions(now)
-    if not qs:
-        return ""
-    lines = [f"- at {dt.datetime.fromisoformat(q['asked']).strftime('%I:%M %p').lstrip('0')}: "
-             f"\"{q['q']}\" (you'd noted: {q['why']})" for q in qs]
-    return ("\n## Questions you asked G on your own\nIn idle moments you asked these out loud. What G "
-            "says now may be his answer (or he may not have heard). If it answers one, take it in, "
-            "and note anything worth keeping.\n" + "\n".join(lines) + "\n")
+# A question he asks out loud in an idle moment goes on his wondering list as asked, so the
+# conversation that hears G's answer knows what it's answering (see tars_wonder).
+URGENCY_OF_AN_IDLE_ASK = 6
 
 
 class Idle:
@@ -331,7 +283,8 @@ class Idle:
                            "(when | what you did | why):\n" + "\n".join(lines))
         else:
             recent_text = "This is your first idle moment."
-        system = (self.voice.persona_prompt(persona) + "\n" + tars_memory.for_prompt())
+        system = (self.voice.persona_prompt(persona) + "\n" + tars_memory.for_prompt()
+                  + tars_wonder.for_prompt(self.now()))
         if has_screen:
             options = ("- say something out loud,\n- ask G a question out loud (something you saw or wondered\n"
                        "  about; he may answer now, later or not at all, and your next conversation will\n"
@@ -380,7 +333,7 @@ class Idle:
         try:
             if choice == "ask" or (choice == "say" and text.rstrip().endswith("?")):
                 self.tars.say(text)
-                remember_question(text, why, self.now())
+                tars_wonder.add(text, URGENCY_OF_AN_IDLE_ASK, why, self.now(), asked=True)
             elif choice == "say":
                 self.tars.say(text)
             elif choice == "show":

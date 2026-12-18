@@ -12,6 +12,7 @@ import tempfile
 
 import tars_fillers
 import tars_memory
+import tars_wonder
 import tars_settings
 from tars_client import Tars, TarsError
 
@@ -223,6 +224,32 @@ async def sensors() -> str:
     if st.get("stopped_for"):
         parts.append(f"last stopped because: {st['stopped_for']}")
     return "; ".join(parts)
+
+
+@mcp.tool()
+async def wonder(question: str, urgency: int, why: str = "", asked: bool = False) -> str:
+    """Put something you want to know on your wondering list, with how badly you want to know
+    it, 1 to 10. 9-10: you need it now, and you'll ask G out loud as soon as he's free. 6-8:
+    bring it up at the next good chance. 1-5: it can wait (and fades in that many days).
+    Be honest about the number; most things are a 3 to 6. A 10 may interrupt even a
+    conversation. If you're asking it yourself right now, set asked=true so it isn't asked again."""
+    try:
+        return tars_wonder.add(question, urgency, why, asked=asked)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+
+
+@mcp.tool()
+async def wondering() -> str:
+    """Your wondering list: what you want to know, most wanted first."""
+    return tars_wonder.describe()
+
+
+@mcp.tool()
+async def answered(question: str) -> str:
+    """Take something off your wondering list once you know the answer (its words, or enough
+    of them to pick it out). Keep the answer with remember() if it's worth knowing."""
+    return tars_wonder.answered(question)
 
 
 @mcp.tool()

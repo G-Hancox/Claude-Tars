@@ -67,6 +67,12 @@ class ChatApp:
                 self._refresh()
             s = dict(self.state)
         s["thinking"] = bool(getattr(self.voice, "thinking", False))
+        try:
+            import tars_wonder
+            s["wonders"] = [{"q": w["q"], "u": int(w["urgency"]), "asked": bool(w.get("asked"))}
+                            for w in tars_wonder.current()[:5]]
+        except Exception:  # noqa: BLE001
+            s["wonders"] = []
         idle = getattr(self.voice, "idle", None)
         if idle is not None:
             s["idle_on"] = bool(idle.settings.get("enabled"))

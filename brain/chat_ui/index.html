@@ -107,6 +107,10 @@ button:disabled{opacity:.4;cursor:default}
         <dt>IDLE NEXT</dt><dd id="idle">—</dd>
       </dl>
     </div>
+    <div class="frame tele" id="wonderbox">
+      <div class="label">Wondering</div>
+      <div id="wonders" style="margin-top:8px;display:flex;flex-direction:column;gap:7px;font-size:12px"></div>
+    </div>
     <div class="frame actions" id="actions" style="position:relative">
       <button data-a="look" title="Ask TARS what he sees">Look</button><button data-a="snap" title="Take one picture, no question">Snap</button>
       <button data-a="sleep" id="sleepbtn">Sleep</button><button data-a="mode" id="modebtn">Claude mode</button>
@@ -204,6 +208,7 @@ async function state(){
   $("sleepbtn").textContent=st.asleep?"Wake":"Sleep"; $("sleepbtn").dataset.a=st.asleep?"wake":"sleep";
   document.querySelectorAll("#actions button[data-a],#mic").forEach(b=>b.disabled=!st.online&&b.dataset.a!=="new");
   cam();
+  wonders();
 }
 function err(t){$("err").textContent=t||"";$("err").hidden=!t}
 async function post(path,body){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});return r.json()}
@@ -215,6 +220,18 @@ $("text").oninput=()=>err("");
 $("form").onsubmit=async e=>{e.preventDefault();const t=$("text").value.trim();if(!t){err("Type something first.");return}
   $("text").value="";echo(t.split(/\s+/).join(" "));pending=Date.now();sawThinking=false;showTyping();
   const j=await post("/api/send",{text:t});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping();const e=echoes.pop();if(e)e.d.remove()}};
+function wonders(){
+  const box=$("wonders"), list=st.wonders||[]; box.textContent="";
+  if(!list.length){box.append(el("div",null,"Nothing on his mind."));box.lastChild.style.color="var(--faint)";return}
+  for(const w of list){
+    const row=el("div"); row.title=w.asked?"Asked, waiting for your answer":"Not asked yet";
+    const top=el("div"); top.style.cssText="display:flex;justify-content:space-between;gap:8px";
+    const q=el("span",null,w.q); q.style.color=w.asked?"var(--dim)":"var(--text)";
+    const u=el("span",null,(w.asked?"ASKED · ":"")+w.u+"/10"); u.style.cssText="font:11px var(--mono);white-space:nowrap;color:"+(w.u>=9?"var(--amber2)":"var(--dim)");
+    top.append(q,u); const bar=el("div","bar"), b=el("b"); b.style.width=(w.u*10)+"%"; if(w.u<6)b.style.background="var(--faint)";
+    bar.append(b); row.append(top,bar); box.append(row);
+  }
+}
 let shownPhoto=null;
 function ago(s){return s<60?Math.round(s)+" S AGO":s<3600?Math.round(s/60)+" MIN AGO":Math.round(s/3600)+" H AGO"}
 function cam(){   // his last picture: fetched only when there's a new one, never a live feed

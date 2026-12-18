@@ -302,20 +302,12 @@ if __name__ == "__main__":
 class AskTests(unittest.TestCase):
     def setUp(self):
         import tempfile
-        self.old = tars_idle.FOLDER
-        tars_idle.FOLDER = tempfile.mkdtemp()
+        self.dir = tempfile.mkdtemp()
+        os.environ["TARS_WONDER_FILE"] = os.path.join(self.dir, "wonders.json")
 
     def tearDown(self):
-        tars_idle.FOLDER = self.old
+        os.environ.pop("TARS_WONDER_FILE", None)
 
-    def test_ask_is_a_choice_and_the_next_conversation_knows(self):
+    def test_ask_is_a_choice(self):
         self.assertEqual(tars_idle.parse_choice("CHOICE: ask\nTEXT: What's the grey box?\nWHY: new"),
                          ("ask", "What's the grey box?", "new"))
-        now = dt.datetime(2026, 12, 17, 15, 40)
-        tars_idle.remember_question("What's the grey box?", "it's new on the bench", now)
-        text = tars_idle.questions_for_prompt(now + dt.timedelta(hours=1))
-        self.assertIn("What's the grey box?", text)
-        self.assertIn("3:40 PM", text)
-        self.assertEqual(tars_idle.questions_for_prompt(now + dt.timedelta(hours=13)), "")
-        tars_idle.clear_questions()
-        self.assertEqual(tars_idle.open_questions(now), [])
