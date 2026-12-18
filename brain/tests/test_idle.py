@@ -267,7 +267,7 @@ class MomentTests(Base):
     def test_no_photos_are_kept(self):
         idle = self.make(answer("say", "hi"))
         self.fire(idle)
-        self.assertEqual(sorted(os.listdir(self.folder)), ["idle-log.txt", "idle-state.json", "idle.json"]   # a schedule, no pictures)
+        self.assertEqual(sorted(os.listdir(self.folder)), ["idle-log.txt", "idle-state.json", "idle.json"])
 
     def test_test_mode_ignores_switch_quiet_hours_cap_and_recent_use_but_not_busy(self):
         idle = self.make(answer("say", "Testing."), enabled=False, max_per_day=0)
