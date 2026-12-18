@@ -29,7 +29,10 @@ TP = 0.95                  # the lid's plate is this thick above the sound card 
 CX = 44.75                 # middle of the middle panel
 WALL = 1.6
 STANDOFF = 1.8             # board sits this far behind its window wall, on ribs at its ends
-WIN = (10.0, 6.0)          # window in front of each laser chip
+WIN = (7.0, 4.4)           # window in front of each laser chip: just what its 25-degree view
+                           # needs, so only the black chip shows through, not the board
+FIT = 0.3                  # clearance each side across the board's short side (0.6 mm in all:
+                           # a sliding fit in PETG), so the chip lines up with its window
 
 
 def box(lo, hi):
@@ -52,7 +55,7 @@ def lid_in_frame():
 
 def ahead_cradle(cy=72.0):
     """Board flat against the plate, chip facing out through a window."""
-    ix, iy = VL53[0] / 2 + 0.8, VL53[1] / 2 + 0.8          # loose pocket
+    ix, iy = VL53[0] / 2 + 0.8, VL53[1] / 2 + FIT           # loose along, a sliding fit across
     top = TP + STANDOFF + 1.6 + 1.2
     walls = box((CX - ix - WALL, cy - iy - WALL, TP - 0.2), (CX + ix + WALL, cy + iy + WALL, top))
     walls -= box((CX - ix, cy - iy, TP), (CX + ix, cy + iy, top + 1))
@@ -65,12 +68,17 @@ def ahead_cradle(cy=72.0):
 def floor_cradle(oy=54.0, oz=TP + 4.5):
     """Board tilted 45 degrees: its face points out of the lid and down at the floor.
     Built in the board's own frame (x across, v up the board, w out of its face), then turned."""
-    ix, iv = VL53[0] / 2 + 0.8, VL53[1] / 2 + 0.8
+    ix, iv = VL53[0] / 2 + 0.8, VL53[1] / 2 + FIT
     # in board frame: w = 0 is the board's front face; the window wall is in front of it
     block = box((-ix - WALL, -iv - WALL, -6), (ix + WALL, iv + WALL, STANDOFF + 8))
     slot = box((-ix, -iv, -30), (ix, iv, 0))                         # the board, open behind
     gap = box((-11.8, -iv, -0.1), (11.8, iv, STANDOFF))               # room for the chip
-    chan = box((-WIN[0] / 2, -WIN[1] / 2, 0), (WIN[0] / 2, WIN[1] / 2, 30))   # line of sight
+    # line of sight: flared to follow the sensor's 25-degree view (it widens as it goes out)
+    import math
+    g = math.tan(math.radians(14)) * 30
+    corners = [(sx * (WIN[0] / 2 + d), sy * (WIN[1] / 2 + d), w)
+               for w, d in ((0.0, 0.0), (30.0, g)) for sx in (-1, 1) for sy in (-1, 1)]
+    chan = mf.Manifold.hull_points(corners)                 # a smooth taper
     # turn: w -> (0,-1,-1)/sqrt2 (out and down), v -> (0,1,-1)/sqrt2 (up and out)
     def place(m):
         return m.rotate([135, 0, 0]).translate([CX, oy, oz])

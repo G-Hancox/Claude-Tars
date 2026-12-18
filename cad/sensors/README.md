@@ -1,8 +1,9 @@
 # Sensor lid
 
 `lower_lid_sensors.stl` is a reprint of TARS's **lower lid** with all three sensors built in
-behind it. From the front you only see two small windows in the middle panel; nothing sticks
-out, so he keeps the clean TARS look. It replaces `lower_lid.stl`.
+behind it. From the front you only see two small openings in the middle panel: a 7 x 4.4 mm
+window for the ahead sensor and a tapered slot for the floor one. Nothing sticks out, so he
+keeps the clean TARS look. Each opening is just big enough for the sensor's 25-degree view. It replaces `lower_lid.stl`.
 
 ![The sensor lid](sensor_lid.png)
 
@@ -30,9 +31,12 @@ windows are short bridges and the 45° cradle prints without supports. Keep supp
    short). All three need VIN (3.3 V), GND, SCL and SDA; the **floor** sensor also needs XSHUT
    (to GPIO 17, see `pi/README.md`). Join the matching wires inside the lid, so only five run
    to the Pi: 3.3 V, GND, SCL, SDA, XSHUT.
-2. Drop each laser board into its cradle **chip side toward the window**. It sits on small
+2. **Black out the board front** with a marker or a dab of paint, all except the chip's two
+   little lenses: through each opening you'd otherwise see a thin rim of board around the
+   black chip. Then drop each laser board into its cradle **chip side toward the window**. It sits on small
    ribs at its ends, so nothing on the board touches the plastic. The 45° one slides in from
-   above and behind. A **dab of hot glue** at each end holds it; no exact fit needed.
+   above and behind. Across its short side it's a sliding fit (0.6 mm clearance) so the chip lines up with its
+   window; along its length there's room to spare. A **dab of hot glue** at each end holds it.
 3. Tilt sensor: board on the ledge in the top cradle, pin row on the open side, a dab of glue.
 4. Fit the lid as usual (2 × M3x12, same as the original).
 5. Set `"sensors_enabled": true` in `tars.json` on the Pi, stand him upright on a flat floor
