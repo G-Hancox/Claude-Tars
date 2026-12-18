@@ -1021,3 +1021,40 @@ class WatcherTests(unittest.TestCase):
             self.assertIsNotNone(cam.peek())
         finally:
             cam.close()
+
+
+class CameraReuseTests(unittest.TestCase):
+    """The real camera is set up once, then paused and resumed: setting it up from scratch
+    every couple of minutes held up the rest of TARS's program."""
+
+    def test_set_up_once_then_paused_and_resumed(self):
+        from tars.camera import OnDemandCamera
+        made = []
+
+        class Pausable(MockCamera):
+            paused = False
+            pauses = resumes = 0
+
+            def pause(self):
+                self.paused = True
+                self.pauses += 1
+
+            def resume(self):
+                self.paused = False
+                self.resumes += 1
+
+        def factory():
+            made.append(Pausable(fps=20))
+            return made[-1]
+        cam = OnDemandCamera(factory, settle_s=0.05)
+        try:
+            for _ in range(3):
+                self.assertIsNotNone(cam.peek())
+                self.assertFalse(cam.on)              # glance done: sensor paused
+            self.assertEqual(len(made), 1)            # set up only once
+            self.assertEqual((made[0].pauses, made[0].resumes), (3, 2))
+            cam.snapshot()
+            self.assertTrue(cam.on)
+        finally:
+            cam.close()
+        self.assertTrue(made[0].closed)               # shut down for good at the end

@@ -47,6 +47,8 @@ class PiCamera:
 
         self.frames = FrameBuffer()
         self.closed = False
+        self.paused = False
+        self._encoder, self._output = Encoder, FileOutput
         self._cam = Picamera2()
         self._cam.configure(self._cam.create_video_configuration(
             main={"size": (width, height)},
@@ -55,10 +57,23 @@ class PiCamera:
         ))
         self._cam.start_recording(Encoder(), FileOutput(self.frames))
 
+    # Pausing stops the sensor (no frames, little power) but keeps the camera set up: setting
+    # it up again from scratch is slow and can hold up the rest of the program.
+    def pause(self):
+        if not self.paused:
+            self._cam.stop_recording()
+            self.paused = True
+
+    def resume(self):
+        if self.paused:
+            self._cam.start_recording(self._encoder(), self._output(self.frames))
+            self.paused = False
+
     def close(self):
         self.closed = True
         try:
-            self._cam.stop_recording()
+            if not self.paused:
+                self._cam.stop_recording()
         finally:
             self._cam.close()
 
@@ -118,7 +133,7 @@ class OnDemandCamera:
     # -- state ------------------------------------------------------------------------------
     @property
     def on(self):
-        return self._cam is not None
+        return self._cam is not None and not getattr(self._cam, "paused", False)
 
     @property
     def closed(self):
@@ -137,6 +152,9 @@ class OnDemandCamera:
                 raise RuntimeError("camera is shut down")
             if self._cam is None:
                 self._cam = self._factory()
+                self._opened_at = self.clock()
+            elif getattr(self._cam, "paused", False):
+                self._cam.resume()                     # set up already: just start the sensor
                 self._opened_at = self.clock()
             self._last_use = self.clock()
             return self._cam
@@ -194,19 +212,27 @@ class OnDemandCamera:
             self._last_use = self.clock()
 
     # -- power ------------------------------------------------------------------------------
-    def _shut(self):
+    def _shut(self, for_good=False):
         with self._lock:
-            cam, self._cam = self._cam, None
-        if cam:
-            try:
-                cam.close()
-            except Exception:  # noqa: BLE001
-                pass
+            cam = self._cam
+            if cam is None:
+                return
+            if hasattr(cam, "pause") and not for_good:
+                try:
+                    cam.pause()                        # sensor off, but stays set up
+                    return
+                except Exception:  # noqa: BLE001 - pausing failed: shut it properly instead
+                    pass
+            self._cam = None
+        try:
+            cam.close()
+        except Exception:  # noqa: BLE001
+            pass
 
     def tick(self):
         """Switch off if nobody's needed a picture for a while."""
         with self._lock:
-            idle = self._cam is not None and self._holds == 0 and \
+            idle = self.on and self._holds == 0 and \
                 self.clock() - self._last_use >= self.keep_warm_s
         if idle:
             self._shut()
@@ -229,4 +255,4 @@ class OnDemandCamera:
 
     def close(self):
         self._running = False
-        self._shut()
+        self._shut(for_good=True)

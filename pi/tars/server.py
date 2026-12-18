@@ -432,6 +432,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
 
     class Server(ThreadingHTTPServer):
         daemon_threads = True  # open video streams must not block shutdown
+        request_queue_size = 64  # ride out a brief hold-up without refusing the PC
 
         def shutdown(self):
             stopping.set()
