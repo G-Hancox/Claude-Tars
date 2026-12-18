@@ -131,13 +131,67 @@ def parse_choice(reply):
                        re.MULTILINE | re.IGNORECASE)
         found[key] = m[-1].strip() if m else ""
     choice = found["CHOICE"].lower().strip(" .*")
-    choice = next((c for c in ("say", "show", "nothing") if choice.startswith(c)), None)
+    choice = next((c for c in ("say", "show", "ask", "nothing") if choice.startswith(c)), None)
     text = found["TEXT"].strip().strip('"').strip()
-    if choice in ("say", "show") and not text:
+    if choice in ("say", "show", "ask") and not text:
         choice = "nothing"
     if choice is None:
         return "nothing", "", "couldn't read his reply, so nothing happened"
     return choice, (text if choice != "nothing" else ""), found["WHY"] or "(no reason given)"
+
+
+# ---- questions he asked on his own -------------------------------------------------------------
+# An idle moment is its own Claude call, so the conversation that hears G's answer wouldn't know
+# what was asked. Open questions are kept here and handed to the next conversations.
+QUESTION_HOURS = 12
+
+
+def _questions_path():
+    return _path("open-questions.json")
+
+
+def remember_question(text, why, when):
+    qs = [q for q in open_questions(when) if q["q"] != text][-2:]
+    qs.append({"asked": when.isoformat(timespec="minutes"), "q": text, "why": why})
+    os.makedirs(FOLDER, exist_ok=True)
+    with open(_questions_path(), "w", encoding="utf-8") as f:
+        json.dump(qs, f, indent=1)
+
+
+def open_questions(now=None):
+    """Questions he asked on his own in the last few hours that may not be answered yet."""
+    now = now or dt.datetime.now()
+    try:
+        with open(_questions_path(), encoding="utf-8") as f:
+            qs = json.load(f)
+    except (OSError, ValueError):
+        return []
+    keep = []
+    for q in qs if isinstance(qs, list) else []:
+        try:
+            if now - dt.datetime.fromisoformat(q["asked"]) < dt.timedelta(hours=QUESTION_HOURS):
+                keep.append(q)
+        except (KeyError, ValueError, TypeError):
+            pass
+    return keep
+
+
+def clear_questions():
+    try:
+        os.remove(_questions_path())
+    except OSError:
+        pass
+
+
+def questions_for_prompt(now=None):
+    qs = open_questions(now)
+    if not qs:
+        return ""
+    lines = [f"- at {dt.datetime.fromisoformat(q['asked']).strftime('%I:%M %p').lstrip('0')}: "
+             f"\"{q['q']}\" (you'd noted: {q['why']})" for q in qs]
+    return ("\n## Questions you asked G on your own\nIn idle moments you asked these out loud. What G "
+            "says now may be his answer (or he may not have heard). If it answers one, take it in, "
+            "and note anything worth keeping.\n" + "\n".join(lines) + "\n")
 
 
 class Idle:
@@ -279,12 +333,16 @@ class Idle:
             recent_text = "This is your first idle moment."
         system = (self.voice.persona_prompt(persona) + "\n" + tars_memory.for_prompt())
         if has_screen:
-            options = "- say something out loud,\n- put something on your screen,\n- or do nothing at all."
-            choices = "say, show or nothing"
+            options = ("- say something out loud,\n- ask G a question out loud (something you saw or wondered\n"
+                       "  about; he may answer now, later or not at all, and your next conversation will\n"
+                       "  know you asked),\n- put something on your screen,\n- or do nothing at all.")
+            choices = "say, ask, show or nothing"
         else:
-            options = ("- say something out loud,\n- or do nothing at all.\n"
+            options = ("- say something out loud,\n- ask G a question out loud (something you saw or wondered\n"
+                       "  about; he may answer now, later or not at all, and your next conversation will\n"
+                       "  know you asked),\n- or do nothing at all.\n"
                        "(Your screen isn't fitted yet, so showing something isn't an option today.)")
-            choices = "say or nothing"
+            choices = "say, ask or nothing"
         return PROMPT.format(when=f"{when} ({part})", recent=recent_text,
                              options=options, choices=choices), system
 
@@ -320,13 +378,17 @@ class Idle:
                 self.log(f"dropped {choice}: {text}", f"{why} (not done: {late})", test)
                 return "dropped"
         try:
-            if choice == "say":
+            if choice == "ask" or (choice == "say" and text.rstrip().endswith("?")):
+                self.tars.say(text)
+                remember_question(text, why, self.now())
+            elif choice == "say":
                 self.tars.say(text)
             elif choice == "show":
                 self.tars.show(text, SHOW_SECONDS)
         except TarsError as e:
             self.log(f"dropped {choice}: {text}", f"{why} (TARS error: {e})", test)
             return "error"
-        what = "nothing" if choice == "nothing" else f"{'said' if choice == 'say' else 'showed'}: {text}"
+        what = "nothing" if choice == "nothing" else \
+            f"{ {'say': 'said', 'show': 'showed', 'ask': 'asked'}[choice]}: {text}"
         self.log(what, why, test)
         return choice

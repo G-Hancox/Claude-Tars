@@ -371,7 +371,7 @@ class Voice:
             self.wrap_up()
             self.session = None
         system = (VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
-                  + "\n" + tars_memory.for_prompt())
+                  + "\n" + tars_memory.for_prompt() + tars_idle.questions_for_prompt())
         self.fillers.start(persona)
         self.thinking = True
         try:
@@ -423,6 +423,7 @@ class Voice:
         session, turns, self.turns = self.session, self.turns, 0
         if not session or turns < 2:
             return None
+        tars_idle.clear_questions()       # a real conversation has happened since he asked
         try:
             persona = self.tars.persona()
         except TarsError:
