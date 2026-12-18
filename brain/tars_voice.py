@@ -58,6 +58,10 @@ WRAP_UP = ("This conversation is over. Write one or two short lines for your dia
            "the entry, or the single word NOTHING if there's truly nothing worth keeping.")
 DENIED = "Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,mcp__tars__say,mcp__tars__listen,mcp__tars__shut_down"
 EMOTIONS = ("anger", "curiosity", "fear", "joy", "love", "neutral", "sadness", "surprise")
+EMOTION_WORDS = {"curious": "curiosity", "happy": "joy", "glad": "joy", "excited": "joy",
+                 "sad": "sadness", "angry": "anger", "scared": "fear", "afraid": "fear",
+                 "surprised": "surprise", "loving": "love", "calm": "neutral", "dry": "neutral",
+                 "deadpan": "neutral", "flat": "neutral"}
 # Whisper sometimes "hears" these in silence or noise
 NOISE = {"", "you", "thank you", "thank you.", "thanks for watching", "thanks for watching!", "bye", "."}
 
@@ -115,14 +119,30 @@ def transcribe(wav_bytes):
         print("Loading speech-to-text (first time can take a minute)...", flush=True)
         _whisper = WhisperModel(os.environ.get("TARS_WHISPER_MODEL", "base.en"),
                                 device="cpu", compute_type="int8")
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
-        f.write(wav_bytes)
-        path = f.name
-    try:
-        segments, _ = _whisper.transcribe(path, vad_filter=True)
-        return " ".join(s.text.strip() for s in segments).strip()
-    finally:
-        os.unlink(path)
+    # Hand whisper the sound itself, not a file: reading files goes through PyAV, and some PyAV
+    # versions don't work with faster-whisper ("unexpected keyword argument 'metadata_errors'").
+    audio = wav_to_floats(wav_bytes)
+    segments, _ = _whisper.transcribe(audio, vad_filter=True)
+    return " ".join(s.text.strip() for s in segments).strip()
+
+
+def wav_to_floats(wav_bytes, rate=16000):
+    """A WAV (16-bit PCM, any rate, mono or stereo) as mono float32 samples at 16 kHz."""
+    import io
+    import wave
+    import numpy as np
+    with wave.open(io.BytesIO(wav_bytes)) as w:
+        ch, width, sr = w.getnchannels(), w.getsampwidth(), w.getframerate()
+        frames = w.readframes(w.getnframes())
+    if width != 2:
+        raise ValueError(f"expected 16-bit audio, got {8 * width}-bit")
+    a = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
+    if ch > 1:
+        a = a.reshape(-1, ch).mean(axis=1)
+    if sr != rate and len(a):
+        n = int(round(len(a) * rate / sr))
+        a = np.interp(np.linspace(0, len(a) - 1, n), np.arange(len(a)), a).astype(np.float32)
+    return a
 
 
 # ---- Claude --------------------------------------------------------------------------------
@@ -159,10 +179,11 @@ def split_emotion(reply):
 
     def drop(m):
         nonlocal emotion
-        if m.group(1).lower() not in EMOTIONS:
-            return m.group(0)
-        emotion = emotion or m.group(1).lower()
-        return " "
+        word = m.group(1).lower()
+        word = EMOTION_WORDS.get(word, word)
+        if word in EMOTIONS:
+            emotion = emotion or word
+        return " "                      # any [tag] is a stage direction, never spoken
     text = re.sub(r"\s*\[(\w+)\]\s*", drop, reply or "")
     text = re.sub(r"\s{2,}", " ", text).strip()
     return text, None if emotion in (None, "neutral") else emotion
@@ -793,7 +814,15 @@ def run_session(tars, voice, after, stop_when_off=False):
                 continue
             after = num
             if kind == "wav":
-                text = transcribe(payload)
+                try:
+                    text = transcribe(payload)
+                except Exception as e:  # noqa: BLE001 - one bad recording mustn't stop the brain
+                    print(f"(couldn't make out the recording: {e!r})", flush=True)
+                    try:
+                        tars.say("Sorry, I didn't catch that.")
+                    except TarsError:
+                        pass
+                    continue
                 if text is None:
                     tars.say("Speech recognition isn't installed on the PC yet.")
                     continue
