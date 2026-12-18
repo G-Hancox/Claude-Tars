@@ -1107,3 +1107,22 @@ class HealthTests(unittest.TestCase):
         for part in ("servo board (legs)", "microphone", "wake word (\"Hey TARS\")", "power supply",
                      "battery level", "Wi-Fi"):
             self.assertIn(part, checks)
+
+
+class SoundCardTests(unittest.TestCase):
+    def test_finds_the_usb_card(self):
+        import tempfile
+        from tars.config import Config, resolve_audio, usb_sound_card
+        f = tempfile.NamedTemporaryFile("w", delete=False)
+        f.write(" 0 [Headphones     ]: bcm2835_headphonbcm2835 Headphones - bcm2835 Headphones\n"
+                "                      bcm2835 Headphones\n"
+                " 2 [Device         ]: USB-Audio - USB Audio Device\n"
+                "                      Generic USB Audio Device at usb-0000:01:00.0-1.3, full speed\n")
+        f.close()
+        self.assertEqual(usb_sound_card(f.name), "plughw:CARD=Device,DEV=0")
+        cfg = resolve_audio(Config(audio_in_device="default", audio_out_device="auto"), f.name)
+        self.assertEqual(cfg.audio_in_device, "plughw:CARD=Device,DEV=0")
+        self.assertEqual(cfg.audio_out_device, "plughw:CARD=Device,DEV=0")
+        named = resolve_audio(Config(audio_in_device="plughw:1,0"), f.name)
+        self.assertEqual(named.audio_in_device, "plughw:1,0")            # a named one is kept
+        self.assertEqual(resolve_audio(Config(), "/nonexistent").audio_in_device, "default")

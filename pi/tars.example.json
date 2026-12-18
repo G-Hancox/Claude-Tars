@@ -25,6 +25,6 @@
   "voice_sentence_pause": 0.9,
 
   "display_rotate": 0,
-  "audio_out_device": "default",
-  "audio_in_device": "default"
+  "audio_out_device": "auto",
+  "audio_in_device": "auto"
 }

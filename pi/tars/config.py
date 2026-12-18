@@ -79,8 +79,10 @@ class Config:
     # Voice out (speaker) and in (mic), through ALSA. The V3 build uses a USB sound card.
     speaker_enabled: bool = True
     mic_enabled: bool = True
-    audio_out_device: str = "default"
-    audio_in_device: str = "default"
+    # "auto": the USB sound card if one's plugged in (a Pi's own "default" is the headphone jack,
+    # which has no microphone), else "default". Or name one, e.g. "plughw:CARD=Device,DEV=0".
+    audio_out_device: str = "auto"
+    audio_in_device: str = "auto"
     tts_engine: str = "espeak"      # "espeak", or "piper" for the TARS voice
     piper_model: str = "~/tars-voice/TARS.onnx"   # get it with: python3 -m tars.voice download
     # Which of the TARS voice's 8 speakers to use, by number (0-7) or label. G compared all
@@ -112,6 +114,29 @@ class Config:
 
     host: str = "0.0.0.0"
     port: int = 8080
+
+
+def usb_sound_card(cards_file="/proc/asound/cards"):
+    """The ALSA name of the first USB sound card, e.g. "plughw:CARD=Device,DEV=0", or None."""
+    try:
+        with open(cards_file) as f:
+            for line in f:
+                # " 2 [Device         ]: USB-Audio - USB Audio Device"
+                if "]:" in line and "USB" in line.split("]:", 1)[1]:
+                    card_id = line.split("[", 1)[1].split("]", 1)[0].strip()
+                    return f"plughw:CARD={card_id},DEV=0"
+    except (OSError, IndexError):
+        pass
+    return None
+
+
+def resolve_audio(cfg, cards_file="/proc/asound/cards"):
+    usb = usb_sound_card(cards_file)
+    for key in ("audio_out_device", "audio_in_device"):
+        # "default" too: on a Pi it means the headphone jack, never what a USB card was fitted for
+        if getattr(cfg, key) in ("auto", "default", "", None):
+            setattr(cfg, key, usb or "default")
+    return cfg
 
 
 def load(path=None):
@@ -154,4 +179,5 @@ def load(path=None):
         raise ValueError("display_rotate must be 0, 90, 180 or 270")
     if not all(isinstance(v, int) and 0 <= v <= 100 for v in (cfg.honesty, cfg.humor)):
         raise ValueError("honesty and humor are percentages, 0 to 100")
+    resolve_audio(cfg)
     return cfg

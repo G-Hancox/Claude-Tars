@@ -280,12 +280,19 @@ class ArecordStream:
     def open(self):
         self._proc = subprocess.Popen(
             ["arecord", "-q", "-D", self._device, "-f", "S16_LE", "-r", str(RATE), "-c", "1", "-t", "raw"],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
     def read(self, n_samples):
         data = self._proc.stdout.read(n_samples * 2)
         if not data or len(data) < n_samples * 2:
-            raise EOFError("microphone stream ended")
+            why = ""
+            try:
+                self._proc.wait(timeout=1)
+                why = (self._proc.stderr.read() or b"").decode(errors="replace").strip().splitlines()
+                why = why[-1] if why else ""
+            except Exception:  # noqa: BLE001
+                pass
+            raise EOFError(f"microphone stream ended on {self._device}" + (f": {why}" if why else ""))
         return data
 
     def close(self):
@@ -375,10 +382,10 @@ class WakeListener:
                             except Exception:  # noqa: BLE001 - still listen to what's said
                                 pass
                         self._capture()
-            except EOFError:
+            except EOFError as e:
                 if self._resume.is_set() and self._running:
-                    self.error = "microphone stream ended"
-                    time.sleep(1)
+                    self.error = str(e) or "microphone stream ended"
+                    time.sleep(5)              # a mic that keeps failing: don't hammer it
             except Exception as e:  # noqa: BLE001 - keep listening after hiccups
                 self.error = repr(e)
                 time.sleep(1)

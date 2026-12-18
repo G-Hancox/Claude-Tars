@@ -69,8 +69,10 @@ def checks(cfg, startup, legs=None, camera=None, speaker=None, mic=None, listene
         out.append(_c("speaker", NOT_FITTED if "Speaker" in startup else OFF, startup.get("Speaker", "not set up")))
     else:
         err = speaker.status().get("error")
-        out.append(_c("speaker", PROBLEM if err else OK, err or f"voice: {speaker.status().get('voice')}"))
-    out.append(_c("microphone", OK if mic else NOT_FITTED, startup.get("Mic", "") if not mic else "connected"))
+        out.append(_c("speaker", PROBLEM if err else OK,
+                      err or f"voice: {speaker.status().get('voice')}, on {getattr(cfg, 'audio_out_device', '?')}"))
+    out.append(_c("microphone", OK if mic else NOT_FITTED, startup.get("Mic", "") if not mic
+                  else f"on {getattr(cfg, 'audio_in_device', '?')}"))
     if listener is None:
         out.append(_c("wake word (\"Hey TARS\")", NOT_FITTED if not mic else PROBLEM,
                       "needs the microphone" if not mic else startup.get("Wake word", "not running")))
