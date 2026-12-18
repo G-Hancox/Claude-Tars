@@ -149,7 +149,9 @@ def main():
                          display=display, heard=heard, persona=persona, listener=listener,
                          power_off=power_off, sleeper=sleeper, restart=None if mock else restart,
                          sensors=sensors, transcript=transcript)
-    sleeper.unused_for = server.unused_for
+    booted = time.monotonic()
+    # The 30 minutes count from boot, not from "never used": otherwise he'd doze off right away.
+    sleeper.unused_for = lambda: min(server.unused_for(), time.monotonic() - booted)
     if cfg.sleep_after_minutes:
         sleeper.start()
 
