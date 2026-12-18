@@ -265,7 +265,14 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                 return self._send(200, app.action(str(body.get("name")), bool(body.get("confirmed"))))
             self._send(404, {"error": "not found"})
 
-    return ThreadingHTTPServer((host, port), Handler)
+    class Server(ThreadingHTTPServer):
+        def handle_error(self, request, client_address):
+            import sys
+            if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+                return                     # the window closed or reloaded mid-answer: nothing wrong
+            super().handle_error(request, client_address)
+
+    return Server((host, port), Handler)
 
 
 def start(voice, tars, port=PORT):

@@ -267,7 +267,7 @@ class MomentTests(Base):
     def test_no_photos_are_kept(self):
         idle = self.make(answer("say", "hi"))
         self.fire(idle)
-        self.assertEqual(sorted(os.listdir(self.folder)), ["idle-log.txt", "idle.json"])
+        self.assertEqual(sorted(os.listdir(self.folder)), ["idle-log.txt", "idle-state.json", "idle.json"]   # a schedule, no pictures)
 
     def test_test_mode_ignores_switch_quiet_hours_cap_and_recent_use_but_not_busy(self):
         idle = self.make(answer("say", "Testing."), enabled=False, max_per_day=0)
@@ -332,3 +332,22 @@ class NoticedChangeTests(unittest.TestCase):
         idle.last_moment_at = now
         t.st["change"] = {"changes": 5, "score": 0.5}
         self.assertFalse(idle.noticed_change(now + dt.timedelta(minutes=5)))   # too soon after a moment
+
+
+class ScheduleSurvivesRestartTests(unittest.TestCase):
+    def test_a_restart_doesnt_start_the_wait_over(self):
+        import tempfile
+        old = tars_idle.FOLDER
+        tars_idle.FOLDER = tempfile.mkdtemp()
+        try:
+            now = [dt.datetime(2026, 12, 18, 9, 0)]
+            a = tars_idle.Idle(FakeTars(), voice=None, now=lambda: now[0])
+            a.next_at = dt.datetime(2026, 12, 18, 9, 40)
+            b = tars_idle.Idle(FakeTars(), voice=None, now=lambda: now[0])   # brain restarted
+            self.assertEqual(b.resume_schedule(), dt.datetime(2026, 12, 18, 9, 40))
+            now[0] = dt.datetime(2026, 12, 18, 10, 30)                        # came due while down
+            c = tars_idle.Idle(FakeTars(), voice=None, now=lambda: now[0])
+            due = c.resume_schedule()
+            self.assertTrue(now[0] < due <= now[0] + dt.timedelta(minutes=10))
+        finally:
+            tars_idle.FOLDER = old

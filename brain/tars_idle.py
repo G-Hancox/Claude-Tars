@@ -201,6 +201,38 @@ class Idle:
             return "Idle moments off."
         return "Idle moments on."
 
+    # The next moment's time is kept on disk, so restarting the brain (an update, a crash)
+    # doesn't start the wait over; one that came due while it was down happens soon after.
+    @property
+    def next_at(self):
+        return getattr(self, "_next_at", None)
+
+    @next_at.setter
+    def next_at(self, when):
+        self._next_at = when
+        if when is not None:
+            try:
+                with open(_path("idle-state.json"), "w", encoding="utf-8") as f:
+                    json.dump({"next_at": when.isoformat(timespec="seconds")}, f)
+            except OSError:
+                pass
+
+    def resume_schedule(self):
+        """The saved time of the next moment, if there is one from the last day."""
+        try:
+            with open(_path("idle-state.json"), encoding="utf-8") as f:
+                saved = dt.datetime.fromisoformat(json.load(f)["next_at"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        now = self.now()
+        if saved > now + dt.timedelta(minutes=self.settings["max_minutes"]) or \
+                now - saved > dt.timedelta(hours=24):
+            return None
+        if saved <= now:                               # came due while the brain was down
+            saved = now + dt.timedelta(minutes=self.rand(2, 10))
+        self.next_at = saved
+        return saved
+
     def roll(self, minutes=None):
         lo, hi = minutes or (self.settings["min_minutes"], self.settings["max_minutes"])
         self.next_at = self.now() + dt.timedelta(minutes=self.rand(lo, hi))
@@ -216,7 +248,8 @@ class Idle:
             return None
         if not self.was_enabled or self.next_at is None:
             self.was_enabled = True
-            self.roll()
+            if not (self.next_at is None and self.resume_schedule()):
+                self.roll()
             print(f"Idle moments: next one around {self.next_at:%H:%M}.", flush=True)
             return None
         now = self.now()
