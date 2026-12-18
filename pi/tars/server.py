@@ -41,7 +41,7 @@ from .legs import Busy as LegsBusy
 from .moves import MOVES, TRAVEL
 
 STATIC = Path(__file__).parent / "static"
-MAX_JSON = 4096
+MAX_JSON = 16384
 MAX_WAV = 5 * 1024 * 1024
 
 

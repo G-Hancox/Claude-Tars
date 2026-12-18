@@ -26,7 +26,7 @@ UI = os.path.join(HERE, "chat_ui")
 LINE = re.compile(r"^(\d\d:\d\d:\d\d)  (\S+?)(?: \(([^)]*)\))?: (.*)$")
 OFF_AFTER_S = 20          # only call his body "off" after this long without an answer
 OPEN_FOR_S = 10            # a page that's asked for news this recently counts as "open"
-MAX_TEXT = 500
+MAX_TEXT = 4000
 LOOK = "Have a look around and tell me what you see."
 
 

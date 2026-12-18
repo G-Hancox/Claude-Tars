@@ -52,9 +52,11 @@ button:hover{border-color:var(--amber);color:var(--amber2)}
 .idle{align-self:flex-start;max-width:72%;font-size:13px;color:var(--dim);border-left:2px solid var(--faint);padding:4px 12px}
 .idle b{font:10px var(--mono);letter-spacing:.12em;color:var(--faint);display:block}
 .input{display:flex;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
-.input input{flex:1;background:#0d0f13;border:1px solid var(--line2);border-radius:4px;color:var(--text);
+.input textarea{resize:none;max-height:180px;line-height:1.4;overflow-y:auto;}
+.input input,.input textarea{flex:1;background:#0d0f13;border:1px solid var(--line2);border-radius:4px;color:var(--text);
 font:14px var(--sans);padding:11px 14px;outline:none}
-.input input:focus{border-color:var(--amber)}
+.input input:focus,.input textarea:focus{border-color:var(--amber)}
+.input{align-items:flex-end}
 .send{background:var(--amber);color:#1a1006;border-color:var(--amber);font-weight:600}
 .send:hover{background:var(--amber2);color:#1a1006}
 .thinking{font:11px var(--mono);color:var(--amber2);letter-spacing:.12em}
@@ -125,7 +127,7 @@ button:disabled{opacity:.4;cursor:default}
     <div class="log" id="log"></div>
     <div class="err" id="err" hidden></div>
     <form class="input" id="form">
-      <input id="text" placeholder="Talk to TARS" autocomplete="off" maxlength="500">
+      <textarea id="text" placeholder="Talk to TARS" rows="1" maxlength="4000"></textarea>
       <button type="button" id="mic" title="He listens through his own mic for 7 seconds">Mic</button>
       <button class="send" type="submit">Send</button>
     </form>
@@ -216,9 +218,11 @@ async function act(name,confirmed){const j=await post("/api/action",{name,confir
 document.querySelectorAll("#actions button[data-a]").forEach(b=>b.onclick=()=>{if(b.dataset.a==="shutdown"){$("confirm").hidden=false}else act(b.dataset.a)});
 $("yes").onclick=()=>{$("confirm").hidden=true;act("shutdown",true)}; $("no").onclick=()=>{$("confirm").hidden=true};
 $("mic").onclick=()=>act("mic");
-$("text").oninput=()=>err("");
+function grow(){const t=$("text");t.style.height="auto";t.style.height=Math.min(t.scrollHeight+2,180)+"px"}
+$("text").oninput=()=>{err("");grow()};
+$("text").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("form").onsubmit=async e=>{e.preventDefault();const t=$("text").value.trim();if(!t){err("Type something first.");return}
-  $("text").value="";echo(t.split(/\s+/).join(" "));pending=Date.now();sawThinking=false;showTyping();
+  $("text").value="";grow();echo(t.split(/\s+/).join(" ").slice(0,4000));pending=Date.now();sawThinking=false;showTyping();
   const j=await post("/api/send",{text:t});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping();const e=echoes.pop();if(e)e.d.remove()}};
 function wonders(){
   const box=$("wonders"), list=st.wonders||[]; box.textContent="";

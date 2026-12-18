@@ -21,7 +21,7 @@ class Transcript:
         self._clock = clock
 
     def add(self, who, text, kind="said"):
-        text = " ".join(str(text).split())[:1000]
+        text = " ".join(str(text).split())[:4000]
         if not text:
             return None
         with self._cond:
