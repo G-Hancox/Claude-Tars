@@ -93,8 +93,10 @@ class OnDemandCamera:
     TARS doesn't need a live feed: he looks when he chooses to. A picture turns the camera on,
     waits a moment for the light to settle, takes the frame, and keeps the camera warm for a
     little while (look, step, look again), then switches it off to save power and heat. A live
-    view (the phone page's video) holds it on for as long as someone's watching. Asleep, it
-    stays off. The last picture is kept, so the PC can show it without taking a new one.
+    view (the phone page's video) holds it on for as long as someone's watching. Asleep, it's
+    switched off, but he can still choose to take a picture (an idle moment, a quick glance to
+    notice changes); it goes off again after. The last picture he took is kept, so the PC can
+    show it without taking a new one.
     """
 
     def __init__(self, factory, keep_warm_s=60.0, settle_s=1.0, clock=time.monotonic):
@@ -120,8 +122,8 @@ class OnDemandCamera:
 
     @property
     def closed(self):
-        """True when no picture can be had: asleep."""
-        return self._asleep or not self._running
+        """True when no picture can be had (the camera's been shut down for good)."""
+        return not self._running
 
     def status(self):
         last = self._last
@@ -131,8 +133,8 @@ class OnDemandCamera:
     # -- pictures ---------------------------------------------------------------------------
     def _ensure_on(self):
         with self._lock:
-            if self._asleep:
-                raise RuntimeError("camera is off while TARS sleeps")
+            if not self._running:
+                raise RuntimeError("camera is shut down")
             if self._cam is None:
                 self._cam = self._factory()
                 self._opened_at = self.clock()
@@ -143,11 +145,12 @@ class OnDemandCamera:
     def frames(self):
         return self._ensure_on().frames
 
-    def snapshot(self, timeout=4.0):
-        """A fresh JPEG (camera switched on if needed), or None."""
+    def snapshot(self, timeout=4.0, record=True):
+        """A fresh JPEG (camera switched on if needed), or None. record=False: a glance that
+        isn't kept as his last picture."""
         try:
             cam = self._ensure_on()
-        except Exception:  # noqa: BLE001 - asleep, or the camera wouldn't start
+        except Exception:  # noqa: BLE001 - shut down, or the camera wouldn't start
             return None
         wait = self._opened_at + self.settle_s - self.clock()
         if wait > 0:
@@ -158,9 +161,22 @@ class OnDemandCamera:
             return None
         with self._lock:
             self._last_use = self.clock()
-            self._count += 1
-            self._last = (self._count, time.time(), got[1])
+            if record:
+                self._count += 1
+                self._last = (self._count, time.time(), got[1])
         return got[1]
+
+    def peek(self):
+        """A quick glance for noticing changes: if the camera was off, it goes straight back
+        off (a second or two on, every couple of minutes), and it isn't his "last look"."""
+        was_on = self.on
+        jpeg = self.snapshot(record=False)
+        if not was_on:
+            with self._lock:
+                idle = self._holds == 0
+            if idle:
+                self._shut()
+        return jpeg
 
     def last_photo(self):
         """(number, unix time, jpeg) of the last picture taken, or None. Never uses the camera."""
@@ -202,12 +218,12 @@ class OnDemandCamera:
             time.sleep(2)
             self.tick()
 
-    def off(self):                         # TARS fell asleep
+    def off(self):                         # TARS fell asleep: camera off (pictures still possible)
         with self._lock:
             self._asleep = True
         self._shut()
 
-    def turn_on(self):                     # TARS woke: pictures allowed again (camera stays off)
+    def turn_on(self):                     # TARS woke (the camera stays off until a picture)
         with self._lock:
             self._asleep = False
 

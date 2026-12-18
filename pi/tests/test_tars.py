@@ -952,15 +952,12 @@ class OnDemandCameraTests(unittest.TestCase):
         self.now[0] += 61
         self.assertTrue(self.cam.tick())
 
-    def test_asleep_no_pictures(self):
+    def test_asleep_camera_off_but_he_can_still_choose_a_picture(self):
         self.cam.snapshot()
         self.cam.off()
         self.assertFalse(self.cam.on)
-        self.assertTrue(self.cam.closed)
-        self.assertIsNone(self.cam.snapshot())
-        self.cam.turn_on()                         # awake: allowed again, but still off
-        self.assertFalse(self.cam.on)
-        self.assertIsNotNone(self.cam.snapshot())
+        self.assertIsNotNone(self.cam.snapshot())  # his choice, even dozing
+        self.cam.turn_on()
 
     def test_server(self):
         legs = Legs(MockPCA9685(), Config(positions_file=""))
@@ -983,3 +980,44 @@ class OnDemandCameraTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+
+class WatcherTests(unittest.TestCase):
+    def test_counts_a_change_only_when_the_view_really_changes(self):
+        from tars.watch import Watcher, difference
+        flat = [100] * (32 * 24)
+        self.assertEqual(difference(flat, flat), 0.0)
+        brighter = [140] * (32 * 24)                       # exposure drift, nothing moved
+        self.assertLess(difference(flat, brighter), 0.15)
+        moved = [100] * (32 * 12) + [220] * (32 * 12)      # half the view changed
+        self.assertGreater(difference(flat, moved), 0.3)
+
+        frames = [flat, flat, moved]
+
+        class Cam:
+            def peek(self):
+                return b"jpeg"
+        import tars.watch as w
+        real = w.thumbnail
+        w.thumbnail = lambda jpeg: frames.pop(0)
+        try:
+            watcher = Watcher(Cam(), threshold=0.15, clock=lambda: 50.0)
+            watcher.glance()
+            watcher.glance()
+            self.assertEqual(watcher.status()["changes"], 0)
+            watcher.glance()
+            self.assertEqual(watcher.status()["changes"], 1)
+        finally:
+            w.thumbnail = real
+
+    def test_peek_leaves_the_camera_off_and_isnt_his_last_look(self):
+        from tars.camera import OnDemandCamera
+        cam = OnDemandCamera(lambda: MockCamera(fps=20), settle_s=0.1)
+        try:
+            self.assertTrue(cam.peek().startswith(b"\xff\xd8"))
+            self.assertFalse(cam.on)
+            self.assertIsNone(cam.last_photo())
+            cam.off()                                      # asleep: a glance still works
+            self.assertIsNotNone(cam.peek())
+        finally:
+            cam.close()

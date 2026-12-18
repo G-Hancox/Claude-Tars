@@ -145,15 +145,23 @@ def main():
                                         or (listener and listener.capturing)))
     if listener:
         listener.on_wake = sleeper.wake          # "Hey TARS" wakes him
+    watcher = None
+    if camera and cfg.watch_enabled and hasattr(camera, "peek"):
+        from .watch import Watcher
+        # A tiny glance every couple of minutes to notice changes (nothing saved or sent).
+        watcher = Watcher(camera, cfg.watch_every_s, cfg.watch_threshold,
+                          busy=lambda: bool(legs.busy() or getattr(camera, "_holds", 0)))
     server = make_server(legs, cfg.host, cfg.port, camera=camera, speaker=speaker, mic=mic,
                          display=display, heard=heard, persona=persona, listener=listener,
                          power_off=power_off, sleeper=sleeper, restart=None if mock else restart,
-                         sensors=sensors, transcript=transcript)
+                         sensors=sensors, transcript=transcript, watcher=watcher)
     booted = time.monotonic()
     # The 30 minutes count from boot, not from "never used": otherwise he'd doze off right away.
     sleeper.unused_for = lambda: min(server.unused_for(), time.monotonic() - booted)
     if cfg.sleep_after_minutes:
         sleeper.start()
+    if watcher:
+        watcher.start()
 
     def quit_(*_):
         raise KeyboardInterrupt

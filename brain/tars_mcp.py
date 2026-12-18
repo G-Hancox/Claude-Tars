@@ -54,7 +54,20 @@ async def look() -> list:
     To look somewhere else, turn TARS with move("turn_left") or move("turn_right")."""
     jpeg = await _call(tars.snapshot)
     status = await _call(tars.status)
-    return [Image(data=jpeg, format="jpeg"), _legs_line(status)]
+    return [Image(data=jpeg, format="jpeg"), _legs_line(status) +
+            "\n(After looking, note what you saw in one line with seen(): what's there, and "
+            "anything new or moved, so next time you can tell what's changed.)"]
+
+
+@mcp.tool()
+async def seen(note: str) -> str:
+    """Note what you saw on a look, in one line of your own words: what's there, and anything
+    new, moved or missing. Your last few are given to you each time, so you notice changes.
+    Leave out private things (mail, screens, documents, people who haven't joined in)."""
+    try:
+        return tars_memory.seen_add(note)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
 
 
 @mcp.tool()

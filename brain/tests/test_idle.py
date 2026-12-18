@@ -31,6 +31,12 @@ class FakeTars:
     def status(self):
         return dict(self.st)
 
+    woken = 0
+
+    def wake(self):
+        self.woken += 1
+        self.st["asleep"] = False
+
     def persona(self, **changes):
         self.p.update(changes)
         return dict(self.p)
@@ -163,11 +169,11 @@ class GuardTests(Base):
         self.assertEqual(self.claude.calls, [])
         self.assertEqual(self.rolls[-1], tars_idle.RETRY_MINUTES)   # looks again in 10-20 min
 
-    def test_leaves_him_asleep(self):
+    def test_dozing_doesnt_stop_a_moment_and_he_wakes_to_speak(self):
         idle = self.make(answer("say", "hi"))
         self.tars.st["asleep"] = True
-        self.assertIsNone(self.fire(idle))
-        self.assertEqual(self.claude.calls, [])
+        self.assertEqual(self.fire(idle), "say")
+        self.assertEqual(self.tars.woken, 1)
 
     def test_skips_if_someone_used_him_recently(self):
         idle = self.make(answer("say", "hi"))
@@ -311,3 +317,18 @@ class AskTests(unittest.TestCase):
     def test_ask_is_a_choice(self):
         self.assertEqual(tars_idle.parse_choice("CHOICE: ask\nTEXT: What's the grey box?\nWHY: new"),
                          ("ask", "What's the grey box?", "new"))
+
+
+class NoticedChangeTests(unittest.TestCase):
+    def test_a_new_change_brings_the_moment_forward_once(self):
+        t = FakeTars()
+        idle = tars_idle.Idle(t, voice=None, now=lambda: dt.datetime(2026, 12, 17, 14, 0))
+        t.st["change"] = {"changes": 3, "score": 0.4}
+        now = dt.datetime(2026, 12, 17, 14, 0)
+        self.assertFalse(idle.noticed_change(now))          # first sight of the count: baseline
+        t.st["change"] = {"changes": 4, "score": 0.4}
+        self.assertTrue(idle.noticed_change(now))
+        self.assertFalse(idle.noticed_change(now))          # same change: only once
+        idle.last_moment_at = now
+        t.st["change"] = {"changes": 5, "score": 0.5}
+        self.assertFalse(idle.noticed_change(now + dt.timedelta(minutes=5)))   # too soon after a moment

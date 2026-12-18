@@ -56,6 +56,10 @@ class Config:
     camera_fps: int = 15
     # The camera is off until a picture's wanted, then stays on this long in case of another.
     camera_keep_warm_s: float = 60.0
+    # Noticing changes: a tiny glance this often (seconds); this much of the view must change.
+    watch_enabled: bool = True
+    watch_every_s: float = 120.0
+    watch_threshold: float = 0.15
     camera_hflip: bool = False
     camera_vflip: bool = False
     # Distance and tilt sensors (see sensors.py). Off until they're fitted and calibrated.

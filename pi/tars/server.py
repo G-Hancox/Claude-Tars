@@ -61,7 +61,7 @@ def _number(data, key, default=0.0):
 
 def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=None, display=None,
                 heard=None, persona=None, listener=None, power_off=None, sleeper=None,
-                restart=None, sensors=None, transcript=None):
+                restart=None, sensors=None, transcript=None, watcher=None):
     token = token if token is not None else os.environ.get("TARS_TOKEN") or None
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
@@ -73,6 +73,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
         return {
             "legs": legs.status(),
             "uptime_s": round(time.monotonic() - started),
+            "change": watcher.status() if watcher else None,
             "camera": camera is not None,
             "photo": camera.status() if hasattr(camera, "status") else None,
             "speaker": speaker.status() if speaker else None,

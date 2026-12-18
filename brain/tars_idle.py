@@ -30,7 +30,8 @@ DEFAULTS = {
     "max_minutes": 180,
     "quiet_start": "21:00",   # no idle moments from quiet_start to quiet_end
     "quiet_end": "08:00",
-    "max_per_day": 6,         # each one is a Claude call on G's plan
+    "max_per_day": 8,         # each one is a Claude call on G's plan (changes he notices count too)
+    "change_gap_minutes": 15, # a noticed change can bring a moment early, but not closer than this
     "recent_use_minutes": 10, # skip if anyone used TARS this recently
     "model": "",              # blank: Claude Code's default model
 }
@@ -41,7 +42,7 @@ CLAUDE_TIMEOUT_S = 180
 # A look if he wants one, plus his own memory. Saying or showing is done by this program, once.
 ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered")
+           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen")
 DENIED = ("Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,WebSearch,WebFetch,Task,"
           "mcp__tars__move,mcp__tars__stop,mcp__tars__say,mcp__tars__show,mcp__tars__listen,"
           "mcp__tars__personality,mcp__tars__list_moves,mcp__tars__shut_down")
@@ -219,6 +220,9 @@ class Idle:
             print(f"Idle moments: next one around {self.next_at:%H:%M}.", flush=True)
             return None
         now = self.now()
+        self.reason = None
+        if now < self.next_at and self.noticed_change(now):
+            self.next_at, self.reason = now, "change"   # his eyes caught something: wake now
         if now < self.next_at:
             return None
         if in_quiet_hours(now, s):
@@ -239,13 +243,32 @@ class Idle:
             print(f"Idle moments: not now ({why_not}), checking again around {self.next_at:%H:%M}.",
                   flush=True)
             return None
-        result = self.run_once()
+        result = self.run_once(reason=self.reason)
+        self.last_moment_at = now
         if result == "limit":
             self.roll((max(120, s["min_minutes"]), max(240, s["max_minutes"])))
         else:
             self.roll()
         print(f"Idle moments: next one around {self.next_at:%a %H:%M}.", flush=True)
         return result
+
+    def noticed_change(self, now):
+        """True once for each new change the Pi's glances caught (see pi/tars/watch.py), if
+        it's been long enough since his last moment."""
+        try:
+            ch = self.tars.status().get("change") or {}
+        except TarsError:
+            return False
+        n = ch.get("changes")
+        if n is None:
+            return False
+        seen, self.seen_changes = getattr(self, "seen_changes", None), n
+        if seen is None or n <= seen:
+            return False                          # first look at the count, or nothing new
+        self.change_score = ch.get("score")
+        last = getattr(self, "last_moment_at", None)
+        gap = dt.timedelta(minutes=self.settings.get("change_gap_minutes", 15))
+        return last is None or now - last >= gap
 
     def why_not_now(self, last_voice_turn_s_ago=None, test=False):
         """A reason to leave TARS alone right now, or None."""
@@ -255,8 +278,6 @@ class Idle:
             return f"can't reach TARS: {e}"
         if st.get("busy"):
             return "he's busy listening, talking or moving"
-        if st.get("asleep") and not test:
-            return "he's asleep"
         if test:
             return None
         recent = self.settings["recent_use_minutes"] * 60
@@ -299,7 +320,7 @@ class Idle:
         return PROMPT.format(when=f"{when} ({part})", recent=recent_text,
                              options=options, choices=choices), system
 
-    def run_once(self, test=False):
+    def run_once(self, test=False, reason=None):
         """One idle moment. Returns "say", "show", "nothing", "limit", "dropped" or "error"."""
         if test:
             why_not = self.why_not_now(test=True)
@@ -313,6 +334,11 @@ class Idle:
             print(f"Idle moment: can't reach TARS ({e}).", flush=True)
             return "error"
         prompt, system = self.build_prompt(persona, has_screen)
+        if reason == "change":
+            pct = int(round(100 * float(getattr(self, "change_score", 0) or 0)))
+            prompt = ("What woke you: your eyes caught a change in front of you just now (about "
+                      f"{pct}% of the view looked different). Have a look if you're curious what "
+                      "it was.\n\n" + prompt)
         reply, problem = self.voice.claude_once(
             prompt, system, allowed=ALLOWED, denied=DENIED, max_turns=8,
             timeout=CLAUDE_TIMEOUT_S, model=self.settings.get("model") or None,
@@ -330,6 +356,12 @@ class Idle:
             if late:
                 self.log(f"dropped {choice}: {text}", f"{why} (not done: {late})", test)
                 return "dropped"
+        if choice != "nothing":
+            try:
+                if self.tars.status().get("asleep"):
+                    self.tars.wake()              # speaking up: wake properly first
+            except TarsError:
+                pass
         try:
             if choice == "ask" or (choice == "say" and text.rstrip().endswith("?")):
                 self.tars.say(text)

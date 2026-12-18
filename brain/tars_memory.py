@@ -9,6 +9,8 @@ G can open either in Notepad to read, fix or delete anything. The same memory is
 Claude mode and TARS mode.
 """
 import datetime
+import json
+import datetime as dt
 import os
 import shutil
 import threading
@@ -160,6 +162,50 @@ def _newest_within(lines, limit):
     return list(reversed(out))
 
 
+# ---- what he saw on his last looks: one line each, his words, so he can tell what changed ----
+LOOKS_KEPT = 8
+
+
+def _looks_path():
+    return os.environ.get("TARS_LOOKS_FILE") or os.path.join(FOLDER, "looks.json")
+
+
+def seen_add(note, now=None):
+    note = " ".join(str(note or "").split())[:240]
+    if not note:
+        raise ValueError("Say what you saw, in a line.")
+    now = now or dt.datetime.now()
+    looks = looks_recent(LOOKS_KEPT - 1)
+    looks.append({"t": now.isoformat(timespec="minutes"), "note": note})
+    os.makedirs(os.path.dirname(_looks_path()), exist_ok=True)
+    with open(_looks_path(), "w", encoding="utf-8") as f:
+        json.dump(looks, f, indent=1)
+    return "Noted what you saw. Next look, you can tell what's changed."
+
+
+def looks_recent(n=4):
+    try:
+        with open(_looks_path(), encoding="utf-8") as f:
+            looks = json.load(f)
+        return looks[-n:] if isinstance(looks, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def looks_for_prompt(n=4):
+    looks = looks_recent(n)
+    if not looks:
+        return ""
+    lines = []
+    for x in looks:
+        try:
+            t = dt.datetime.fromisoformat(x["t"])
+            lines.append(f"- {t:%a} {t.hour % 12 or 12}:{t:%M} {'AM' if t.hour < 12 else 'PM'}: {x['note']}")
+        except (KeyError, ValueError, TypeError):
+            pass
+    return "\n\nWhat you saw on your last looks (your own notes, newest last):\n" + "\n".join(lines)
+
+
 def for_prompt(path=None, limit=6000, diary_limit=2500):
     """Notes plus the latest diary entries, for the start of a conversation."""
     kept = _newest_within(notes(path), limit)
@@ -170,6 +216,7 @@ def for_prompt(path=None, limit=6000, diary_limit=2500):
         if recent:
             text += ("\n\nYour latest diary entries (oldest first; read_diary() finds older ones):\n"
                      + "\n".join(recent))
+        text += looks_for_prompt()
     return text
 
 
@@ -181,10 +228,15 @@ You're more independent than a chat window, so know your own setup:
   you, puts you in TARS mode, says hello and opens the chat window.
 - **\"Hey TARS\":** a wake word on the Pi; G can talk to you hands-free.
 - **Idle moments:** every so often (a random wait, 45 minutes to 3 hours, not at night, never
-  when someone's using you, at most 6 a day) you wake on your own, take one look, and say
-  something, show something, or nothing. Your choice.
-- **Sleep:** after 30 minutes unused you doze (camera off, screen dark, still listening);
-  \"Hey TARS\" or any use wakes you. \"Go to sleep\" sends you off now.
+  when someone's using you, at most 8 a day) you wake on your own, look if you like, and say
+  something, ask G something, show something, or nothing. Your choice. Dozing doesn't stop them.
+- **Noticing changes:** every couple of minutes the Pi takes a tiny glance (nothing saved or
+  sent) and compares it with the last one. If the view really changes, you get an idle moment
+  early, told that something changed, so you can look and see what it was.
+- **Your camera** is off until you look; look whenever you're curious. After a look, note what
+  you saw in one line with seen(), so next time you can tell what's changed.
+- **Sleep:** after 30 minutes unused you doze (screen dark, legs limp, camera off unless you
+  take a picture); \"Hey TARS\" or any use wakes you. \"Go to sleep\" sends you off now.
 - **Dreams:** around 3 AM the PC tidies your notebook and diary (the raw diary is archived).
 - **Fillers:** short lines while you think; they're yours to change.
 - **Off switch:** G can shut you down (voice, phone page, tray) and you can't stop him; good.
