@@ -597,11 +597,11 @@ class Voice:
         print(f"(diary: {entry})", flush=True)
         return entry
 
-    def handle(self, text):
+    def handle(self, text, how=None):
         with self.lock:
-            return self._handle(text)
+            return self._handle(text, how)
 
-    def _handle(self, text):
+    def _handle(self, text, how=None):
         self.last_handled = self.clock()
         print(f"\nYou:    {text}", flush=True)
         local = self.local_command(text)
@@ -612,7 +612,7 @@ class Voice:
                 self.tars.show("…", 300)          # "thinking" on TARS's screen
             except TarsError:
                 pass
-            reply, emotion = self.ask_claude(text)
+            reply, emotion = self.ask_claude(HOW_NOTES.get(how, "") + text)
             try:
                 self.tars.show("", 1)
             except TarsError:
@@ -628,6 +628,13 @@ class Voice:
             raise
         return reply, emotion
 
+
+# Tells TARS how a message reached him, so he never has to guess whether G spoke or typed.
+HOW_NOTES = {
+    "voice": "[Said out loud: your wake word fired and your mic heard this; it was turned "
+             "into text, so odd words may be mishearings.] ",
+    "typed": "[Typed in the chat window.] ",
+}
 
 LOCK_PORT = 47811                  # only one voice program at a time (see single_instance)
 OFF_AFTER_S = 60                   # this long without reaching TARS means his power is off
@@ -835,7 +842,7 @@ def run_session(tars, voice, after, stop_when_off=False):
                     pass
             else:
                 text = payload
-            voice.handle(text)
+            voice.handle(text, "voice" if kind == "wav" else "typed")
         except TarsError as e:
             now = time.monotonic()
             unreachable_since = unreachable_since or now
