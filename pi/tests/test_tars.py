@@ -733,13 +733,24 @@ class WakeTests(unittest.TestCase):
         det.check(bang, 10.1)
         self.assertEqual(calls, [])
 
-    def test_needs_two_hits_then_cools_down(self):
+    def test_one_clear_hit_wakes_then_cools_down(self):
         det = Detector(model=lambda f: 0.99)
         w = speechy()
-        self.assertEqual(det.check(w, 10.0)[0], False)   # first hit alone isn't enough
         self.assertEqual(det.check(w, 10.1)[0], True)
         self.assertEqual(det.check(w, 10.2)[0], False)   # cooldown
         self.assertEqual(det.check(w, 10.3)[0], False)
+
+    def test_a_borderline_hit_needs_a_second(self):
+        det = Detector(threshold=0.7, model=lambda f: 0.75)
+        w = speechy()
+        self.assertEqual(det.check(w, 10.0)[0], False)
+        self.assertEqual(det.check(w, 10.1)[0], True)
+
+    def test_quiet_speech_is_still_heard(self):
+        det = Detector(model=lambda f: 0.99)
+        w = speechy() 
+        w = w * (0.006 / float((w ** 2).mean() ** 0.5))    # a normal voice, a few feet away
+        self.assertTrue(det.check(w, 10.0)[0])
 
     def test_low_scores_never_wake(self):
         det = Detector(model=lambda f: 0.3)

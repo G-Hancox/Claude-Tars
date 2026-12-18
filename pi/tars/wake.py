@@ -114,7 +114,7 @@ class Detector:
     rumbles and non-speech are rejected before the model runs; two hits in the last five
     checks are needed; then a 1.5 s cooldown."""
 
-    def __init__(self, threshold=0.84, model_path=MODEL, model=None):
+    def __init__(self, threshold=0.84, model_path=MODEL, model=None, min_level=0.004):
         import numpy as np
         self.np = np
         meta_path = model_path.replace(".onnx", "_meta.json")
@@ -133,11 +133,16 @@ class Detector:
             model = lambda feat: float(sess.run([name_out], {name_in: feat[None].astype(np.float32)})[0][0][0])  # noqa: E731
         self.model = model
         self.threshold = threshold
+        # Quietest sound worth scoring. The model doesn't care how loud you are (its features
+        # are normalised), so this only filters room hiss; set too high, you have to shout.
+        self.min_level = min_level
+        self.last_reason = ""
         self.cooldown = 1.5
         self.reset()
 
     def reset(self):
-        self.noise_floor = 0.005
+        self.noise_floor = 0.002
+        self.level = 0.0
         self.recent = deque(maxlen=5)
         self.last_hit = -1e9
 
@@ -147,11 +152,15 @@ class Detector:
         if now - self.last_hit < self.cooldown:
             return False, 0.0
         rms = float(np.sqrt(np.mean(window ** 2)))
-        if rms < 0.008:
+        self.level = rms
+        if rms < self.min_level:
             self.noise_floor = 0.98 * self.noise_floor + 0.02 * rms
+            self.last_reason = "too quiet"
             return False, 0.0
-        if rms / (self.noise_floor + 1e-8) < 3.0:
+        if rms / (self.noise_floor + 1e-8) < 2.5:
+            self.last_reason = "too close to the background noise"
             return False, 0.0
+        self.last_reason = ""
         if np.max(np.abs(window)) / (rms + 1e-8) > 15:   # bangs and clicks
             return False, 0.0
         mag = np.abs(np.fft.rfft(window))
@@ -177,7 +186,10 @@ class Detector:
                     if score >= self.threshold:
                         break
         self.recent.append(score)
-        if sum(1 for s in self.recent if s >= self.threshold) >= 2:
+        # Two hits in the last half second, or one clear one (a short "Hey TARS" often only
+        # fills one window).
+        strong = score >= min(0.95, self.threshold + 0.1)
+        if strong or sum(1 for s in self.recent if s >= self.threshold) >= 2:
             self.recent.clear()
             if not self._speech_like(window):
                 return False, score
@@ -468,7 +480,7 @@ def main():
     from . import config as config_mod
     args = [a for a in sys.argv[1:] if a != "--config"]      # "live tars.json" or "live --config tars.json"
     cfg = config_mod.load(args[1] if len(args) > 1 else None)
-    det = Detector(cfg.wake_threshold)
+    det = Detector(cfg.wake_threshold, min_level=cfg.wake_min_level)
     if args[:1] == ["test"]:
         print(f"threshold {det.threshold:.2f} (scores 0-1; the wake phrase should score well above the rest)")
         voices = [("espeak", ["espeak-ng", "--stdin", "--stdout"])]
@@ -496,7 +508,7 @@ def main():
         buf = deque(maxlen=RATE // CHUNK)
         print(f"Listening (wakes above {det.threshold:.2f}). Say 'Hey TARS' a few times, then talk "
               "normally. Each thing heard gets a line with its peak score. Ctrl+C to stop.")
-        peaks, peak, quiet = [], 0.0, 0
+        peaks, peak, quiet, woke, loudest, reason = [], 0.0, 0, False, 0.0, ""
         try:
             while True:
                 buf.append(stream.read(CHUNK))
@@ -504,17 +516,24 @@ def main():
                     np = det.np
                     w = np.frombuffer(b"".join(buf), dtype="<i2").astype(np.float32) / 32768.0
                     hit, score = det.check(w, time.monotonic())
+                    level = float(np.sqrt(np.mean(w ** 2)))
                     bar = "#" * int(score * 40)
-                    print(f"\r{score:.2f} {bar:<40}", end="", flush=True)
-                    if score >= 0.15:
+                    print(f"\r{score:.2f} {bar:<40} level {level:.3f}", end="", flush=True)
+                    if score >= 0.15 or level >= 0.003:
                         peak, quiet = max(peak, score), 0
-                    elif peak:
+                        woke = woke or hit
+                        loudest = max(loudest, level)
+                        reason = det.last_reason or reason
+                    elif peak or loudest:
                         quiet += 1
                         if quiet >= 6:                      # it went quiet: keep this one's peak
                             peaks.append(peak)
-                            verdict = "WAKES" if peak >= det.threshold else "doesn't wake"
-                            print(f"\rheard something: peak {peak:.2f}  ({verdict}){' ' * 30}", flush=True)
-                            peak, quiet = 0.0, 0
+                            verdict = "WAKES" if woke else "doesn't wake"
+                            if not woke and peak < 0.15 and reason:
+                                verdict += f", {reason}"
+                            print(f"\rheard something: peak {peak:.2f}, loudness {loudest:.3f}  "
+                                  f"({verdict}){' ' * 20}", flush=True)
+                            peak, quiet, woke, loudest, reason = 0.0, 0, False, 0.0, ""
         except KeyboardInterrupt:
             print()
             if peak:

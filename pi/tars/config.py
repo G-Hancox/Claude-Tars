@@ -106,6 +106,7 @@ class Config:
     # Wake word: say "Hey TARS", then talk. The PC side (brain/tars_voice.py) answers.
     wake_enabled: bool = True
     wake_threshold: float = 0.84    # 0-1; lower = wakes more easily (and more by mistake)
+    wake_min_level: float = 0.004   # quietest sound the wake word listens to; lower = less shouting
 
     # Personality. "claude" = Claude being itself; "tars" = Claude playing TARS.
     # Changeable on the fly (phone page, voice, or POST /persona); saved in persona_file.
