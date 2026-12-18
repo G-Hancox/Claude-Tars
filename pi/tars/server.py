@@ -6,6 +6,8 @@
   GET  /stream.mjpg   live video (MJPEG)
   GET  /snapshot.jpg  take a picture now (the camera is off until one's wanted)
   GET  /last.jpg      the last picture taken, without taking a new one
+  GET  /health        his self-check: every part, ok / problem / not fitted (?test=1 also
+                      takes a test picture)
   POST /move          {"name": "step_forward", "times": 1}   starts a move, returns at once
   POST /stop          cut the current move short and return to standing
   POST /release       let the leg servos go limp now
@@ -61,7 +63,8 @@ def _number(data, key, default=0.0):
 
 def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=None, display=None,
                 heard=None, persona=None, listener=None, power_off=None, sleeper=None,
-                restart=None, sensors=None, transcript=None, watcher=None):
+                restart=None, sensors=None, transcript=None, watcher=None, vitals=None,
+                cfg=None, startup=None):
     token = token if token is not None else os.environ.get("TARS_TOKEN") or None
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
@@ -74,6 +77,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             "legs": legs.status(),
             "uptime_s": round(time.monotonic() - started),
             "change": watcher.status() if watcher else None,
+            "vitals": vitals.status() if vitals else None,
             "camera": camera is not None,
             "photo": camera.status() if hasattr(camera, "status") else None,
             "speaker": speaker.status() if speaker else None,
@@ -158,6 +162,13 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 else:
                     self._send(503, {"error": "no camera" if not camera else
                                      "TARS is asleep" if camera.closed else "no picture"})
+            elif path == "/health":
+                from . import health
+                test = "test=1" in self.path
+                self._send(200, {"checks": health.checks(
+                    cfg, startup or {}, legs=legs, camera=camera, speaker=speaker, mic=mic,
+                    listener=listener, display=display, sensors=sensors, watcher=watcher,
+                    vitals=vitals, test_camera=test)})
             elif path == "/last.jpg":
                 last = camera.last_photo() if hasattr(camera, "last_photo") else None
                 if last:

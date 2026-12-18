@@ -47,7 +47,7 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,"
+           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
            "WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
             "yourself: take a look() around first if you're curious (your call), then greet G with "
@@ -319,6 +319,30 @@ class Voice:
         except (OSError, ValueError, KeyError, TypeError):
             pass
 
+    def speak_up(self, issue):
+        """Something about his own body or brain needs saying: one line, in his own voice."""
+        if not self.lock.acquire(blocking=False):
+            return None                          # mid-reply: the next check will say it
+        try:
+            persona = self.current_persona()
+            system = (now_line() + self.persona_prompt(persona) + "\nYou're checking yourself "
+                      "over. Say what's wrong in ONE short spoken sentence, in character, with your "
+                      "humor and honesty settings: witty if they allow, but clear about the fact. "
+                      "Reply with just the line.")
+            line, problem = self.claude_once(f"Self-check found: {issue}", system, allowed="",
+                                             max_turns=1, model=voice_model())
+            line, emotion = split_emotion(line or "")
+            if problem or not line:
+                line, emotion = f"Self-check: {issue}.", None
+            try:
+                self.tars.say(line, emotion)
+            except TarsError:
+                tars_transcript.write("TARS", line, "said")
+            print(f"(self-check: {issue})", flush=True)
+            return line
+        finally:
+            self.lock.release()
+
     def ask_urgent(self, now=None):
         """Ask the top 9-10 wonder out loud if it may be asked now. A 10 may interrupt a
         conversation (once he's finished speaking); a 9 waits for a pause. Not in quiet hours,
@@ -347,6 +371,22 @@ class Voice:
             return w["q"]
         finally:
             self.lock.release()
+
+    def known_problems(self):
+        watch = getattr(self, "health", None)
+        lines = watch.problem_lines() if watch else ""
+        return (f"\n## Known problems (your last self-check)\n{lines}\ndiagnose() checks again.\n"
+                if lines else "")
+
+    def check_self(self):
+        watch = getattr(self, "health", None)
+        if watch is None:
+            return None
+        try:
+            quiet = tars_idle.in_quiet_hours(tars_idle.dt.datetime.now(), self.idle.settings)
+        except Exception:  # noqa: BLE001
+            quiet = False
+        return watch.tick(quiet=quiet)
 
     def quiet_check(self):
         """A conversation that's gone quiet for a while gets its diary line."""
@@ -418,6 +458,14 @@ class Voice:
             total = time.monotonic() - t0
             self.last_timing = {"total_s": round(total, 1), "start_s": round(ready or 0, 1),
                                 "model": model, "tools": tools}
+            try:
+                import tars_health
+                failed = out is None or out.get("is_error")
+                tars_health.record_claude_call(
+                    not failed, None if not failed else str((out or {}).get("result") or "no answer")[:200],
+                    model, round(total, 1))
+            except Exception:  # noqa: BLE001
+                pass
             print(f"[timing] {total:.1f} s in all: Claude Code started in {ready or 0:.1f} s"
                   f" ({model or 'model ?'}); tools: {', '.join(tools) or 'none'}", flush=True)
             if out is None:
@@ -447,7 +495,7 @@ class Voice:
             self.wrap_up()
             self.session = None
         system = (now_line() + VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
-                  + "\n" + tars_memory.for_prompt() + tars_wonder.for_prompt())
+                  + "\n" + tars_memory.for_prompt() + tars_wonder.for_prompt() + self.known_problems())
         self.fillers.start(persona)
         self.thinking = True
         try:
@@ -481,8 +529,21 @@ class Voice:
 
     def greet(self):
         """He speaks first when the program starts, like Start TARS.bat does."""
+        prompt = GREETING
+        watch = getattr(self, "health", None)
+        if watch is not None:                      # check himself over as he wakes up
+            try:
+                import tars_health
+                watch.latest = tars_health.all_checks(watch.tars)
+                watch.last_check = watch.clock()
+                watch.known = {c["part"] for c in tars_health.problems(watch.latest)}
+                if watch.problem_lines():
+                    prompt += (" (Your self-check as you started found these not working: "
+                               f"{watch.problem_lines()}. If any of it matters, mention it briefly.)")
+            except Exception:  # noqa: BLE001
+                pass
         with self.lock:
-            reply, emotion = self.ask_claude(GREETING)
+            reply, emotion = self.ask_claude(prompt)
             reply, tag = split_emotion(reply or "")
             emotion = emotion or tag
             print(f"TARS:   {reply}", flush=True)
@@ -644,6 +705,8 @@ def main(argv=None):
               "always). He's listening already; there's nothing more to start.")
         return 0
     voice.restore_conversation()     # a conversation the brain was in when it last stopped
+    import tars_health
+    voice.health = tars_health.Watch(voice, Tars(tars.url, tars.token, idle=True))
     import tars_chat_app
     voice.chat_app = tars_chat_app.start(voice, Tars(tars.url, tars.token, idle=True))
     try:
@@ -723,6 +786,7 @@ def run_session(tars, voice, after, stop_when_off=False):
                 after = num   # latest on TARS (also catches up if TARS was restarted)
                 voice.quiet_check()          # the conversation went quiet: diary it
                 voice.ask_urgent()           # something he badly wants to know: ask it
+                voice.check_self()           # something broke, or the battery's low: say so
                 voice.idle.tick(last_voice_turn_s_ago=voice.clock() - voice.last_handled)
                 if voice.dream:
                     voice.dream.tick(busy=bool(voice.session))

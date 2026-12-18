@@ -15,12 +15,16 @@ from .persona import Persona
 from .server import make_server
 
 
+STARTUP = {}   # parts that didn't start, and why: his self-check reports them
+
+
 def optional(name, factory):
     """Start an extra. If it fails, say so and carry on without it."""
     try:
         return factory()
     except Exception as e:  # noqa: BLE001 - missing package, loose cable, anything
         print(f"{name} not available, carrying on without it: {e!r}", flush=True)
+        STARTUP[name] = str(e) or e.__class__.__name__
         return None
 
 
@@ -46,6 +50,7 @@ def main():
             pwm = PCA9685(cfg.i2c_bus, cfg.i2c_address, cfg.pwm_freq_hz)
         except Exception as e:  # no servo board wired yet: run everything else for real
             print(f"Servo board not found ({e}); legs are simulated until it's connected.")
+            STARTUP["Servo board"] = str(e)
             pwm = MockPCA9685()
             cfg.positions_file = ""  # don't save fake leg positions over real ones
     legs = Legs(pwm, cfg)
@@ -145,6 +150,7 @@ def main():
                                         or (listener and listener.capturing)))
     if listener:
         listener.on_wake = sleeper.wake          # "Hey TARS" wakes him
+    from .vitals import Vitals
     watcher = None
     if camera and cfg.watch_enabled and hasattr(camera, "peek"):
         from .watch import Watcher
@@ -154,7 +160,8 @@ def main():
     server = make_server(legs, cfg.host, cfg.port, camera=camera, speaker=speaker, mic=mic,
                          display=display, heard=heard, persona=persona, listener=listener,
                          power_off=power_off, sleeper=sleeper, restart=None if mock else restart,
-                         sensors=sensors, transcript=transcript, watcher=watcher)
+                         sensors=sensors, transcript=transcript, watcher=watcher,
+                         vitals=None if mock else Vitals(cfg), cfg=cfg, startup=STARTUP)
     booted = time.monotonic()
     # The 30 minutes count from boot, not from "never used": otherwise he'd doze off right away.
     sleeper.unused_for = lambda: min(server.unused_for(), time.monotonic() - booted)

@@ -113,6 +113,10 @@ button:disabled{opacity:.4;cursor:default}
       <div class="label">Wondering</div>
       <div id="wonders" style="margin-top:8px;display:flex;flex-direction:column;gap:7px;font-size:12px"></div>
     </div>
+    <div class="frame tele" id="systembox">
+      <div class="label">Systems <button id="checknow" style="float:right;padding:2px 8px;font-size:10px">Check now</button></div>
+      <div id="systems" style="margin-top:8px;display:flex;flex-direction:column;gap:5px;font-size:12px"></div>
+    </div>
     <div class="frame actions" id="actions" style="position:relative">
       <button data-a="look" title="Ask TARS what he sees">Look</button><button data-a="snap" title="Take one picture, no question">Snap</button>
       <button data-a="sleep" id="sleepbtn">Sleep</button><button data-a="mode" id="modebtn">Claude mode</button>
@@ -211,6 +215,7 @@ async function state(){
   document.querySelectorAll("#actions button[data-a],#mic").forEach(b=>b.disabled=!st.online&&b.dataset.a!=="new");
   cam();
   wonders();
+  systems();
 }
 function err(t){$("err").textContent=t||"";$("err").hidden=!t}
 async function post(path,body){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});return r.json()}
@@ -224,6 +229,25 @@ $("text").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("f
 $("form").onsubmit=async e=>{e.preventDefault();const t=$("text").value.trim();if(!t){err("Type something first.");return}
   $("text").value="";grow();echo(t.split(/\s+/).join(" ").slice(0,4000));pending=Date.now();sawThinking=false;showTyping();
   const j=await post("/api/send",{text:t});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping();const e=echoes.pop();if(e)e.d.remove()}};
+const DOT={"ok":"var(--green)","problem":"#ff6b5e","not fitted":"var(--faint)","off":"var(--faint)"};
+let showAll=false;
+function systems(){
+  const box=$("systems"), list=st.systems||[]; box.textContent="";
+  if(!list.length){box.append(el("div",null,"Checking in a moment..."));box.lastChild.style.color="var(--faint)";return}
+  const bad=list.filter(c=>c.state==="problem"), ok=list.filter(c=>c.state==="ok"), nf=list.filter(c=>c.state!=="ok"&&c.state!=="problem");
+  const sum=el("div",null,`${ok.length} OK · ${bad.length} PROBLEM${bad.length===1?"":"S"} · ${nf.length} NOT FITTED`);
+  sum.style.cssText="font:11px var(--mono);letter-spacing:.06em;cursor:pointer;color:"+(bad.length?"#ff8a80":"var(--green)");
+  sum.title="Show or hide every part"; sum.onclick=()=>{showAll=!showAll;systems()};
+  box.append(sum);
+  for(const c of (showAll?list:bad)){
+    const row=el("div"); row.style.cssText="display:flex;gap:7px;align-items:baseline";
+    const d=el("span",null,"●"); d.style.color=DOT[c.state]||"var(--dim)";
+    const t=el("span"); t.append(el("b",null,c.part+" ")); t.lastChild.style.fontWeight="500";
+    t.append(el("span",null,c.detail)); t.lastChild.style.color="var(--dim)";
+    row.append(d,t); box.append(row);
+  }
+}
+$("checknow").onclick=()=>{act("check");$("systems").firstChild&&($("systems").firstChild.textContent="Checking everything...")};
 function wonders(){
   const box=$("wonders"), list=st.wonders||[]; box.textContent="";
   if(!list.length){box.append(el("div",null,"Nothing on his mind."));box.lastChild.style.color="var(--faint)";return}

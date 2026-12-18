@@ -240,6 +240,17 @@ async def sensors() -> str:
 
 
 @mcp.tool()
+async def diagnose(test_camera: bool = False) -> str:
+    """Check yourself over: every part of your body (servo board, camera, speaker, microphone,
+    wake word, screen, sensors, power supply, battery, Wi-Fi, temperature, storage, memory) and
+    your brain on the PC (Claude, speech-to-text, the chat window, idle moments, your memory).
+    Says what's working, what isn't (and why, as far as can be told) and what isn't fitted yet.
+    test_camera=True also takes a test picture."""
+    import tars_health
+    return tars_health.report(await asyncio.to_thread(tars_health.all_checks, tars, test_camera))
+
+
+@mcp.tool()
 async def wonder(question: str, urgency: int, why: str = "", asked: bool = False) -> str:
     """Put something you want to know on your wondering list, with how badly you want to know
     it, 1 to 10. 9-10: you need it now, and you'll ask G out loud as soon as he's free. 6-8:

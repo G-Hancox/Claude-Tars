@@ -42,7 +42,7 @@ CLAUDE_TIMEOUT_S = 180
 # A look if he wants one, plus his own memory. Saying or showing is done by this program, once.
 ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen")
+           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose")
 DENIED = ("Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,WebSearch,WebFetch,Task,"
           "mcp__tars__move,mcp__tars__stop,mcp__tars__say,mcp__tars__show,mcp__tars__listen,"
           "mcp__tars__personality,mcp__tars__list_moves,mcp__tars__shut_down")

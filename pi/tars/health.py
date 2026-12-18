@@ -1,0 +1,141 @@
+"""TARS's self-check: every part of his body, and whether it's working.
+
+GET /health gives a list of checks, each {"part", "state", "detail"}:
+  ok          working
+  problem     there, but something's wrong (the detail says what)
+  not fitted  not installed yet (fine: just not there)
+  off         switched off in the settings
+"""
+import os
+import shutil
+import subprocess
+
+OK, PROBLEM, NOT_FITTED, OFF = "ok", "problem", "not fitted", "off"
+
+
+def _c(part, state, detail=""):
+    return {"part": part, "state": state, "detail": detail}
+
+
+def cpu_temp():
+    try:
+        with open("/sys/class/thermal/thermal_zone0/temp") as f:
+            return int(f.read().strip()) / 1000
+    except (OSError, ValueError):
+        return None
+
+
+def mem_available_mb():
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) // 1024
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def code_version(repo):
+    try:
+        out = subprocess.run(["git", "-C", repo, "log", "-1", "--format=%h %cd", "--date=format:%b %d %H:%M"],
+                             capture_output=True, text=True, timeout=5)
+        return out.stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def checks(cfg, startup, legs=None, camera=None, speaker=None, mic=None, listener=None,
+           display=None, sensors=None, watcher=None, vitals=None, test_camera=False, repo=None):
+    out = []
+    # legs
+    if "Servo board" in startup:
+        out.append(_c("servo board (legs)", NOT_FITTED, "not found, so the legs are simulated: " + startup["Servo board"]))
+    elif legs is not None:
+        err = legs.status().get("error")
+        out.append(_c("servo board (legs)", PROBLEM if err else OK, err or "connected"))
+    # camera
+    if not getattr(cfg, "camera_enabled", True):
+        out.append(_c("camera", OFF, "switched off in tars.json"))
+    elif camera is None:
+        out.append(_c("camera", PROBLEM, startup.get("Camera", "didn't start")))
+    elif test_camera and hasattr(camera, "peek"):
+        ok = bool(camera.peek())
+        out.append(_c("camera", OK if ok else PROBLEM, "took a test picture" if ok else "no picture came back"))
+    else:
+        out.append(_c("camera", OK, "ready (on when a picture's wanted)"))
+    # sound
+    if speaker is None:
+        out.append(_c("speaker", NOT_FITTED if "Speaker" in startup else OFF, startup.get("Speaker", "not set up")))
+    else:
+        err = speaker.status().get("error")
+        out.append(_c("speaker", PROBLEM if err else OK, err or f"voice: {speaker.status().get('voice')}"))
+    out.append(_c("microphone", OK if mic else NOT_FITTED, startup.get("Mic", "") if not mic else "connected"))
+    if listener is None:
+        out.append(_c("wake word (\"Hey TARS\")", NOT_FITTED if not mic else PROBLEM,
+                      "needs the microphone" if not mic else startup.get("Wake word", "not running")))
+    else:
+        err = getattr(listener, "error", None)
+        out.append(_c("wake word (\"Hey TARS\")", PROBLEM if err else OK, err or "listening"))
+    out.append(_c("screen", OK if display else NOT_FITTED,
+                  "connected" if display else startup.get("Screen", "not connected")))
+    # sensors
+    if not getattr(cfg, "sensors_enabled", False):
+        out.append(_c("distance and tilt sensors", NOT_FITTED, "not fitted (sensors_enabled is false)"))
+    elif sensors is None:
+        why = "; ".join(f"{k}: {v}" for k, v in startup.items()
+                        if k in ("Sensors", "Distance sensors", "Tilt sensor")) or "didn't start"
+        out.append(_c("distance and tilt sensors", PROBLEM, why))
+    else:
+        st = sensors.status()
+        if st.get("error"):
+            out.append(_c("distance and tilt sensors", PROBLEM, st["error"]))
+        elif not st.get("calibrated"):
+            out.append(_c("distance and tilt sensors", PROBLEM, "working but not calibrated yet"))
+        else:
+            out.append(_c("distance and tilt sensors", OK, "working and calibrated"))
+    if watcher is not None:
+        err = watcher.status().get("error")
+        out.append(_c("noticing changes", PROBLEM if err else OK, err or "glancing every couple of minutes"))
+    # vitals
+    v = vitals.status() if vitals else {}
+    p = v.get("power")
+    if p is None:
+        out.append(_c("power supply", NOT_FITTED, "no reading (not a Pi?)"))
+    elif p["undervoltage_now"]:
+        out.append(_c("power supply", PROBLEM, "voltage is too low right now: weak supply or a tired battery"))
+    elif p["undervoltage_since_boot"]:
+        out.append(_c("power supply", PROBLEM, "fine now, but it dipped too low since he started"))
+    else:
+        out.append(_c("power supply", OK, "steady"))
+    b = v.get("battery")
+    if not b:
+        out.append(_c("battery level", NOT_FITTED, "no INA260 battery sensor fitted"))
+    elif b.get("error"):
+        out.append(_c("battery level", PROBLEM, b["error"]))
+    else:
+        out.append(_c("battery level", PROBLEM if b["percent"] <= 15 else OK,
+                      f"{b['percent']}% ({b['volts']} V)"))
+    w = v.get("wifi")
+    if w is None:
+        out.append(_c("Wi-Fi", NOT_FITTED, "no reading"))
+    else:
+        out.append(_c("Wi-Fi", PROBLEM if w["signal_dbm"] < -75 else OK,
+                      f"{w['quality']} ({w['signal_dbm']} dBm)"))
+    # the Pi itself
+    t = cpu_temp()
+    if t is not None:
+        out.append(_c("temperature", PROBLEM if t >= 80 else OK,
+                      f"{t:.0f} °C" + (" (hot: it slows itself down)" if t >= 80 else "")))
+    try:
+        free_gb = shutil.disk_usage("/").free / 1e9
+        out.append(_c("storage", PROBLEM if free_gb < 1 else OK, f"{free_gb:.1f} GB free"))
+    except OSError:
+        pass
+    mem = mem_available_mb()
+    if mem is not None:
+        out.append(_c("memory", PROBLEM if mem < 150 else OK, f"{mem} MB free"))
+    ver = code_version(repo or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    if ver:
+        out.append(_c("code version", OK, ver))
+    return out

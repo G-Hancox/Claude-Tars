@@ -1058,3 +1058,52 @@ class CameraReuseTests(unittest.TestCase):
         finally:
             cam.close()
         self.assertTrue(made[0].closed)               # shut down for good at the end
+
+
+class VitalsTests(unittest.TestCase):
+    def test_power_flags(self):
+        from tars.vitals import power_flags
+        self.assertEqual(power_flags(lambda: "0"), {"undervoltage_now": False, "throttled_now": False,
+                                                     "undervoltage_since_boot": False})
+        p = power_flags(lambda: "throttled=0x50005")
+        self.assertTrue(p["undervoltage_now"] and p["throttled_now"] and p["undervoltage_since_boot"])
+
+    def test_wifi_and_battery(self):
+        import tempfile
+        from tars.vitals import wifi, battery_percent
+        f = tempfile.NamedTemporaryFile("w", delete=False)
+        f.write("Inter-| sta-|   Quality        |   Discarded packets\n face | tus | link level noise |"
+                "  nwid  crypt\n wlan0: 0000   70.  -21.  -256        0      0\n")
+        f.close()
+        self.assertEqual(wifi(f.name), {"signal_dbm": -21, "quality": "excellent"})
+        self.assertIsNone(wifi("/nonexistent"))
+        self.assertEqual(battery_percent(12.6), 100)
+        self.assertEqual(battery_percent(11.3), 50)
+        self.assertEqual(battery_percent(9.0), 0)
+
+
+class HealthTests(unittest.TestCase):
+    def test_every_part_is_reported(self):
+        from tars.camera import OnDemandCamera
+        cam = OnDemandCamera(lambda: MockCamera(fps=20), settle_s=0.05)
+        legs = Legs(MockPCA9685(), Config(positions_file=""))
+        server = make_server(legs, "127.0.0.1", 0, camera=cam, cfg=Config(),
+                             startup={"Speaker": "no sound card", "Screen": "no /dev/fb1"})
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{server.server_address[1]}/health?test=1",
+                                        timeout=10) as r:
+                checks = {c["part"]: c for c in json.loads(r.read())["checks"]}
+        finally:
+            server.shutdown()
+            server.server_close()
+            cam.close()
+        self.assertEqual(checks["camera"]["state"], "ok")
+        self.assertIn("test picture", checks["camera"]["detail"])
+        self.assertEqual(checks["speaker"]["state"], "not fitted")
+        self.assertIn("no sound card", checks["speaker"]["detail"])
+        self.assertEqual(checks["screen"]["detail"], "no /dev/fb1")
+        self.assertEqual(checks["distance and tilt sensors"]["state"], "not fitted")
+        for part in ("servo board (legs)", "microphone", "wake word (\"Hey TARS\")", "power supply",
+                     "battery level", "Wi-Fi"):
+            self.assertIn(part, checks)

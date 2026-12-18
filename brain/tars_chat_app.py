@@ -67,6 +67,10 @@ class ChatApp:
                 self._refresh()
             s = dict(self.state)
         s["thinking"] = bool(getattr(self.voice, "thinking", False))
+        watch = getattr(self.voice, "health", None)
+        if watch is not None and watch.latest:
+            s["systems"] = [{"part": c["part"], "state": c["state"], "detail": c["detail"]}
+                            for c in watch.latest]
         try:
             import tars_wonder
             s["wonders"] = [{"q": w["q"], "u": int(w["urgency"]), "asked": bool(w.get("asked"))}
@@ -156,6 +160,16 @@ class ChatApp:
                 return self.send(LOOK)
             if name == "mic":
                 return self.listen()
+            if name == "check":
+                watch = getattr(self.voice, "health", None)
+                if watch is None:
+                    return {"ok": False, "error": "The self-check isn't running."}
+
+                def check():
+                    import tars_health
+                    watch.latest = tars_health.all_checks(watch.tars, test_camera=True)
+                threading.Thread(target=check, daemon=True).start()
+                return {"ok": True}
             if name == "snap":
                 if not t.snapshot():
                     return {"ok": False, "error": "No picture."}
