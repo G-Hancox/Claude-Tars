@@ -52,7 +52,8 @@ fi
 sudo iw dev wlan0 set power_save off 2>/dev/null || true
 
 sudo systemctl daemon-reload
-sudo systemctl enable --now claude-tars
+sudo systemctl enable claude-tars
+sudo systemctl restart claude-tars      # restart, so new code (and settings) take effect now
 sleep 3
 systemctl --no-pager --lines=5 status claude-tars || true
 echo
