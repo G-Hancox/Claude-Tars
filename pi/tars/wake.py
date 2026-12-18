@@ -494,7 +494,9 @@ def main():
         stream = ArecordStream(cfg.audio_in_device)
         stream.open()
         buf = deque(maxlen=RATE // CHUNK)
-        print("Listening. Say 'Hey TARS'. Ctrl+C to stop.")
+        print(f"Listening (wakes above {det.threshold:.2f}). Say 'Hey TARS' a few times, then talk "
+              "normally. Each thing heard gets a line with its peak score. Ctrl+C to stop.")
+        peaks, peak, quiet = [], 0.0, 0
         try:
             while True:
                 buf.append(stream.read(CHUNK))
@@ -503,9 +505,26 @@ def main():
                     w = np.frombuffer(b"".join(buf), dtype="<i2").astype(np.float32) / 32768.0
                     hit, score = det.check(w, time.monotonic())
                     bar = "#" * int(score * 40)
-                    print(f"\r{score:.2f} {bar:<40} {'HEY TARS!' if hit else '':10}", end="", flush=True)
+                    print(f"\r{score:.2f} {bar:<40}", end="", flush=True)
+                    if score >= 0.15:
+                        peak, quiet = max(peak, score), 0
+                    elif peak:
+                        quiet += 1
+                        if quiet >= 6:                      # it went quiet: keep this one's peak
+                            peaks.append(peak)
+                            verdict = "WAKES" if peak >= det.threshold else "doesn't wake"
+                            print(f"\rheard something: peak {peak:.2f}  ({verdict}){' ' * 30}", flush=True)
+                            peak, quiet = 0.0, 0
         except KeyboardInterrupt:
             print()
+            if peak:
+                peaks.append(peak)
+            if peaks:
+                top = sorted(peaks, reverse=True)
+                print(f"Heard {len(peaks)} things. Peaks, highest first: "
+                      + ", ".join(f"{p:.2f}" for p in top[:15]))
+                print(f"{sum(p >= det.threshold for p in peaks)} of them would wake him "
+                      f"(threshold {det.threshold:.2f}).")
         finally:
             stream.close()
         return 0
