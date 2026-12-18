@@ -372,7 +372,7 @@ class LiveLoopTest(unittest.TestCase):
             time.sleep(0.5)
             with open(log) as f:
                 args = json.load(f)
-            self.assertEqual(args[:2], ["-p", "What's up?"])
+            self.assertEqual(args[:2], ["-p", "[Typed in the chat window.] What's up?"])
             self.assertIn("playing TARS", args[args.index("--append-system-prompt") + 1])
         finally:
             if voice:
