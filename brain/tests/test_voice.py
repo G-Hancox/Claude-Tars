@@ -100,6 +100,19 @@ class LocalCommandTests(unittest.TestCase):
         self.assertEqual(self.tars.p["humor"], 60)
         self.assertIn("only goes up to 100", self.tars.said[-1][0])
 
+    def test_volume_and_mic_by_voice(self):
+        lv = {}
+        self.tars.levels = lambda **c: (lv.update(c), dict(lv))[1]
+        self.v.handle("Hey TARS, set your volume to 50%.")
+        self.assertEqual(self.tars.said[-1][0], "Volume, 50 percent. Confirmed.")
+        self.v.handle("Set your mic level to 90 percent.")
+        self.assertEqual(self.tars.said[-1][0], "Mic level, 90 percent. Confirmed.")
+        self.v.handle("mike 80")
+        self.assertEqual(lv, {"volume": 50, "mic": 80})
+        self.v.handle("volume 300")
+        self.assertIn("only goes up to 100", self.tars.said[-1][0])
+        self.assertEqual(self.claude.calls, [])
+
     def test_ordinary_questions_go_to_claude(self):
         self.claude.replies.append(ok("It's a workbench."))
         self.v.handle("What do you see on the table?")

@@ -45,7 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SESSION_IDLE_S = 10 * 60          # a pause longer than this starts a fresh conversation
 CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
-           "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,"
+           "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,mcp__tars__levels,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
            "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
            "WebSearch,WebFetch")
@@ -245,6 +245,19 @@ class Voice:
         self.last_persona = {"mode": "tars", "honesty": 90, "humor": 75}
 
     # -- things handled locally --------------------------------------------------------------
+    def set_level(self, what, value):
+        """ "volume 50" / "mic 90" said straight out: set it, no need to ask Claude."""
+        kind = "mic" if what.startswith(("mic", "mike", "ear", "hearing")) else "volume"
+        name = "Mic level" if kind == "mic" else "Volume"
+        if value > 100:
+            return f"{name} only goes up to 100 percent."
+        try:
+            lv = self.tars.levels(**{kind: value})
+        except TarsError as e:
+            return f"I can't change my {'mic' if kind == 'mic' else 'volume'} right now. {e}"
+        got = lv.get(kind)
+        return f"{name}, {value if got is None else got} percent. Confirmed."
+
     def local_command(self, text):
         t = re.sub(r"[^a-z0-9 ]", "", text.lower()).strip()
         t = re.sub(r"^(hey|ok|okay) (tars|claude) ", "", t)
@@ -283,6 +296,9 @@ class Voice:
                 return f"{which.capitalize()} only goes up to 100 percent.", None
             p = self.tars.persona(**{which: value})
             return tars_settings.confirmation({which: value}, p), None
+        m = re.fullmatch(LEVEL_COMMAND, t)
+        if m:
+            return self.set_level(m.group(1), int(m.group(2))), None
         m = re.fullmatch(r"(?:turn |switch )?(?:(on|off) )?(?:your )?(?:idle|idol|idle time|idol) moments?(?: mode)?(?: (on|off))?", t)
         if m and (m.group(1) or m.group(2)) and self.idle is not None:
             return self.idle.set_enabled((m.group(1) or m.group(2)) == "on"), None
@@ -635,6 +651,13 @@ HOW_NOTES = {
              "into text, so odd words may be mishearings.] ",
     "typed": "[Typed in the chat window.] ",
 }
+
+# "set your volume to 50 percent", "mic level 80", "turn your microphone sensitivity to 70"
+LEVEL_COMMAND = (r"(?:(?:set|change|turn|put|make) )?(?:your |the )?"
+                 r"(volume|speaker volume|speaker|speakers|sound|voice volume|"
+                 r"mic|mike|microphone|mic level|mike level|microphone level|mic sensitivity|"
+                 r"microphone sensitivity|mic volume|microphone volume|mic gain|ears|hearing)"
+                 r"(?: level| setting| volume)?(?: to| at| up to| down to)? (\d{1,3})(?: percent)?")
 
 LOCK_PORT = 47811                  # only one voice program at a time (see single_instance)
 OFF_AFTER_S = 60                   # this long without reaching TARS means his power is off

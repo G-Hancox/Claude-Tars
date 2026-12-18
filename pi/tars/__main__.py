@@ -74,6 +74,11 @@ def main():
     if speaker:
         record_speech(speaker, transcript)
     persona = Persona(cfg)
+    levels = None
+    if not mock:
+        from .levels import Levels
+        levels = Levels(cfg)
+        levels.restore()                      # the volume and mic level he was last set to
     heard = listener = None
     if cfg.wake_enabled:
         from .wake import ArecordStream, Detector, Heard, WakeListener, beep_wav
@@ -162,7 +167,8 @@ def main():
                          display=display, heard=heard, persona=persona, listener=listener,
                          power_off=power_off, sleeper=sleeper, restart=None if mock else restart,
                          sensors=sensors, transcript=transcript, watcher=watcher,
-                         vitals=None if mock else Vitals(cfg), cfg=cfg, startup=STARTUP)
+                         vitals=None if mock else Vitals(cfg), cfg=cfg, startup=STARTUP,
+                         levels=levels)
     booted = time.monotonic()
     # The 30 minutes count from boot, not from "never used": otherwise he'd doze off right away.
     sleeper.unused_for = lambda: min(server.unused_for(), time.monotonic() - booted)

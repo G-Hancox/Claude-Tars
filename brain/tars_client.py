@@ -116,6 +116,12 @@ class Tars:
     def listen(self, seconds):
         return self._request("POST", "/listen", {"seconds": seconds}, timeout=seconds + 15, raw=True)
 
+    def levels(self, **changes):
+        """Speaker volume and mic level, 0-100. With changes (volume=, mic=), sets them."""
+        if changes:
+            return self._request("POST", "/levels", changes)
+        return self._request("GET", "/levels")
+
     def persona(self, **changes):
         if changes:
             return self._request("POST", "/persona", changes)

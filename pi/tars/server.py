@@ -64,7 +64,7 @@ def _number(data, key, default=0.0):
 def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=None, display=None,
                 heard=None, persona=None, listener=None, power_off=None, sleeper=None,
                 restart=None, sensors=None, transcript=None, watcher=None, vitals=None,
-                cfg=None, startup=None):
+                cfg=None, startup=None, levels=None):
     token = token if token is not None else os.environ.get("TARS_TOKEN") or None
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
@@ -187,6 +187,11 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 self._get_heard()
             elif path == "/transcript":
                 self._get_transcript()
+            elif path == "/levels":
+                if levels:
+                    self._send(200, levels.get())
+                else:
+                    self._send(503, {"error": "no sound card control"})
             elif path == "/persona":
                 if persona:
                     self._send(200, persona.to_dict())
@@ -265,7 +270,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/stop": self._stop, "/release": self._release, "/move": self._move,
                 "/say": self._say, "/play": self._play, "/listen": self._listen,
                 "/display": self._display, "/heard": self._post_heard, "/persona": self._persona,
-                "/shutdown": self._shutdown,
+                "/shutdown": self._shutdown, "/levels": self._levels,
                 "/sleep": self._sleep, "/wake": self._wake, "/restart": self._restart,
                 "/transcript": self._post_transcript,
             }.get(path)
@@ -412,6 +417,20 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             if unknown:
                 raise BadRequest(f"unknown setting: {', '.join(sorted(unknown))}")
             self._send(200, persona.update(**data))
+
+        def _levels(self):
+            if not levels:
+                return self._send(503, {"error": "no sound card control"})
+            data = self._json()
+            unknown = set(data) - {"volume", "mic"}
+            if unknown:
+                raise BadRequest(f"unknown setting: {', '.join(sorted(unknown))}")
+            try:
+                self._send(200, levels.set(volume=data.get("volume"), mic=data.get("mic")))
+            except ValueError as e:
+                raise BadRequest(str(e))
+            except RuntimeError as e:
+                self._send(503, {"error": str(e)})
 
         def _display(self):
             if not display:

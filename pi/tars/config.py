@@ -112,6 +112,8 @@ class Config:
     # Changeable on the fly (phone page, voice, or POST /persona); saved in persona_file.
     persona: str = "claude"
     persona_file: str = "~/.claude_tars_persona.json"
+    # Speaker volume and mic level (0-100), set by voice or chat; put back on every start.
+    levels_file: str = "~/.claude_tars_levels.json"
 
     host: str = "0.0.0.0"
     port: int = 8080

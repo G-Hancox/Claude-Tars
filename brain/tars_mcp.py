@@ -170,6 +170,25 @@ async def personality(mode: str = "", honesty: int = -1, humor: int = -1) -> str
 
 
 @mcp.tool()
+async def levels(volume: int = -1, mic: int = -1) -> str:
+    """Read or change your speaker volume and mic level, 0-100 percent. With no arguments,
+    just reports. Use it whenever G asks, however he phrases it ("turn it up a bit" = about
+    +15; "you're too loud" = lower the volume; "you can't hear me" = raise the mic).
+    Confirm the new value to G in a few words, e.g. "Volume, 50 percent. Confirmed."
+    A higher mic level hears "Hey TARS" from further away but also more room noise."""
+    changes = {}
+    if volume >= 0:
+        changes["volume"] = max(0, min(100, int(volume)))
+    if mic >= 0:
+        changes["mic"] = max(0, min(100, int(mic)))
+    lv = await _call(tars.levels, **changes) if changes else await _call(tars.levels)
+    def pct(v):
+        return "unknown" if v is None else f"{v}%"
+    now = f"Volume {pct(lv.get('volume'))}, mic {pct(lv.get('mic'))}."
+    return ("CHANGED. " if changes else "") + now
+
+
+@mcp.tool()
 async def remember(note: str) -> str:
     """Save a short note that lasts between conversations (up to 300 characters).
     Use it on your own for unfinished jobs, facts about the house, who's who, and G's

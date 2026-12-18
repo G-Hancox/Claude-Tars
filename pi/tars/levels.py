@@ -1,0 +1,136 @@
+"""Speaker volume and mic level, 0-100 %, on the USB sound card.
+
+Set by voice ("Hey TARS, set your volume to 50 percent"), the chat window or POST /levels.
+The values are saved in levels_file and put back every time TARS starts, so a reboot or a
+re-plugged card doesn't quietly undo them.
+"""
+
+import json
+import os
+import re
+import subprocess
+
+# Mixer control names USB cards use, best first.
+SPEAKER_NAMES = ("Speaker", "PCM", "Master", "Headphone", "Playback")
+MIC_NAMES = ("Mic", "Capture", "Mic Capture", "Microphone")
+
+
+def _run(args, runner=None):
+    run = runner or (lambda a: subprocess.run(a, capture_output=True, text=True, timeout=5))
+    r = run(args)
+    return r.returncode, (r.stdout or "") + (r.stderr or "")
+
+
+class Levels:
+    def __init__(self, cfg, runner=None):
+        self.cfg = cfg
+        self.runner = runner
+        path = getattr(cfg, "levels_file", "") or ""
+        self._file = os.path.expanduser(path) if path else None
+
+    # -- the card ------------------------------------------------------------------------
+
+    def card(self):
+        """The USB card's ALSA name ("Device"), or None if there isn't one."""
+        dev = getattr(self.cfg, "audio_out_device", "") or ""
+        m = re.search(r"CARD=([^,]+)", dev)
+        return m.group(1) if m else None
+
+    def _controls(self, card):
+        code, out = _run(["amixer", "-c", card, "scontrols"], self.runner)
+        if code:
+            raise RuntimeError(out.strip() or "amixer failed")
+        return re.findall(r"Simple mixer control '([^']+)'", out)
+
+    def _control(self, card, kind):
+        names = self._controls(card)
+        wanted = SPEAKER_NAMES if kind == "volume" else MIC_NAMES
+        for w in wanted:
+            for n in names:
+                if n.lower() == w.lower():
+                    return n
+        for n in names:                  # e.g. "Mic Capture Volume"-style names
+            if any(w.lower() in n.lower() for w in wanted):
+                return n
+        return None
+
+    # -- reading and setting ---------------------------------------------------------------
+
+    def get(self):
+        """{"volume": 0-100 or None, "mic": 0-100 or None, "card": name or None}"""
+        card = self.card()
+        out = {"volume": None, "mic": None, "card": card}
+        if not card:
+            return out
+        for kind in ("volume", "mic"):
+            try:
+                ctl = self._control(card, kind)
+                if ctl:
+                    code, text = _run(["amixer", "-c", card, "sget", ctl], self.runner)
+                    pcts = [int(p) for p in re.findall(r"\[(\d{1,3})%\]", text)]
+                    if not code and pcts:
+                        out[kind] = round(sum(pcts) / len(pcts))
+            except (RuntimeError, OSError, subprocess.SubprocessError):
+                pass
+        return out
+
+    def set(self, volume=None, mic=None, save=True):
+        """Set either or both (0-100). Returns get() afterwards. Raises ValueError for a bad
+        value and RuntimeError when there's no card or it has no such control."""
+        changes = {k: v for k, v in (("volume", volume), ("mic", mic)) if v is not None}
+        for k, v in changes.items():
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 100:
+                raise ValueError(f"{k} must be 0-100")
+        card = self.card()
+        if not card:
+            raise RuntimeError("no USB sound card fitted")
+        for kind, value in changes.items():
+            ctl = self._control(card, kind)
+            if not ctl:
+                raise RuntimeError(f"the sound card has no {'speaker' if kind == 'volume' else 'mic'} level control")
+            args = ["amixer", "-c", card, "sset", ctl, f"{int(round(value))}%"]
+            if kind == "mic":
+                args.append("cap")       # make sure it's switched on for recording, too
+            else:
+                args.append("unmute")
+            code, text = _run(args, self.runner)
+            if code:
+                raise RuntimeError(text.strip() or "amixer failed")
+        if save and changes:
+            self._save(changes)
+        return self.get()
+
+    # -- remembering -----------------------------------------------------------------------
+
+    def saved(self):
+        if not self._file:
+            return {}
+        try:
+            with open(self._file) as f:
+                data = json.load(f)
+            return {k: data[k] for k in ("volume", "mic") if isinstance(data.get(k), (int, float))}
+        except (OSError, ValueError):
+            return {}
+
+    def _save(self, changes):
+        if not self._file:
+            return
+        data = self.saved()
+        data.update({k: int(round(v)) for k, v in changes.items()})
+        tmp = self._file + ".tmp"
+        try:
+            with open(tmp, "w") as f:
+                json.dump(data, f)
+            os.replace(tmp, self._file)
+        except OSError:
+            pass
+
+    def restore(self):
+        """Put the saved levels back (at start, or when a card is plugged in). Never raises."""
+        s = self.saved()
+        if not s:
+            return None
+        try:
+            return self.set(save=False, **s)
+        except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
+            return None
