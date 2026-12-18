@@ -110,6 +110,7 @@ def update(force=False, fetch=None, root=ROOT, progress=None):
     how it's going: stages check, download, install, done, current, failed."""
     report = progress or (lambda stage, fraction, text: stage in ("download",) or _console_progress(stage, fraction, text))
     if not force and os.path.exists(os.path.join(DATA, "no-auto-update")):
+        report("current", 1.0, "Automatic updates are switched off (no-auto-update file).")
         return False
     report("check", 0.05, "Checking GitHub for updates...")
     sha = latest_version(fetch)
@@ -117,7 +118,7 @@ def update(force=False, fetch=None, root=ROOT, progress=None):
         report("failed", None, "Couldn't reach GitHub. TARS keeps the code he has.")
         return False
     if sha == installed_version() and not force:
-        report("current", 1.0, "TARS is already up to date.")
+        report("current", 1.0, f"TARS is already up to date (version {sha[:7]}).")
         return False
 
     def got(done, total):
@@ -369,7 +370,21 @@ def run_always(tray=True):
     """Keep the voice program running in the background, with TARS's icon in the tray."""
     log = open_log()
     log.write(f"\n--- TARS brain starting in the background ({os.getpid()}) ---\n")
-    update()
+    # Show what's happening: a small window says whether there's an update (and its progress),
+    # then closes itself after a few seconds.
+    try:
+        import tars_update_window
+        updated = tars_update_window.run(lambda progress: update(progress=progress),
+                                         heading="Starting TARS")
+    except Exception as e:  # noqa: BLE001 - never let the window stop the brain starting
+        log.write(f"(Update window failed: {e})\n")
+        updated = update()
+    if updated:
+        # New code is on disk, but this process is still the old one: start afresh on it.
+        log.write("--- updated at start: starting again on the new code ---\n")
+        log.flush()
+        start_brain_in_background()
+        return 0
     sys.path.insert(0, HERE)
     import tars_tray
     def relaunch():

@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CLOSE_AFTER_MS = 4000        # a successful update closes itself after a few seconds
 
 
-def run(do_update, after=None):
+def run(do_update, after=None, heading="Updating TARS"):
     """do_update(progress) -> True if new code went in. after() runs once that's done
     (restarting the background brain), and its result is mentioned. Returns do_update's."""
     try:
@@ -19,7 +19,7 @@ def run(do_update, after=None):
         root = tk.Tk()
     except Exception:  # noqa: BLE001 - no tkinter or no screen: plain text
         return _console(do_update, after)
-    return _window(tk, ttk, root, do_update, after)
+    return _window(tk, ttk, root, do_update, after, heading)
 
 
 def _console(do_update, after):
@@ -31,8 +31,8 @@ def _console(do_update, after):
     return updated
 
 
-def _window(tk, ttk, root, do_update, after):
-    root.title("Updating TARS")
+def _window(tk, ttk, root, do_update, after, heading="Updating TARS"):
+    root.title(heading)
     root.resizable(False, False)
     try:
         root.iconbitmap(os.path.join(HERE, "icons", "tars-always.ico"))
@@ -41,7 +41,7 @@ def _window(tk, ttk, root, do_update, after):
     root.configure(padx=22, pady=18)
     root.attributes("-topmost", True)
 
-    title = ttk.Label(root, text="Updating TARS", font=("Segoe UI", 12, "bold"))
+    title = ttk.Label(root, text=heading, font=("Segoe UI", 12, "bold"))
     title.pack(anchor="w")
     text = ttk.Label(root, text="Starting...", width=52)
     text.pack(anchor="w", pady=(6, 10))
@@ -81,7 +81,7 @@ def _window(tk, ttk, root, do_update, after):
             if restarted:
                 root.after(0, lambda: text.configure(
                     text=text.cget("text") + "\nThe background brain restarted on the new code."))
-        if result.get("stage") in ("done", "current"):
+        if result.get("stage") != "failed":
             root.after(CLOSE_AFTER_MS, root.destroy)   # a problem stays up until Close
 
     threading.Thread(target=work, daemon=True).start()
