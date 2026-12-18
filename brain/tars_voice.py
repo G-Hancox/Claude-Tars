@@ -135,6 +135,14 @@ def find_claude():
     return local if os.path.exists(local) else None
 
 
+def now_line(now=None):
+    """The date and time, for every reply (Claude Code itself only knows the date)."""
+    import datetime as dt
+    now = now or dt.datetime.now()
+    return (f"Right now it's {now:%A}, {now:%B} {now.day}, {now.year}, "
+            f"{now.hour % 12 or 12}:{now:%M} {'AM' if now.hour < 12 else 'PM'} (G's local time).\n")
+
+
 def voice_model():
     """Which Claude model answers out loud and in the chat window: "voice_model" in
     settings.json ("sonnet", "haiku", "opus"), or blank for Claude Code's own default."""
@@ -438,7 +446,7 @@ class Voice:
         if self.session_mode != persona["mode"] or now - self.last_turn > SESSION_IDLE_S:
             self.wrap_up()
             self.session = None
-        system = (VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
+        system = (now_line() + VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
                   + "\n" + tars_memory.for_prompt() + tars_wonder.for_prompt())
         self.fillers.start(persona)
         self.thinking = True
