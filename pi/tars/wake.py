@@ -509,6 +509,8 @@ def main():
         print(f"Listening (wakes above {det.threshold:.2f}). Say 'Hey TARS' a few times, then talk "
               "normally. Each thing heard gets a line with its peak score. Ctrl+C to stop.")
         peaks, peak, quiet, woke, loudest, reason = [], 0.0, 0, False, 0.0, ""
+        background = None   # the room's own hum, learned as it listens
+        span = 0            # how long this one has gone on (checks are 0.1 s apart)
         try:
             while True:
                 buf.append(stream.read(CHUNK))
@@ -519,21 +521,27 @@ def main():
                     level = float(np.sqrt(np.mean(w ** 2)))
                     bar = "#" * int(score * 40)
                     print(f"\r{score:.2f} {bar:<40} level {level:.3f}", end="", flush=True)
-                    if score >= 0.15 or level >= 0.003:
+                    background = level if background is None else (
+                        min(level, background * 1.02 + 1e-5) if level > background else
+                        0.9 * background + 0.1 * level)
+                    active = level >= max(0.003, background * 2.0) or (
+                        score >= 0.15 and level >= background * 1.3)
+                    if active and span < 30:                # anything over 3 s gets its own line
+                        span += 1
                         peak, quiet = max(peak, score), 0
                         woke = woke or hit
                         loudest = max(loudest, level)
                         reason = det.last_reason or reason
                     elif peak or loudest:
-                        quiet += 1
+                        quiet = 6 if span >= 30 else quiet + 1
                         if quiet >= 6:                      # it went quiet: keep this one's peak
                             peaks.append(peak)
                             verdict = "WAKES" if woke else "doesn't wake"
                             if not woke and peak < 0.15 and reason:
                                 verdict += f", {reason}"
-                            print(f"\rheard something: peak {peak:.2f}, loudness {loudest:.3f}  "
-                                  f"({verdict}){' ' * 20}", flush=True)
-                            peak, quiet, woke, loudest, reason = 0.0, 0, False, 0.0, ""
+                            print(f"\rheard something: peak {peak:.2f}, loudness {loudest:.3f} "
+                                  f"(room {background:.3f})  ({verdict}){' ' * 10}", flush=True)
+                            peak, quiet, woke, loudest, reason, span = 0.0, 0, False, 0.0, "", 0
         except KeyboardInterrupt:
             print()
             if peak:
