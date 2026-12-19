@@ -18,7 +18,8 @@ WORDS = {"excited": "joy", "happy": "joy", "glad": "joy", "cheerful": "joy", "up
          "normal": "neutral", "calm": "neutral", "flat": "neutral", "dry": "neutral",
          "deadpan": "neutral", "default": "neutral"}
 PARTS = {"fillers": "his filler lines while he thinks",
-         "replies": "replies that don't pick a mood themselves"}
+         "replies": "replies that don't pick a mood themselves",
+         "wake": 'his "Yes?" / "You called?" after "Hey TARS" (kept on the body)'}
 FILE = os.environ.get("TARS_VOICES_FILE", os.path.join(
     os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars")), "voices.json"))
 _lock = threading.Lock()
@@ -47,7 +48,8 @@ def get(part):
 def set_voice(part, mood):
     part = str(part or "").strip().lower()
     part = {"filler": "fillers", "filler words": "fillers", "filler lines": "fillers",
-            "reply": "replies", "answers": "replies", "everything": "replies"}.get(part, part)
+            "reply": "replies", "answers": "replies", "everything": "replies",
+            "hey tars": "wake", "wake word": "wake", "wake reply": "wake", "yes": "wake"}.get(part, part)
     if part not in PARTS:
         return f"Unknown part '{part}'. Choose one of: {', '.join(PARTS)}."
     m = mood_of(mood)
@@ -67,6 +69,8 @@ def set_voice(part, mood):
     return f"Done: {PARTS[part]} now use the {m} voice."
 
 
-def describe():
+def describe(wake=None):
     data = _load()
+    if wake:
+        data["wake"] = wake
     return "\n".join(f"- {part} ({what}): {data.get(part, 'neutral')}" for part, what in PARTS.items())

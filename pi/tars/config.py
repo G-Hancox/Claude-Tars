@@ -119,6 +119,8 @@ class Config:
     wake_threshold: float = 0.84    # 0-1; lower = wakes more easily (and more by mistake)
     # Said after "Hey TARS", taking turns down the list ("" or [] = just beep)
     wake_reply: list = field(default_factory=lambda: ["Yes?", "You called?"])
+    wake_reply_mood: str = "joy"    # which mood voice says it (TARS can change it)
+    wake_voice_file: str = "~/.claude_tars_wake_voice.json"
     wake_min_level: float = 0.004   # quietest sound the wake word listens to; lower = less shouting
 
     # Personality. "claude" = Claude being itself; "tars" = Claude playing TARS.

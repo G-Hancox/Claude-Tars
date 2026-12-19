@@ -318,13 +318,23 @@ async def add_filler(line: str, kind: str = "wait", mode: str = "tars") -> str:
 async def voice(part: str = "", mood: str = "") -> str:
     """Choose which of your voices you use for what. Your voice file has one per mood: neutral,
     joy, curiosity, surprise, fear, sadness, anger, love ("excited" or "happy" mean joy).
-    part is "fillers" (your lines while you think) or "replies" (any reply that doesn't tag its
-    own mood). With no arguments, says what's set. Yours to change whenever you like, or when
+    part is "fillers" (your lines while you think), "replies" (any reply that doesn't tag its
+    own mood) or "wake" (your "Yes?" / "You called?" after "Hey TARS"). With no arguments, says what's set. Yours to change whenever you like, or when
     G asks ("use your excited voice for your fillers"); "neutral" puts a part back to normal.
     A single reply can still pick its own mood with a tag like [joy] at the start."""
     if not part and not mood:
-        return "Your voices:\n" + tars_voices.describe()
-    return tars_voices.set_voice(part, mood)
+        try:
+            wake = (await _call(tars.wake_voice)).get("mood")
+        except Exception:  # noqa: BLE001 - body off: show the rest
+            wake = None
+        return "Your voices:\n" + tars_voices.describe(wake)
+    result = tars_voices.set_voice(part, mood)
+    if result.startswith("Done") and "after \"Hey TARS\"" in result:
+        try:
+            await _call(tars.wake_voice, tars_voices.mood_of(mood))
+        except Exception as e:  # noqa: BLE001
+            return f"Couldn't reach your body to change that: {e}"
+    return result
 
 
 @mcp.tool()

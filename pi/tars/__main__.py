@@ -80,6 +80,8 @@ def main():
         from .levels import Levels
         levels = Levels(cfg)
         levels.restore()                      # the volume and mic level he was last set to
+    from .levels import WakeVoice
+    wake_voice = WakeVoice(cfg)
     heard = listener = None
     if cfg.wake_enabled:
         from .wake import ArecordStream, Detector, Heard, WakeListener, beep_wav
@@ -96,7 +98,7 @@ def main():
                 def beep():
                     reply = replies[turn[0] % len(replies)] if replies else ""
                     turn[0] += 1
-                    if speaker and not speaker.acknowledge(reply):
+                    if speaker and not speaker.acknowledge(reply, wake_voice.get()):
                         speaker.play_wav(beep_wav())     # no TARS voice: fall back to the beep
 
                 from .config import refresh_audio
@@ -106,10 +108,13 @@ def main():
                 lst.start()
                 if speaker and getattr(speaker, "_piper", None) and replies:
                     # make the replies now, so the first one plays straight away
-                    def warm():
+                    def warm(mood=None):
+                        mood = mood or wake_voice.get()
                         for r in replies:
-                            speaker._piper.wav(r)
+                            speaker._piper.wav(r, None if mood == "neutral" else mood)
                     threading.Thread(target=warm, daemon=True).start()
+                    wake_voice.on_change = lambda m: threading.Thread(
+                        target=warm, args=(m,), daemon=True).start()
                 return lst
             listener = optional("Wake word", start_listener)
 
@@ -181,7 +186,7 @@ def main():
                          power_off=power_off, sleeper=sleeper, restart=None if mock else restart,
                          sensors=sensors, transcript=transcript, watcher=watcher,
                          vitals=None if mock else Vitals(cfg), cfg=cfg, startup=STARTUP,
-                         levels=levels)
+                         levels=levels, wake_voice=wake_voice)
     booted = time.monotonic()
     # The 30 minutes count from boot, not from "never used": otherwise he'd doze off right away.
     sleeper.unused_for = lambda: min(server.unused_for(), time.monotonic() - booted)

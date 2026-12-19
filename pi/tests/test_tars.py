@@ -1165,9 +1165,11 @@ class AcknowledgeTests(unittest.TestCase):
         sp = Speaker.__new__(Speaker)
         played = []
         sp.play_wav = played.append
-        sp._piper = type("P", (), {"wav": lambda self, t: b"RIFF....WAVE" + t.encode()})()
+        sp._piper = type("P", (), {"wav": lambda self, t, mood=None: b"RIFF....WAVE" + t.encode() + str(mood).encode()})()
         self.assertTrue(sp.acknowledge("Yes, you called?"))
-        self.assertEqual(played, [b"RIFF....WAVEYes, you called?"])
+        self.assertEqual(played, [b"RIFF....WAVEYes, you called?None"])
+        sp.acknowledge("Yes?", "joy")
+        self.assertEqual(played[-1], b"RIFF....WAVEYes?joy")
         sp._piper = None
         self.assertFalse(sp.acknowledge("Yes, you called?"))   # no voice: caller beeps instead
 
@@ -1212,3 +1214,20 @@ class ReverbTests(unittest.TestCase):
         self.assertEqual(len(y), sr + int(sr * 0.35))           # tail added, nothing cut
         self.assertGreater(np.abs(y[3200:5000]).max(), 0.01)    # it rings after the sound stops
         self.assertLessEqual(np.abs(y).max(), 0.99)
+
+
+class WakeVoiceTests(unittest.TestCase):
+    def test_mood_is_saved_and_checked(self):
+        import os, tempfile
+        from types import SimpleNamespace
+        from tars.levels import WakeVoice
+        f = os.path.join(tempfile.mkdtemp(), "w.json")
+        wv = WakeVoice(SimpleNamespace(wake_reply_mood="joy", wake_voice_file=f))
+        self.assertEqual(wv.get(), "joy")
+        seen = []
+        wv.on_change = seen.append
+        wv.set("curiosity")
+        self.assertEqual(WakeVoice(SimpleNamespace(wake_reply_mood="joy", wake_voice_file=f)).get(), "curiosity")
+        self.assertEqual(seen, ["curiosity"])
+        with self.assertRaises(ValueError):
+            wv.set("sleepy")

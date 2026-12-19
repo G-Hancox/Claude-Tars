@@ -64,7 +64,7 @@ def _number(data, key, default=0.0):
 def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=None, display=None,
                 heard=None, persona=None, listener=None, power_off=None, sleeper=None,
                 restart=None, sensors=None, transcript=None, watcher=None, vitals=None,
-                cfg=None, startup=None, levels=None):
+                cfg=None, startup=None, levels=None, wake_voice=None):
     token = token if token is not None else os.environ.get("TARS_TOKEN") or None
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
@@ -187,6 +187,11 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 self._get_heard()
             elif path == "/transcript":
                 self._get_transcript()
+            elif path == "/wake_voice":
+                if wake_voice:
+                    self._send(200, {"mood": wake_voice.get()})
+                else:
+                    self._send(503, {"error": "no wake word"})
             elif path == "/levels":
                 if levels:
                     self._send(200, levels.get())
@@ -271,6 +276,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/say": self._say, "/play": self._play, "/listen": self._listen,
                 "/display": self._display, "/heard": self._post_heard, "/persona": self._persona,
                 "/shutdown": self._shutdown, "/levels": self._levels,
+                "/wake_voice": self._wake_voice,
                 "/sleep": self._sleep, "/wake": self._wake, "/restart": self._restart,
                 "/transcript": self._post_transcript,
             }.get(path)
@@ -417,6 +423,15 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             if unknown:
                 raise BadRequest(f"unknown setting: {', '.join(sorted(unknown))}")
             self._send(200, persona.update(**data))
+
+        def _wake_voice(self):
+            if not wake_voice:
+                return self._send(503, {"error": "no wake word"})
+            data = self._json()
+            try:
+                self._send(200, wake_voice.set(str(data.get("mood", ""))))
+            except ValueError as e:
+                raise BadRequest(str(e))
 
         def _levels(self):
             if not levels:

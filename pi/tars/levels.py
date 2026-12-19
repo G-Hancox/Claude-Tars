@@ -134,3 +134,42 @@ class Levels:
             return self.set(save=False, **s)
         except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
             return None
+
+
+MOODS = ("neutral", "joy", "curiosity", "surprise", "fear", "sadness", "anger", "love")
+
+
+class WakeVoice:
+    """Which mood voice his "Yes?" / "You called?" after the wake word uses. Set by TARS (or G)
+    through the PC; saved here so it survives restarts."""
+
+    def __init__(self, cfg):
+        self.default = getattr(cfg, "wake_reply_mood", "joy") or "neutral"
+        path = getattr(cfg, "wake_voice_file", "") or ""
+        self._file = os.path.expanduser(path) if path else None
+        self.on_change = None
+
+    def get(self):
+        if self._file:
+            try:
+                with open(self._file) as f:
+                    m = json.load(f).get("mood")
+                if m in MOODS:
+                    return m
+            except (OSError, ValueError, AttributeError):
+                pass
+        return self.default if self.default in MOODS else "neutral"
+
+    def set(self, mood):
+        if mood not in MOODS:
+            raise ValueError(f"mood must be one of: {', '.join(MOODS)}")
+        if self._file:
+            tmp = self._file + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump({"mood": mood}, f)
+            os.replace(tmp, self._file)
+        else:
+            self.default = mood
+        if self.on_change:
+            self.on_change(mood)
+        return {"mood": mood}

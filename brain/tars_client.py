@@ -116,6 +116,12 @@ class Tars:
     def listen(self, seconds):
         return self._request("POST", "/listen", {"seconds": seconds}, timeout=seconds + 15, raw=True)
 
+    def wake_voice(self, mood=None):
+        """The mood voice for his reply to "Hey TARS". With mood, sets it."""
+        if mood:
+            return self._request("POST", "/wake_voice", {"mood": mood})
+        return self._request("GET", "/wake_voice")
+
     def levels(self, **changes):
         """Speaker volume and mic level, 0-100. With changes (volume=, mic=), sets them."""
         if changes:
