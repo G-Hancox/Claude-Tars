@@ -35,6 +35,7 @@ import time
 import tars_dream
 import tars_fillers
 import tars_voices
+import tars_sounds
 import tars_idle
 import tars_memory
 import tars_wonder
@@ -48,7 +49,7 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,mcp__tars__levels,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__voice,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
+           "mcp__tars__drop_filler,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
            "WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
             "yourself: take a look() around first if you're curious (your call), then greet G with "
@@ -246,6 +247,16 @@ class Voice:
         self.last_persona = {"mode": "tars", "honesty": 90, "humor": 75}
 
     # -- things handled locally --------------------------------------------------------------
+    def play_sound(self, name):
+        """ "Play the drumroll" with a sound by that name: play it straight away, no Claude."""
+        try:
+            self.tars.play(tars_sounds.wav_of(name), name)
+        except ValueError as e:
+            return f"I can't play {name}. {e}."
+        except TarsError as e:
+            return f"I can't play {name} right now. {e}"
+        return ""                                 # the sound is the answer: nothing to say
+
     def set_level(self, what, value):
         """ "volume 50" / "mic 90" said straight out: set it, no need to ask Claude."""
         kind = "mic" if what.startswith(("mic", "mike", "ear", "hearing")) else "volume"
@@ -297,6 +308,9 @@ class Voice:
                 return f"{which.capitalize()} only goes up to 100 percent.", None
             p = self.tars.persona(**{which: value})
             return tars_settings.confirmation({which: value}, p), None
+        m = re.fullmatch(r"(?:can you |could you |please )?play (?:me )?(.+?)(?: please| for me)?", t)
+        if m and tars_sounds.find(m.group(1)):
+            return self.play_sound(tars_sounds.find(m.group(1))), None
         m = re.fullmatch(LEVEL_COMMAND, t)
         if m:
             return self.set_level(m.group(1), int(m.group(2))), None
@@ -636,6 +650,11 @@ class Voice:
                 pass
         if reply is None:                      # TARS is shutting down or dozing off, and said so
             print("TARS:   (goodnight)", flush=True)
+            return reply, emotion
+        if reply == "":                        # he answered with a sound effect
+            print("TARS:   (played a sound)", flush=True)
+            if how == "voice":
+                self.keep_listening()
             return reply, emotion
         print(f"TARS:   {reply}", flush=True)
         try:

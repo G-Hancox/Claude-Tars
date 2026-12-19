@@ -12,6 +12,7 @@ import tempfile
 
 import tars_fillers
 import tars_voices
+import tars_sounds
 import tars_memory
 import tars_wonder
 import tars_settings
@@ -313,6 +314,29 @@ async def add_filler(line: str, kind: str = "wait", mode: str = "tars") -> str:
         return tars_fillers.add(line, kind, mode)
     except ValueError as e:
         raise ToolError(str(e)) from None
+
+
+@mcp.tool()
+async def sounds() -> str:
+    """List your sound effects: files G keeps in a folder on the PC (he adds and removes them
+    whenever). Each one's name is what it's called."""
+    return tars_sounds.describe()
+
+
+@mcp.tool()
+async def play_sound(name: str) -> str:
+    """Play one of your sound effects through your speaker. Use it when G asks ("play the
+    drumroll"), or on your own when one really fits the moment, sparingly. You can't hear
+    while it plays."""
+    found = tars_sounds.find(name)
+    if not found:
+        return f"No sound matches '{name}'. " + tars_sounds.describe()
+    try:
+        wav = await asyncio.to_thread(tars_sounds.wav_of, found)
+    except ValueError as e:
+        return f"Couldn't play {found}: {e}"
+    await _call(tars.play, wav, found)
+    return f"Playing {found}."
 
 
 @mcp.tool()

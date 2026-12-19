@@ -103,6 +103,27 @@ class LocalCommandTests(unittest.TestCase):
         self.assertEqual(self.tars.p["humor"], 60)
         self.assertIn("only goes up to 100", self.tars.said[-1][0])
 
+    def test_play_a_sound_by_voice(self):
+        import tars_sounds, tempfile, os, io, wave
+        d = tempfile.mkdtemp()
+        b = io.BytesIO()
+        with wave.open(b, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\0\0" * 1600)
+        with open(os.path.join(d, "drumroll.wav"), "wb") as f:
+            f.write(b.getvalue())
+        old, tars_sounds.FOLDER = tars_sounds.FOLDER, d
+        played = []
+        self.tars.play = lambda wav, name: played.append(name)
+        try:
+            self.v.handle("Hey TARS, play the drumroll please")
+            self.v.handle("play some music")          # no such sound: goes to Claude instead
+        except IndexError:
+            pass                                      # (FakeClaude has nothing scripted)
+        finally:
+            tars_sounds.FOLDER = old
+        self.assertEqual(played, ["drumroll"])
+        self.assertNotIn(("", None), self.tars.said)
+
     def test_keeps_listening_after_a_spoken_answer_only(self):
         self.tars.levels = lambda **c: dict(c)
         self.v.handle("volume 50", "typed")

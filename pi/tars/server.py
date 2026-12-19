@@ -44,6 +44,7 @@ from .moves import MOVES, TRAVEL
 
 STATIC = Path(__file__).parent / "static"
 MAX_JSON = 16384
+MAX_SOUND = 8 * 1024 * 1024     # a sound effect sent from the PC (/play), as a WAV
 MAX_WAV = 5 * 1024 * 1024
 
 
@@ -379,6 +380,20 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 return self._send(200, {"saying": False, "no_speaker": True})
             self._send(200, {"saying": speaker.say(text, emotion)})
 
+        def _play(self):
+            """Play a sound effect: the body is the WAV itself (?name=drumroll for the log)."""
+            from urllib.parse import parse_qs, urlsplit
+            if not speaker:
+                return self._send(503, {"error": "no speaker"})
+            name = (parse_qs(urlsplit(self.path).query).get("name") or ["a sound"])[0][:80]
+            wav = self._body(MAX_SOUND)
+            if wav[:4] != b"RIFF" or wav[8:12] != b"WAVE":
+                raise BadRequest("send the sound as a WAV file")
+            speaker.play_wav(wav)
+            if transcript:
+                transcript.add("TARS", f"(played {name})", "said")
+            self._send(200, {"playing": name})
+
         def _get_transcript(self):
             if not transcript:
                 return self._send(503, {"error": "no transcript"})
@@ -470,12 +485,6 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 raise BadRequest("seconds must be 1 to 600")
             display.show_text(text, seconds)
             self._send(200, {"showing": text})
-
-        def _play(self):
-            if not speaker:
-                return self._send(503, {"error": "no speaker"})
-            speaker.play_wav(self._body(MAX_WAV))
-            self._send(200, {"playing": True})
 
         def _listen(self):
             if not mic:

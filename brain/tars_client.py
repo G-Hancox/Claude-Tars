@@ -116,6 +116,11 @@ class Tars:
     def listen(self, seconds):
         return self._request("POST", "/listen", {"seconds": seconds}, timeout=seconds + 15, raw=True)
 
+    def play(self, wav_bytes, name="a sound"):
+        """Play a sound effect through his speaker (the WAV itself is sent)."""
+        from urllib.parse import quote
+        return self._request("POST", "/play?name=" + quote(str(name)[:80]), wav_bytes, timeout=20)
+
     def listen_again(self, seconds=8):
         """Keep the mic open for a follow-up once he's finished speaking, no wake word needed."""
         return self._request("POST", "/listen_again", {"seconds": seconds})
