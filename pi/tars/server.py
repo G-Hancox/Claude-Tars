@@ -277,6 +277,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/display": self._display, "/heard": self._post_heard, "/persona": self._persona,
                 "/shutdown": self._shutdown, "/levels": self._levels,
                 "/wake_voice": self._wake_voice,
+                "/listen_again": self._listen_again,
                 "/sleep": self._sleep, "/wake": self._wake, "/restart": self._restart,
                 "/transcript": self._post_transcript,
             }.get(path)
@@ -423,6 +424,16 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             if unknown:
                 raise BadRequest(f"unknown setting: {', '.join(sorted(unknown))}")
             self._send(200, persona.update(**data))
+
+        def _listen_again(self):
+            if not listener:
+                return self._send(503, {"error": "no wake word listener (no microphone?)"})
+            data = self._json()
+            seconds = data.get("seconds", 8)
+            if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not 0 < seconds <= 30:
+                raise BadRequest("seconds must be 1-30")
+            listener.listen_again(seconds)
+            self._send(200, {"listening_for": seconds})
 
         def _wake_voice(self):
             if not wake_voice:

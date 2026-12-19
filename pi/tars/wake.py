@@ -354,6 +354,13 @@ class WakeListener:
         self.error = None
         self._running = False
         self._thread = None
+        self._again = None           # (seconds, asked at): listen for a follow-up, no wake word
+        self.following_up = False
+
+    def listen_again(self, seconds):
+        """Once TARS has finished talking, listen `seconds` for G's next line without the wake
+        word. If nobody speaks, it's back to waiting for "Hey TARS"."""
+        self._again = (max(1.0, min(30.0, float(seconds))), self._clock())
 
     # Another part of TARS (the /listen endpoint) needs the mic to itself for a moment.
     def pause(self):
@@ -399,6 +406,24 @@ class WakeListener:
                         continue
                     if now < quiet_until:
                         continue
+                    again, self._again = self._again, None
+                    if again and now - again[1] < 90:    # a stale ask (he never stopped talking) is dropped
+                        self._buf.clear()
+                        self.following_up = True
+                        try:
+                            # wait until he's really done talking (his line may not have started
+                            # yet when the ask arrives), then let the echo die away
+                            while ((self._busy() or self._clock() - again[1] < 0.8)
+                                   and self._clock() - again[1] < 90):
+                                self._stream.read(CHUNK)
+                            t1 = self._clock()
+                            while self._clock() - t1 < 0.4:
+                                self._stream.read(CHUNK)
+                            self._capture(start_timeout=again[0], acknowledge=False)
+                        finally:
+                            self.following_up = False
+                        self._detector.reset()
+                        continue
                     self._buf.append(pcm)
                     if len(self._buf) < self._buf.maxlen:
                         continue
@@ -426,9 +451,9 @@ class WakeListener:
         np = self.np
         return np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
 
-    def _capture(self, start_timeout=5.0, end_silence=0.9, max_s=12.0):
+    def _capture(self, start_timeout=5.0, end_silence=0.9, max_s=12.0, acknowledge=True):
         """Record until the speaker stops. Queues a WAV, or nothing if no one spoke."""
-        if self._beep:
+        if self._beep and acknowledge:
             self._beep()
             t0 = self._clock()
             while self._busy() and self._clock() - t0 < 5:   # let him finish answering

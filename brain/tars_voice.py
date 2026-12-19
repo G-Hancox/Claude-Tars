@@ -643,12 +643,29 @@ class Voice:
         except TarsError:
             tars_transcript.write("TARS", reply, "said")   # couldn't reach him: still show it
             raise
+        if how == "voice":
+            self.keep_listening()
         return reply, emotion
+
+    def keep_listening(self):
+        """After a spoken answer, the mic stays open a few seconds for G's next line, so a
+        conversation doesn't need "Hey TARS" every time. Nothing said: back to the wake word."""
+        try:
+            import tars_start
+            seconds = float(tars_start.load_settings().get("follow_up_seconds", 8) or 0)
+        except Exception:  # noqa: BLE001
+            seconds = 8.0
+        if seconds > 0:
+            try:
+                self.tars.listen_again(seconds)
+            except (TarsError, AttributeError):
+                pass                              # older body code: just the wake word, as before
 
 
 # Tells TARS how a message reached him, so he never has to guess whether G spoke or typed.
 HOW_NOTES = {
-    "voice": "[Said out loud: your wake word fired and your mic heard this; it was turned "
+    "voice": "[Said out loud and heard through your mic (after \"Hey TARS\", or straight after "
+             "your last spoken answer, since you keep listening a few seconds then); it was turned "
              "into text, so odd words may be mishearings.] ",
     "typed": "[Typed in the chat window.] ",
 }

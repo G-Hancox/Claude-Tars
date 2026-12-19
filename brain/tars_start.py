@@ -194,7 +194,9 @@ def find_claude():
 SETTINGS = {"open_chat_on_power_on": True,        # open the chat window when he's switched on
             "voice_model": "",   # "sonnet" or "haiku" for quicker replies; blank: Claude Code's default
             # The chat window shows the transcript now, so the old separate window stays shut.
-            "open_transcript_window_on_power_on": False}
+            "open_transcript_window_on_power_on": False,
+            # after a spoken answer, keep listening this many seconds for a follow-up (0 = off)
+            "follow_up_seconds": 8}
 
 
 def load_settings():

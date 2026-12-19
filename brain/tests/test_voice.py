@@ -36,6 +36,9 @@ class FakeTars:
     def say(self, text, emotion=None):
         self.said.append((text, emotion))
 
+    def listen_again(self, seconds=8):
+        self.__dict__.setdefault("follow_ups", []).append(seconds)
+
     def show(self, text, seconds=15):
         self.shown.append(text)
 
@@ -99,6 +102,13 @@ class LocalCommandTests(unittest.TestCase):
         self.v.handle("set humor to 250")
         self.assertEqual(self.tars.p["humor"], 60)
         self.assertIn("only goes up to 100", self.tars.said[-1][0])
+
+    def test_keeps_listening_after_a_spoken_answer_only(self):
+        self.tars.levels = lambda **c: dict(c)
+        self.v.handle("volume 50", "typed")
+        self.assertEqual(getattr(self.tars, "follow_ups", []), [])
+        self.v.handle("volume 40", "voice")
+        self.assertEqual(len(self.tars.follow_ups), 1)
 
     def test_volume_and_mic_by_voice(self):
         lv = {}

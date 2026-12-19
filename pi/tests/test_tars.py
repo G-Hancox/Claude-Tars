@@ -788,6 +788,35 @@ class WakeTests(unittest.TestCase):
             wk.time.sleep = orig_sleep
         return heard, beeps
 
+    def test_follow_up_without_the_wake_word(self):
+        stream = FakeStream([self.silence(1.5), speechy(1.5, seed=3), self.silence(2.0)])
+        clock = [100.0]
+        read = stream.read
+        def timed_read(n):
+            clock[0] += n / RATE                  # audio time drives the clock
+            return read(n)
+        stream.read = timed_read
+        heard, beeps = Heard(), []
+        lst = WakeListener(stream, Detector(model=lambda f: 0.0), heard, beep=lambda: beeps.append(1),
+                           clock=lambda: clock[0])
+        lst.listen_again(5)
+        import tars.wake as wk
+        orig_sleep = wk.time.sleep
+        wk.time.sleep = lambda s: None
+        try:
+            lst._running = True
+            t = threading.Thread(target=lst._loop)
+            t.start()
+            wait_for(lambda: lst.error is not None, 5)
+            lst._running = False
+            t.join(3)
+        finally:
+            wk.time.sleep = orig_sleep
+        item = heard.wait_after(0, 0)
+        self.assertIsNotNone(item)                # heard without "Hey TARS"
+        self.assertEqual(item[1], "wav")
+        self.assertEqual(beeps, [])               # and no "Yes?" for a follow-up
+
     def test_wake_then_capture_what_was_said(self):
         heard, beeps = self.run_listener(
             [self.silence(1.0), speechy(0.6), self.silence(0.6), speechy(2.0, seed=5), self.silence(2.0)])
