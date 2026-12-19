@@ -52,7 +52,8 @@ class PiperVoiceEngine:
     """A Piper voice loaded once and kept in memory. Works with old and new piper-tts."""
 
     def __init__(self, model_path, default_speaker="neutral", length_scale=1.0, steadiness=0.0,
-                 emotions=True, sentence_pause=0.0, respell=None, drive=0.0, split_commas=False):
+                 emotions=True, sentence_pause=0.0, respell=None, drive=0.0, split_commas=False,
+                 emotion_ids=None):
         model_path = os.path.expanduser(model_path)
         if not os.path.isfile(model_path):
             raise RuntimeError(f"Piper voice not found at {model_path} "
@@ -62,6 +63,9 @@ class PiperVoiceEngine:
         with open(model_path + ".json") as f:
             meta = json.load(f)
         self.speakers = dict(meta.get("speaker_id_map") or {})
+        # Mood -> speaker number. TARS-AI's own table is used by default; it numbers them
+        # differently from the labels inside the voice file, and that's the sound people know.
+        self.emotion_ids = {str(k): int(v) for k, v in (emotion_ids or {}).items()}
         self.sample_rate = int(meta.get("audio", {}).get("sample_rate", 22050))
         self.default_speaker = self.speaker_id(default_speaker)
         self.length_scale = float(length_scale)  # above 1 = slower, the same for every emotion
@@ -93,6 +97,8 @@ class PiperVoiceEngine:
             return None
         if isinstance(name, int) or str(name).isdigit():
             return int(name)
+        if str(name) in self.emotion_ids:
+            return self.emotion_ids[str(name)]
         return self.speakers.get(str(name), self.speakers.get("neutral"))
 
     CACHE_MAX_CHARS = 60      # short lines (fillers like "Stand by.") are kept, so they play at once
@@ -209,7 +215,8 @@ class Speaker:
         self._piper = (PiperVoiceEngine(cfg.piper_model, cfg.piper_speaker, cfg.voice_pace,
                                         cfg.voice_steadiness, cfg.voice_emotions,
                                         cfg.voice_sentence_pause, cfg.voice_respell,
-                                        cfg.voice_drive, cfg.voice_split_commas)
+                                        cfg.voice_drive, cfg.voice_split_commas,
+                                        cfg.voice_emotion_ids)
                        if cfg.tts_engine == "piper" else None)
         self._start()
 

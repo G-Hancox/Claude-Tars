@@ -87,7 +87,8 @@ def main():
                               sentence_pause=args.pause if args.pause is not None else cfg.voice_sentence_pause,
                               respell=cfg.voice_respell,
                               drive=args.drive if args.drive is not None else cfg.voice_drive,
-                              split_commas=cfg.voice_split_commas)
+                              split_commas=cfg.voice_split_commas,
+                              emotion_ids=cfg.voice_emotion_ids)
     if engine.speakers:
         print("Emotions in this voice: " + ", ".join(sorted(engine.speakers)))
     wav = engine.wav(args.text, args.emotion)

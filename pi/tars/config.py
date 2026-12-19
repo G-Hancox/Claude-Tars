@@ -96,6 +96,10 @@ class Config:
     voice_respell: dict = field(default_factory=lambda: {"hmm": "hmmm", "uh": "uhh"})
     voice_drive: float = 1.5        # the TARS-AI speaker grit (16 kHz, pushed and clipped); 0 = clean
     voice_split_commas: bool = True # little breaks at commas, like TARS-AI
+    # Mood -> speaker number, as TARS-AI's config.ini sets them
+    voice_emotion_ids: dict = field(default_factory=lambda: {
+        "joy": 0, "neutral": 1, "fear": 2, "curiosity": 3, "love": 4,
+        "sadness": 5, "surprise": 6, "anger": 7})
     voice_emotions: bool = False    # true = use the emotion voices (they drift from TARS's sound)
     voice_sentence_pause: float = 0.9   # seconds between sentences (0.5 on emotional replies)
     say_max_chars: int = 500
