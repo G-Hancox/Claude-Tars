@@ -1260,3 +1260,27 @@ class WakeVoiceTests(unittest.TestCase):
         self.assertEqual(seen, ["curiosity"])
         with self.assertRaises(ValueError):
             wv.set("sleepy")
+
+
+class BeatTests(unittest.TestCase):
+    def test_beats_become_silence_and_leave_the_written_line(self):
+        import io, wave
+        from tars.audio import PiperVoiceEngine, without_beats
+        e = PiperVoiceEngine.__new__(PiperVoiceEngine)
+        made = []
+
+        def fake(text, emotion=None):
+            made.append(text)
+            b = io.BytesIO()
+            with wave.open(b, "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+                w.writeframes(b"\1\0" * 1600)             # 0.1 s of "speech"
+            return b.getvalue()
+        e._wav_uncached = fake
+        e.respell, e.reverb = {}, 0
+        out = e.wav("Humor setting [beat] seventy five percent. [long pause] Kidding.")
+        self.assertEqual(made, ["Humor setting", "seventy five percent.", "Kidding."])
+        with wave.open(io.BytesIO(out)) as w:
+            secs = w.getnframes() / w.getframerate()
+        self.assertAlmostEqual(secs, 0.3 + 0.6 + 1.2, places=2)
+        self.assertEqual(without_beats("Wait [beat] for it [Pause] now"), "Wait for it now")

@@ -370,6 +370,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             if not speaker:
                 # No speaker fitted yet: he still "said" it, so it goes in the transcript (and the
                 # chat window) and on his screen, just without sound.
+                from .audio import without_beats
+                text = without_beats(text)
                 if transcript and text.strip():
                     transcript.add("TARS", text, "said")
                 if display and text.strip():

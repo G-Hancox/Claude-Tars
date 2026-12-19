@@ -181,12 +181,16 @@ def split_emotion(reply):
 
     def drop(m):
         nonlocal emotion
-        word = m.group(1).lower()
+        word = " ".join(m.group(1).lower().split())
+        if word in ("beat", "pause"):
+            return " [beat] "           # timed pauses stay: the body turns them into silence
+        if word in ("long beat", "long pause"):
+            return " [long beat] "
         word = EMOTION_WORDS.get(word, word)
         if word in EMOTIONS:
             emotion = emotion or word
-        return " "                      # any [tag] is a stage direction, never spoken
-    text = re.sub(r"\s*\[(\w+)\]\s*", drop, reply or "")
+        return " "                      # any other [tag] is a stage direction, never spoken
+    text = re.sub(r"\s*\[([A-Za-z][A-Za-z ]{0,20})\]\s*", drop, reply or "")
     text = re.sub(r"\s{2,}", " ", text).strip()
     return text, None if emotion in (None, "neutral") else emotion
 

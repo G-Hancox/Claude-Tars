@@ -6,6 +6,7 @@ Sound goes through the standard ALSA tools aplay and arecord. Two voices:
           (pip install piper-tts) and can pick a speaker per emotion on multi-speaker models
 """
 import io
+import re
 import json
 import math
 import os
@@ -20,6 +21,16 @@ MIC_RATE = 16000
 MAX_LISTEN_S = 30
 MAX_QUEUE = 5
 EMOTIONS = ("anger", "curiosity", "fear", "joy", "love", "neutral", "sadness", "surprise")
+
+
+# Timed pauses TARS can put in a line: "[beat]" (or "[pause]") and "[long beat]".
+BEAT_RE = re.compile(r"\s*\[\s*(long\s+)?(?:beat|pause)\s*\]\s*", re.IGNORECASE)
+BEAT_S, LONG_BEAT_S = 0.6, 1.2
+
+
+def without_beats(text):
+    """The line as written down (transcript, screen): pauses taken out."""
+    return " ".join(BEAT_RE.sub(" ", str(text)).split())
 
 
 class Busy(Exception):
@@ -119,6 +130,8 @@ class PiperVoiceEngine:
 
     def wav(self, text, emotion=None):
         """Speak text. Short lines are remembered, so repeats play straight away."""
+        if BEAT_RE.search(text):
+            return self._with_beats(text, emotion)
         text = self.respelled(text)
         key = (text, emotion or "neutral")
         cache = self.__dict__.setdefault("_cache", {})
@@ -133,6 +146,34 @@ class PiperVoiceEngine:
             while len(cache) > self.CACHE_SIZE:
                 cache.pop(next(iter(cache)))
         return audio
+
+    def _with_beats(self, text, emotion=None):
+        """A line with [beat]s: each piece made on its own, joined by that much silence."""
+        pieces, gaps, pos = [], [], 0
+        for m in BEAT_RE.finditer(text):
+            pieces.append(text[pos:m.start()])
+            gaps.append(LONG_BEAT_S if m.group(1) else BEAT_S)
+            pos = m.end()
+        pieces.append(text[pos:])
+        frames, params, pending = [], None, 0.0
+        for piece, gap in zip(pieces, gaps + [0.0]):
+            if piece.strip():
+                with wave.open(io.BytesIO(self.wav(piece.strip(), emotion))) as w:
+                    if params and (w.getframerate(), w.getnchannels()) != (params.framerate, params.nchannels):
+                        continue                     # can't happen with one voice; never mix rates
+                    params = params or w.getparams()
+                    if frames and pending:
+                        frames.append(b"\0\0" * params.nchannels * int(params.framerate * pending))
+                    frames.append(w.readframes(w.getnframes()))
+                pending = 0.0
+            pending += gap
+        if not frames:
+            return self.wav(without_beats(text) or "Hmm.", emotion)
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setparams(params)
+            w.writeframes(b"".join(frames))
+        return buf.getvalue()
 
     def _wav_uncached(self, text, emotion=None):
         """With sentence_pause, each sentence is made separately and joined with a gap, the
@@ -325,9 +366,9 @@ class Speaker:
             try:
                 kind, payload = item
                 if kind == "say":
-                    self.now_saying = payload[0]
+                    self.now_saying = without_beats(payload[0])
                     self._said_count += 1
-                    self.last_said = (self._said_count, payload[0])
+                    self.last_said = (self._said_count, self.now_saying)
                     ok = self._speak(*payload)
                 else:
                     ok = self._play(payload)
@@ -344,7 +385,8 @@ class Speaker:
     def _speak(self, text, emotion=None):
         if self._piper:
             return self._play(self._piper.wav(text, emotion))
-        return run_pipeline(["espeak-ng", "--stdin", "--stdout"], self._aplay(), text.encode())
+        return run_pipeline(["espeak-ng", "--stdin", "--stdout"], self._aplay(),
+                            without_beats(text).encode())
 
     def _play(self, wav_bytes):
         r = subprocess.run(self._aplay(), input=wav_bytes, timeout=120,
