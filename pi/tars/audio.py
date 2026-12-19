@@ -53,7 +53,7 @@ class PiperVoiceEngine:
 
     def __init__(self, model_path, default_speaker="neutral", length_scale=1.0, steadiness=0.0,
                  emotions=True, sentence_pause=0.0, respell=None, drive=0.0, split_commas=False,
-                 emotion_ids=None):
+                 emotion_ids=None, reverb=0.0, reverb_room=0.35):
         model_path = os.path.expanduser(model_path)
         if not os.path.isfile(model_path):
             raise RuntimeError(f"Piper voice not found at {model_path} "
@@ -79,6 +79,8 @@ class PiperVoiceEngine:
         # `drive` times past full and clipped (1.5 in the original build). 0 = clean.
         self.drive = max(0.0, min(4.0, float(drive or 0)))
         self.split_commas = bool(split_commas)   # also break at commas, as TARS-AI does
+        self.reverb = max(0.0, min(1.0, float(reverb or 0)))      # 0 = dry, 0.15 = a little
+        self.reverb_room = max(0.05, min(2.0, float(reverb_room or 0.35)))   # tail, seconds
         # Words the voice says wrong, and a spelling it says right ({"hmm": "hmmm"}).
         self.respell = {str(k).lower(): str(v) for k, v in (respell or {}).items() if str(k).strip()}
         self.sentence_pause = max(0.0, min(2.0, float(sentence_pause)))  # seconds of quiet between sentences
@@ -124,6 +126,8 @@ class PiperVoiceEngine:
             cache[key] = cache.pop(key)          # most recently used goes to the end
             return cache[key]
         audio = self._wav_uncached(text, emotion)
+        if self.reverb:
+            audio = add_reverb(audio, self.reverb, self.reverb_room)
         if len(text) <= self.CACHE_MAX_CHARS:
             cache[key] = audio
             while len(cache) > self.CACHE_SIZE:
@@ -182,6 +186,43 @@ class PiperVoiceEngine:
         return speaker_sound(buf.getvalue(), self.drive) if self.drive else buf.getvalue()
 
 
+def add_reverb(wav_bytes, amount=0.15, room=0.35):
+    """A little room around the voice: a few early echoes and a short fading tail, as if he's
+    talking inside his own metal body. amount 0-1 is how much of it you hear; room is how long
+    the tail rings, in seconds. The tail is added on the end, so nothing gets cut off."""
+    import numpy as np
+    with wave.open(io.BytesIO(wav_bytes)) as w:
+        sr, ch = w.getframerate(), w.getnchannels()
+        a = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32) / 32768.0
+    if ch > 1:
+        a = a.reshape(-1, ch).mean(axis=1)
+    if not len(a) or amount <= 0:
+        return wav_bytes
+    n = int(sr * room)
+    rng = np.random.default_rng(7)                         # the same room every time
+    t = np.arange(n) / sr
+    ir = rng.standard_normal(n).astype(np.float32) * np.exp(-6.9 * t / room)   # -60 dB at `room`
+    for ms, gain in ((11, 0.5), (17, 0.4), (29, 0.3), (41, 0.22)):         # early reflections
+        if int(sr * ms / 1000) < n:
+            ir[int(sr * ms / 1000)] += gain * 8
+    ir[: int(sr * 0.004)] = 0                               # no direct sound: that's the dry voice
+    size = 1 << int(np.ceil(np.log2(len(a) + n)))
+    wet = np.fft.irfft(np.fft.rfft(a, size) * np.fft.rfft(ir, size), size)[: len(a) + n]
+    dry = np.concatenate([a, np.zeros(n, np.float32)])
+    wet *= (np.sqrt(np.mean(a ** 2)) / (np.sqrt(np.mean(wet[: len(a)] ** 2)) + 1e-9))
+    out = dry + amount * wet
+    peak = float(np.max(np.abs(out)))
+    if peak > 0.98:
+        out *= 0.98 / peak
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes((out * 32767).astype("<i2").tobytes())
+    return buf.getvalue()
+
+
 def speaker_sound(wav_bytes, drive=1.5, rate=16000):
     """The TARS-AI playback sound: down to 16 kHz, peak to full, then `drive` x louder and
     clipped, which gives the gritty little-speaker edge."""
@@ -216,7 +257,8 @@ class Speaker:
                                         cfg.voice_steadiness, cfg.voice_emotions,
                                         cfg.voice_sentence_pause, cfg.voice_respell,
                                         cfg.voice_drive, cfg.voice_split_commas,
-                                        cfg.voice_emotion_ids)
+                                        cfg.voice_emotion_ids, cfg.voice_reverb,
+                                        cfg.voice_reverb_room)
                        if cfg.tts_engine == "piper" else None)
         self._start()
 

@@ -95,6 +95,8 @@ class Config:
     # python3 -m tars.voice test "Hmmm." --config tars.json
     voice_respell: dict = field(default_factory=lambda: {"hmm": "hmmm", "uh": "uhh"})
     voice_drive: float = 1.5        # the TARS-AI speaker grit (16 kHz, pushed and clipped); 0 = clean
+    voice_reverb: float = 0.15      # a little room around his voice; 0 = dry, 0.4 = a lot
+    voice_reverb_room: float = 0.35 # how long that room rings, seconds
     voice_split_commas: bool = True # little breaks at commas, like TARS-AI
     # Mood -> speaker number, as TARS-AI's config.ini sets them
     voice_emotion_ids: dict = field(default_factory=lambda: {

@@ -68,6 +68,8 @@ def main():
         p.add_argument("--steady", type=float, help="0 = natural variation, 1 = every line alike")
         p.add_argument("--pause", type=float, help="seconds of quiet between sentences")
         p.add_argument("--drive", type=float, help="TARS-AI speaker grit: 1.5 = original, 0 = clean")
+        p.add_argument("--reverb", type=float, help="room around his voice: 0 = dry, 0.15 = a little")
+        p.add_argument("--room", type=float, help="how long the reverb rings, seconds")
         p.add_argument("--config")
     args = ap.parse_args()
 
@@ -88,7 +90,9 @@ def main():
                               respell=cfg.voice_respell,
                               drive=args.drive if args.drive is not None else cfg.voice_drive,
                               split_commas=cfg.voice_split_commas,
-                              emotion_ids=cfg.voice_emotion_ids)
+                              emotion_ids=cfg.voice_emotion_ids,
+                              reverb=args.reverb if args.reverb is not None else cfg.voice_reverb,
+                              reverb_room=args.room if args.room is not None else cfg.voice_reverb_room)
     if engine.speakers:
         print("Emotions in this voice: " + ", ".join(sorted(engine.speakers)))
     wav = engine.wav(args.text, args.emotion)

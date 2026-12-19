@@ -1195,3 +1195,20 @@ class SpeakerSoundTests(unittest.TestCase):
             y = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
         self.assertAlmostEqual(len(y), 16000, delta=2)
         self.assertGreater((np.abs(y) >= 32700).mean(), 0.2)    # pushed past full: tops clipped
+
+
+class ReverbTests(unittest.TestCase):
+    def test_adds_a_fading_tail_without_clipping(self):
+        import io, wave, numpy as np
+        from tars.audio import add_reverb
+        sr = 16000
+        x = np.zeros(sr, np.float32); x[1000:3000] = np.sin(np.arange(2000) * 0.3) * 0.9
+        b = io.BytesIO()
+        with wave.open(b, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+            w.writeframes((x * 32767).astype("<i2").tobytes())
+        with wave.open(io.BytesIO(add_reverb(b.getvalue(), 0.3, 0.35))) as w:
+            y = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32) / 32768
+        self.assertEqual(len(y), sr + int(sr * 0.35))           # tail added, nothing cut
+        self.assertGreater(np.abs(y[3200:5000]).max(), 0.01)    # it rings after the sound stops
+        self.assertLessEqual(np.abs(y).max(), 0.99)
