@@ -201,3 +201,27 @@ class VoiceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FillerTimingTests(unittest.TestCase):
+    def test_quick_answers_get_none_and_tars_can_turn_waiting_ones_off(self):
+        import tars_fillers
+        armed = []
+
+        class T:
+            def __init__(self, delay, fn, args=()):
+                armed.append((delay, args[0]))
+            def start(self):
+                pass
+            def cancel(self):
+                pass
+        f = tars_fillers.Fillers(lambda line: None, timer=T)
+        f.start({"mode": "tars"})
+        self.assertEqual(armed[0], (4.0, "wait"))          # not 2 s any more
+        armed.clear()
+        f.start({"mode": "tars"}, wait_after=0)
+        self.assertEqual(armed, [])                        # none while only thinking
+        said = []
+        f.say = said.append
+        f.tool("WebSearch")
+        self.assertEqual(len(said), 1)                     # a search still gets its line

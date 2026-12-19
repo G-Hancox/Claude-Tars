@@ -108,6 +108,31 @@ def set_voice(part, mood):
     return f"Done: {PARTS[part]} now use the {m} voice."
 
 
+def filler_wait():
+    """How many seconds of thinking before a 'still thinking' filler; 0 = never. None = the
+    standard 4 s."""
+    v = _raw().get("filler_wait_s")
+    return v if isinstance(v, (int, float)) and (v == 0 or 2 <= v <= 20) else None
+
+
+def set_filler_wait(seconds):
+    if seconds is None or seconds < 0:
+        seconds = None
+    elif seconds and not 2 <= seconds <= 20:
+        return "Use 2 to 20 seconds, or 0 for no 'thinking' fillers at all."
+    with _lock:
+        data = _raw()
+        if seconds is None:
+            data.pop("filler_wait_s", None)
+        else:
+            data["filler_wait_s"] = seconds
+        _save(data)
+    if seconds == 0:
+        return ("Done: no fillers while you're only thinking. Looking, searching and moving "
+                "still get theirs.")
+    return f"Done: a filler only if you're still thinking after {seconds or 4} seconds."
+
+
 def describe(wake=None, wake_speed=None):
     data = _load()
     if wake:

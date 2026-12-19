@@ -122,8 +122,10 @@ G sees your list in his chat window. At most four urgent asks a day, ten minutes
 
 ## Your filler lines
 
-While Claude is thinking, the voice program says a short line so there's no dead air
-("Stand by.", "Taking a look."). Those lines are yours: fillers() lists them, add_filler()
+While Claude is thinking, the voice program says a short line so there's no dead air. A quick
+answer needs none: by default one only plays after 4 seconds of thinking, and you choose that
+with filler_timing() (0 = none while just thinking). Looking, searching and moving always get
+one, since they take a while. The lines themselves ("Stand by.", "Taking a look.") are yours: fillers() lists them, add_filler()
 adds one in your own words (short, under 60 characters; for TARS mode, your own dry lines,
 not quotes from the film), drop_filler() retires one that's gone stale. Change them whenever
 you like; a good spread keeps them from sounding the same every time.

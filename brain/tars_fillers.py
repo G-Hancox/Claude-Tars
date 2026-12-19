@@ -16,7 +16,7 @@ import random
 import threading
 import time
 
-FIRST_AFTER_S = 2.0       # no answer yet after this long: say a filler
+FIRST_AFTER_S = 4.0       # no answer yet after this long: say a filler (quick replies get none)
 SECOND_AFTER_S = 12.0     # still nothing: say a second one
 GAP_S = 3.0               # never two fillers closer together than this
 
@@ -136,12 +136,17 @@ class Fillers:
         self.tools_said = set()
         self.active = False
 
-    def start(self, persona):
-        """Claude has the question: arm the 'still thinking' lines."""
+    def start(self, persona, wait_after=None):
+        """Claude has the question: arm the 'still thinking' lines. wait_after is TARS's own
+        choice of how long a pause gets before a filler (0 = none while just thinking; the
+        lines for looking, searching and moving still play)."""
         self.stop()
         with self.lock:
             self.persona, self.active, self.tools_said = persona, True, set()
-        for delay, kind in ((FIRST_AFTER_S, "wait"), (SECOND_AFTER_S, "long")):
+        first = FIRST_AFTER_S if wait_after is None else wait_after
+        if not first:
+            return
+        for delay, kind in ((first, "wait"), (max(SECOND_AFTER_S, first + 8), "long")):
             t = self.timer(delay, self._fire, args=(kind,))
             t.daemon = True
             self.timers.append(t)

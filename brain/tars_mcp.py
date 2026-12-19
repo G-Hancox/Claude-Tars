@@ -307,7 +307,12 @@ async def fillers() -> str:
     """Your filler lines: what you say while you're thinking (wait; wait_dry, which only comes
     in with the humor up; long, if it's taking a while) or reaching for a tool (look, web,
     move), for each mode. They're yours to change with add_filler() and drop_filler()."""
-    return "Your filler lines (mode / kind: lines):\n" + tars_fillers.describe()
+    wait = tars_voices.filler_wait()
+    when = ("never while only thinking" if wait == 0 else
+            f"after {wait if wait is not None else tars_fillers.FIRST_AFTER_S:g} s of thinking")
+    return (f"'Still thinking' fillers play {when} (filler_timing() changes it); looking, "
+            "searching and moving always get theirs.\nYour filler lines (mode / kind: lines):\n"
+            + tars_fillers.describe())
 
 
 @mcp.tool()
@@ -392,6 +397,15 @@ async def voice(part: str = "", mood: str = "", speed: int = -1) -> str:
         except Exception as e:  # noqa: BLE001
             return f"Couldn't reach your body to change that: {e}"
     return " ".join(out + [result])
+
+
+@mcp.tool()
+async def filler_timing(wait_seconds: float) -> str:
+    """When you say a 'still thinking' filler: only if you're still working after this many
+    seconds (2-20; standard 4, so quick answers get none), or 0 for none at all while just
+    thinking. Lines for looking, web searches and moving always play, since those take a
+    while. Yours to tune; G may ask too ("only use fillers on long ones")."""
+    return tars_voices.set_filler_wait(wait_seconds)
 
 
 @mcp.tool()
