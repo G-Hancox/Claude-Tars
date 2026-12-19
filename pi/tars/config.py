@@ -1,6 +1,6 @@
 """Robot settings. Defaults live here; override any of them in a JSON file (tars.json)."""
 import json
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 
 LEG_KEYS = ("left_up_height", "left_down_height", "right_up_height", "right_down_height",
             "forward_left_leg", "back_left_leg", "forward_right_leg", "back_right_leg",
@@ -106,7 +106,8 @@ class Config:
     # Wake word: say "Hey TARS", then talk. The PC side (brain/tars_voice.py) answers.
     wake_enabled: bool = True
     wake_threshold: float = 0.84    # 0-1; lower = wakes more easily (and more by mistake)
-    wake_reply: str = "Yes, you called?"   # said after "Hey TARS" ("" = just beep)
+    # Said after "Hey TARS", taking turns down the list ("" or [] = just beep)
+    wake_reply: list = field(default_factory=lambda: ["Yes?", "You called?"])
     wake_min_level: float = 0.004   # quietest sound the wake word listens to; lower = less shouting
 
     # Personality. "claude" = Claude being itself; "tars" = Claude playing TARS.

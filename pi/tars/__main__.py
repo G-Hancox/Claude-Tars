@@ -89,8 +89,14 @@ def main():
                 def busy():
                     return bool((speaker and speaker.status()["speaking"]) or legs.busy())
 
+                replies = cfg.wake_reply if isinstance(cfg.wake_reply, list) else [cfg.wake_reply]
+                replies = [r for r in replies if isinstance(r, str) and r.strip()]
+                turn = [0]
+
                 def beep():
-                    if speaker and not speaker.acknowledge(cfg.wake_reply):
+                    reply = replies[turn[0] % len(replies)] if replies else ""
+                    turn[0] += 1
+                    if speaker and not speaker.acknowledge(reply):
                         speaker.play_wav(beep_wav())     # no TARS voice: fall back to the beep
 
                 from .config import refresh_audio
@@ -98,9 +104,12 @@ def main():
                                    heard, busy=busy, beep=beep)
                 mic.before_record, mic.after_record = lst.pause, lst.resume
                 lst.start()
-                if speaker and getattr(speaker, "_piper", None) and cfg.wake_reply:
-                    # make "Yes, you called?" now, so the first one plays straight away
-                    threading.Thread(target=speaker._piper.wav, args=(cfg.wake_reply,), daemon=True).start()
+                if speaker and getattr(speaker, "_piper", None) and replies:
+                    # make the replies now, so the first one plays straight away
+                    def warm():
+                        for r in replies:
+                            speaker._piper.wav(r)
+                    threading.Thread(target=warm, daemon=True).start()
                 return lst
             listener = optional("Wake word", start_listener)
 

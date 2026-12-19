@@ -7,7 +7,7 @@ with piper-tts, so it's in ~/tars-venv).
 
 What happens:
   1. The mic streams continuously. Every 0.1 s the last second is checked for "Hey TARS".
-  2. On a hit TARS answers ("Yes, you called?", or a beep), then records until you stop talking (or 12 s).
+  2. On a hit TARS answers ("Yes?" / "You called?", or a beep), then records until you stop talking (or 12 s).
   3. The recording is queued; the PC picks it up from GET /heard and answers.
 
 Listening pauses while TARS is talking or moving, so it doesn't wake itself up.
