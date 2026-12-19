@@ -186,12 +186,15 @@ class Detector:
                     if score >= self.threshold:
                         break
         self.recent.append(score)
+        if score >= self.threshold:
+            self.last_reason = "one hit just under the bar"
         # Two hits in the last half second, or one clear one (a short "Hey TARS" often only
         # fills one window).
-        strong = score >= min(0.95, self.threshold + 0.1)
+        strong = score >= min(0.95, self.threshold + 0.05)
         if strong or sum(1 for s in self.recent if s >= self.threshold) >= 2:
             self.recent.clear()
             if not self._speech_like(window):
+                self.last_reason = "scored high but didn't sound like speech"
                 return False, score
             self.last_hit = now
             return True, score
@@ -213,7 +216,8 @@ class Detector:
             return False
         smooth = np.convolve(e, np.ones(3) / 3, mode="same")
         above = smooth > np.mean(smooth) * 0.6
-        peaks = int(np.sum(np.diff(above.astype(int)) == 1))
+        # rising edges, counting speech already under way when the window starts
+        peaks = int(np.sum(np.diff(above.astype(int)) == 1)) + int(above[0])
         if peaks < 1 or peaks > 5:
             return False
         dur = np.sum(e > np.mean(smooth) * 0.6) * size / RATE
@@ -537,7 +541,7 @@ def main():
                         if quiet >= 6:                      # it went quiet: keep this one's peak
                             peaks.append(peak)
                             verdict = "WAKES" if woke else "doesn't wake"
-                            if not woke and peak < 0.15 and reason:
+                            if not woke and reason and (peak < 0.15 or peak >= det.threshold):
                                 verdict += f", {reason}"
                             print(f"\rheard something: peak {peak:.2f}, loudness {loudest:.3f} "
                                   f"(room {background:.3f})  ({verdict}){' ' * 10}", flush=True)

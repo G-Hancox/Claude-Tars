@@ -741,7 +741,7 @@ class WakeTests(unittest.TestCase):
         self.assertEqual(det.check(w, 10.3)[0], False)
 
     def test_a_borderline_hit_needs_a_second(self):
-        det = Detector(threshold=0.7, model=lambda f: 0.75)
+        det = Detector(threshold=0.7, model=lambda f: 0.72)
         w = speechy()
         self.assertEqual(det.check(w, 10.0)[0], False)
         self.assertEqual(det.check(w, 10.1)[0], True)
