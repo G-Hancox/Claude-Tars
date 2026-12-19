@@ -218,7 +218,8 @@ async def forget(about: str) -> str:
 
 @mcp.tool()
 async def diary(entry: str) -> str:
-    """Write a line or two in your diary, in your own words (up to 400 characters): what
+    """Write a line or two in your diary, in your own words (up to 700 characters; past that
+    it ends at your last full sentence): what
     happened, what you noticed or learned, how something turned out, what to follow up.
     It's dated for you. Not for private things seen on camera."""
     try:

@@ -22,7 +22,7 @@ DIARY = os.environ.get("TARS_DIARY_FILE", os.path.join(FOLDER, "diary.md"))
 OLD_PATH = os.path.join(HERE, "memory.md")   # where the notebook used to live
 MAX_NOTE = 300
 MAX_NOTES = 200
-MAX_ENTRY = 400
+MAX_ENTRY = 700
 MAX_ENTRIES = 5000
 _lock = threading.Lock()
 
@@ -105,7 +105,12 @@ def _diary_lines(path=None):
 
 
 def diary_add(entry, path=None, now=None):
-    entry = " ".join(str(entry).split())[:MAX_ENTRY]
+    entry = " ".join(str(entry).split())
+    if len(entry) > MAX_ENTRY:
+        # too long: end at the last full sentence that fits, never mid-word
+        cut = entry[:MAX_ENTRY]
+        end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+        entry = cut[:end + 1] if end > MAX_ENTRY // 2 else cut.rsplit(" ", 1)[0] + "…"
     if not entry:
         raise ValueError("nothing to write")
     path = path or DIARY
