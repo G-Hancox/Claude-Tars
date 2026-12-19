@@ -127,6 +127,12 @@ class Tars:
         """Keep the mic open for a follow-up once he's finished speaking, no wake word needed."""
         return self._request("POST", "/listen_again", {"seconds": seconds})
 
+    def mood_speeds(self, mood=None, speed=False):
+        """Each mood voice's own speed. With mood and speed (50-200, or None), sets one."""
+        if mood:
+            return self._request("POST", "/mood_speeds", {"mood": mood, "speed": speed or None})
+        return self._request("GET", "/mood_speeds")
+
     def wake_voice(self, mood=None, speed=False):
         """The mood voice (and own speed) for his reply to "Hey TARS". With mood and/or speed
         (50-200, or None for his overall speed), sets them."""

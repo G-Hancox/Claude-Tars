@@ -229,3 +229,48 @@ class WakeVoice:
         if self.on_change:
             self.on_change(mood)
         return {"mood": mood}
+
+
+class MoodSpeeds:
+    """Each mood voice's own speaking speed (50-200 %), e.g. excited 115, sad 85. A mood
+    without one follows his overall speed. A type of speech with its own speed (fillers,
+    replies, the wake reply) wins over these. Saved so they survive restarts."""
+
+    def __init__(self, cfg):
+        path = getattr(cfg, "mood_speeds_file", "") or ""
+        self._file = os.path.expanduser(path) if path else None
+        self._mem = {}
+        self.on_change = None
+
+    def get(self):
+        data = self._mem
+        if self._file:
+            try:
+                with open(self._file) as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                data = {}
+        return {m: int(s) for m, s in (data or {}).items()
+                if m in MOODS and isinstance(s, (int, float)) and 50 <= s <= 200}
+
+    def set(self, mood, speed):
+        if mood not in MOODS:
+            raise ValueError(f"mood must be one of: {', '.join(MOODS)}")
+        if speed is not None and (isinstance(speed, bool) or not isinstance(speed, (int, float))
+                                  or not 50 <= speed <= 200):
+            raise ValueError("speed must be 50-200 (or null to follow his overall speed)")
+        data = self.get()
+        if speed is None:
+            data.pop(mood, None)
+        else:
+            data[mood] = int(round(speed))
+        if self._file:
+            tmp = self._file + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(data, f)
+            os.replace(tmp, self._file)
+        else:
+            self._mem = data
+        if self.on_change:
+            self.on_change(data)
+        return data

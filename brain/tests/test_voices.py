@@ -7,6 +7,9 @@ import tars_voices  # noqa: E402
 
 
 class VoicesTests(unittest.TestCase):
+    def setUp(self):
+        tars_voices.FILE = os.path.join(tempfile.mkdtemp(), "voices.json")   # fresh each test
+
     def test_choose_reset_and_words(self):
         self.assertIsNone(tars_voices.get("fillers"))
         self.assertIn("joy", tars_voices.set_voice("filler words", "excited"))

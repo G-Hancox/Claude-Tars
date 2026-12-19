@@ -138,6 +138,9 @@ class PiperVoiceEngine:
         """Speak text. Short lines are remembered, so repeats play straight away. speed (50-200 %)
         makes just this line at that speed; without it, his overall speed is used."""
         tl = self.__dict__.setdefault("_tl", threading.local())
+        if not speed and getattr(tl, "length", None) is None:
+            # no speed for this line or its type: the mood's own speed, if it has one
+            speed = (self.__dict__.get("mood_speeds") or {}).get(emotion or "neutral")
         if speed:
             outer = getattr(tl, "length", None)
             tl.length = 100.0 / max(50, min(200, float(speed)))

@@ -1311,3 +1311,30 @@ class LineSpeedTests(unittest.TestCase):
         self.assertEqual((again.get(), again.speed()), ("curiosity", 130))
         again.set_speed(None)
         self.assertIsNone(again.speed())
+
+
+class MoodSpeedTests(unittest.TestCase):
+    def test_mood_speed_unless_the_type_has_its_own(self):
+        from tars.audio import PiperVoiceEngine
+        e = PiperVoiceEngine.__new__(PiperVoiceEngine)
+        e.respell, e.reverb, e.length_scale = {}, 0, 1.0
+        e.mood_speeds = {"joy": 125}
+        seen = []
+        e._wav_uncached = lambda text, emotion=None: seen.append(round(e._length(), 2)) or b"RIFF"
+        e.wav("Yes!", "joy")                 # excited: its own speed
+        e.wav("Yes.")                        # normal: his overall speed
+        e.wav("Yes!!", "joy", speed=100)     # a type speed wins over the mood's
+        self.assertEqual(seen, [0.8, 1.0, 1.0])
+
+    def test_saved(self):
+        import os, tempfile
+        from types import SimpleNamespace
+        from tars.levels import MoodSpeeds
+        f = os.path.join(tempfile.mkdtemp(), "m.json")
+        ms = MoodSpeeds(SimpleNamespace(mood_speeds_file=f))
+        ms.set("joy", 115)
+        ms.set("sadness", 85)
+        ms.set("joy", None)
+        self.assertEqual(MoodSpeeds(SimpleNamespace(mood_speeds_file=f)).get(), {"sadness": 85})
+        with self.assertRaises(ValueError):
+            ms.set("sleepy", 100)

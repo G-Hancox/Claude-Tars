@@ -352,14 +352,28 @@ async def voice(part: str = "", mood: str = "", speed: int = -1) -> str:
     G asks ("use your excited voice for your fillers"); "neutral" puts a part back to normal.
     A single reply can still pick its own mood with a tag like [joy] at the start.
     speed gives a part its own speaking speed, 50-200 percent (100 is your natural pace);
-    speed=0 puts it back on your overall speed (set with levels())."""
+    speed=0 puts it back on your overall speed (set with levels()).
+    A mood can have its own speed too: voice(mood="excited", speed=115) with no part, e.g.
+    excited a bit quicker, sad a bit slower. A part's own speed wins over its mood's."""
     if not part and not mood and speed < 0:
         try:
             w = await _call(tars.wake_voice)
             wake, wake_speed = w.get("mood"), w.get("speed")
         except Exception:  # noqa: BLE001 - body off: show the rest
             wake = wake_speed = None
-        return "Your voices:\n" + tars_voices.describe(wake, wake_speed)
+        try:
+            ms = await _call(tars.mood_speeds)
+        except Exception:  # noqa: BLE001
+            ms = {}
+        moods = ", ".join(f"{m} {s}%" for m, s in sorted(ms.items())) or "none (all follow your overall speed)"
+        return "Your voices:\n" + tars_voices.describe(wake, wake_speed) + f"\nMood speeds: {moods}"
+    if mood and not part and speed >= 0:
+        m = tars_voices.mood_of(mood)
+        if not m:
+            return f"Unknown voice '{mood}'. Choose one of: {', '.join(tars_voices.MOODS)}."
+        await _call(tars.mood_speeds, m, speed or None)
+        return (f"Done: your {m} voice now goes at {speed} percent." if speed
+                else f"Done: your {m} voice now follows your overall speed.")
     out = []
     if speed >= 0:
         msg = tars_voices.set_speed(part, speed or None)
