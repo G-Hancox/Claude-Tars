@@ -1157,3 +1157,16 @@ class NoSoundCardYetTests(unittest.TestCase):
         self.assertEqual(cfg.audio_out_device, "plughw:CARD=Device,DEV=0")
         checks = {c["part"]: c for c in health.checks(cfg, {}, mic=object(), speaker=None)}
         self.assertEqual(checks["microphone"]["state"], "ok")
+
+
+class AcknowledgeTests(unittest.TestCase):
+    def test_wake_reply_is_spoken_not_logged(self):
+        from tars.audio import Speaker
+        sp = Speaker.__new__(Speaker)
+        played = []
+        sp.play_wav = played.append
+        sp._piper = type("P", (), {"wav": lambda self, t: b"RIFF....WAVE" + t.encode()})()
+        self.assertTrue(sp.acknowledge("Yes, you called?"))
+        self.assertEqual(played, [b"RIFF....WAVEYes, you called?"])
+        sp._piper = None
+        self.assertFalse(sp.acknowledge("Yes, you called?"))   # no voice: caller beeps instead

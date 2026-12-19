@@ -191,6 +191,14 @@ class Speaker:
         self._put(("say", (text, emotion)))
         return text
 
+    def acknowledge(self, text):
+        """A quick spoken "I'm listening" after the wake word. Made once and kept, so it plays
+        at once, and it isn't written to the transcript. False if there's no voice to say it."""
+        if not self._piper or not text:
+            return False
+        self.play_wav(self._piper.wav(text))
+        return True
+
     def play_wav(self, wav_bytes):
         if wav_bytes[:4] != b"RIFF" or wav_bytes[8:12] != b"WAVE":
             raise ValueError("not a WAV file")

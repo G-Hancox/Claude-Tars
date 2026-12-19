@@ -1,4 +1,5 @@
 """Run TARS:  python3 -m tars [--mock] [--config tars.json] [--port 8080]"""
+import threading
 import argparse
 import os
 import signal
@@ -89,14 +90,17 @@ def main():
                     return bool((speaker and speaker.status()["speaking"]) or legs.busy())
 
                 def beep():
-                    if speaker:
-                        speaker.play_wav(beep_wav())
+                    if speaker and not speaker.acknowledge(cfg.wake_reply):
+                        speaker.play_wav(beep_wav())     # no TARS voice: fall back to the beep
 
                 from .config import refresh_audio
                 lst = WakeListener(ArecordStream(lambda: refresh_audio(cfg)), Detector(cfg.wake_threshold, min_level=cfg.wake_min_level),
                                    heard, busy=busy, beep=beep)
                 mic.before_record, mic.after_record = lst.pause, lst.resume
                 lst.start()
+                if speaker and getattr(speaker, "_piper", None) and cfg.wake_reply:
+                    # make "Yes, you called?" now, so the first one plays straight away
+                    threading.Thread(target=speaker._piper.wav, args=(cfg.wake_reply,), daemon=True).start()
                 return lst
             listener = optional("Wake word", start_listener)
 
