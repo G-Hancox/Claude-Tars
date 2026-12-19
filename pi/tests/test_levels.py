@@ -37,7 +37,7 @@ class LevelsTests(unittest.TestCase):
 
     def test_reads_both(self):
         lv = Levels(cfg(self.tmp), runner=FakeAmixer())
-        self.assertEqual(lv.get(), {"volume": 80, "mic": 40, "card": "Device"})
+        self.assertEqual(lv.get(), {"volume": 80, "mic": 40, "card": "Device", "speed": 100})
 
     def test_sets_saves_and_restores(self):
         amix = FakeAmixer()
@@ -50,6 +50,18 @@ class LevelsTests(unittest.TestCase):
         fresh = FakeAmixer()
         Levels(cfg(self.tmp), runner=fresh).restore()
         self.assertEqual(fresh.vals, {"Speaker": 50, "Mic": 90})
+
+    def test_speed_needs_no_card_and_is_restored(self):
+        got = []
+        lv = Levels(cfg(self.tmp, dev="default"), runner=FakeAmixer())
+        lv.on_speed = got.append
+        self.assertEqual(lv.set(speed=120)["speed"], 120)
+        with self.assertRaises(ValueError):
+            lv.set(speed=300)
+        fresh = Levels(cfg(self.tmp, dev="default"), runner=FakeAmixer())
+        fresh.on_speed = got.append
+        fresh.restore()
+        self.assertEqual(got, [120, 120])
 
     def test_bad_values_and_no_card(self):
         lv = Levels(cfg(self.tmp), runner=FakeAmixer())

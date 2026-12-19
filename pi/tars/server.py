@@ -463,11 +463,12 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             if not levels:
                 return self._send(503, {"error": "no sound card control"})
             data = self._json()
-            unknown = set(data) - {"volume", "mic"}
+            unknown = set(data) - {"volume", "mic", "speed"}
             if unknown:
                 raise BadRequest(f"unknown setting: {', '.join(sorted(unknown))}")
             try:
-                self._send(200, levels.set(volume=data.get("volume"), mic=data.get("mic")))
+                self._send(200, levels.set(volume=data.get("volume"), mic=data.get("mic"),
+                                           speed=data.get("speed")))
             except ValueError as e:
                 raise BadRequest(str(e))
             except RuntimeError as e:

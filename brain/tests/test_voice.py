@@ -124,6 +124,17 @@ class LocalCommandTests(unittest.TestCase):
         self.assertEqual(played, ["drumroll"])
         self.assertNotIn(("", None), self.tars.said)
 
+    def test_speed_by_voice(self):
+        lv = {"speed": 100}
+        self.tars.levels = lambda **c: (lv.update(c), dict(lv))[1]
+        self.v.handle("Set your speaking speed to 120 percent")
+        self.assertEqual(self.tars.said[-1][0], "Speed, 120 percent. Confirmed.")
+        self.v.handle("Talk a little slower please")
+        self.assertEqual(lv["speed"], 110)
+        self.v.handle("speak much faster")
+        self.assertEqual(lv["speed"], 135)
+        self.assertEqual(self.claude.calls, [])
+
     def test_keeps_listening_after_a_spoken_answer_only(self):
         self.tars.levels = lambda **c: dict(c)
         self.v.handle("volume 50", "typed")

@@ -27,6 +27,9 @@ class Levels:
         self.runner = runner
         path = getattr(cfg, "levels_file", "") or ""
         self._file = os.path.expanduser(path) if path else None
+        self.on_speed = None     # set by the program: puts a new speaking speed into the voice
+        pace = float(getattr(cfg, "voice_pace", 1.0) or 1.0)
+        self._speed = int(round(100 / pace))     # 100 = the voice's own speed
 
     # -- the card ------------------------------------------------------------------------
 
@@ -59,7 +62,7 @@ class Levels:
     def get(self):
         """{"volume": 0-100 or None, "mic": 0-100 or None, "card": name or None}"""
         card = self.card()
-        out = {"volume": None, "mic": None, "card": card}
+        out = {"volume": None, "mic": None, "card": card, "speed": self._speed}
         if not card:
             return out
         for kind in ("volume", "mic"):
@@ -74,13 +77,24 @@ class Levels:
                 pass
         return out
 
-    def set(self, volume=None, mic=None, save=True):
-        """Set either or both (0-100). Returns get() afterwards. Raises ValueError for a bad
-        value and RuntimeError when there's no card or it has no such control."""
+    def set(self, volume=None, mic=None, speed=None, save=True):
+        """Set any of them: volume and mic 0-100 %, speed 50-200 % (100 = the voice's own
+        speed). Returns get() afterwards. Raises ValueError for a bad value and RuntimeError
+        when there's no card or it has no such control."""
         changes = {k: v for k, v in (("volume", volume), ("mic", mic)) if v is not None}
         for k, v in changes.items():
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 100:
                 raise ValueError(f"{k} must be 0-100")
+        if speed is not None:
+            if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not 50 <= speed <= 200:
+                raise ValueError("speed must be 50-200")
+            self._speed = int(round(speed))
+            if self.on_speed:
+                self.on_speed(self._speed)
+            if save:
+                self._save({"speed": self._speed})
+            if not changes:
+                return self.get()
         card = self.card()
         if not card:
             raise RuntimeError("no USB sound card fitted")
@@ -108,7 +122,7 @@ class Levels:
         try:
             with open(self._file) as f:
                 data = json.load(f)
-            return {k: data[k] for k in ("volume", "mic") if isinstance(data.get(k), (int, float))}
+            return {k: data[k] for k in ("volume", "mic", "speed") if isinstance(data.get(k), (int, float))}
         except (OSError, ValueError):
             return {}
 
@@ -130,6 +144,13 @@ class Levels:
         s = self.saved()
         if not s:
             return None
+        if "speed" in s:
+            try:
+                self.set(speed=s.pop("speed"), save=False)
+            except ValueError:
+                pass
+        if not s:
+            return self.get()
         try:
             return self.set(save=False, **s)
         except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):

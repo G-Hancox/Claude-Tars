@@ -257,6 +257,17 @@ class Voice:
             return f"I can't play {name} right now. {e}"
         return ""                                 # the sound is the answer: nothing to say
 
+    def set_speed(self, value, step=0):
+        """ "Set your speed to 120 percent" / "talk faster": no need to ask Claude."""
+        try:
+            if value is None:
+                value = int(self.tars.levels().get("speed") or 100) + step
+            value = max(50, min(200, value))
+            got = self.tars.levels(speed=value).get("speed")
+        except TarsError as e:
+            return f"I can't change my speed right now. {e}"
+        return f"Speed, {value if got is None else got} percent. Confirmed."
+
     def set_level(self, what, value):
         """ "volume 50" / "mic 90" said straight out: set it, no need to ask Claude."""
         kind = "mic" if what.startswith(("mic", "mike", "ear", "hearing")) else "volume"
@@ -311,6 +322,14 @@ class Voice:
         m = re.fullmatch(r"(?:can you |could you |please )?play (?:me )?(.+?)(?: please| for me)?", t)
         if m and tars_sounds.find(m.group(1)):
             return self.play_sound(tars_sounds.find(m.group(1))), None
+        m = re.fullmatch(SPEED_COMMAND, t)
+        if m:
+            return self.set_speed(int(m.group(1))), None
+        m = re.fullmatch(r"(?:can you |could you |please )?(?:talk|speak) (a (?:little |bit |tad )?|much )?"
+                         r"(faster|slower|quicker)(?: please)?", t)
+        if m:
+            step = 25 if (m.group(1) or "").startswith("much") else 10
+            return self.set_speed(None, step if m.group(2) != "slower" else -step), None
         m = re.fullmatch(LEVEL_COMMAND, t)
         if m:
             return self.set_level(m.group(1), int(m.group(2))), None
@@ -688,6 +707,10 @@ HOW_NOTES = {
              "into text, so odd words may be mishearings.] ",
     "typed": "[Typed in the chat window.] ",
 }
+
+# "set your speed to 120 percent", "speaking speed 90", "set your talking pace to 110"
+SPEED_COMMAND = (r"(?:(?:set|change|turn|put|make) )?(?:your |the )?(?:speaking |talking |voice )?"
+                 r"(?:speed|pace|talking speed|speech speed)(?: to| at)? (\d{1,3})(?: percent)?")
 
 # "set your volume to 50 percent", "mic level 80", "turn your microphone sensitivity to 70"
 LEVEL_COMMAND = (r"(?:(?:set|change|turn|put|make) )?(?:your |the )?"

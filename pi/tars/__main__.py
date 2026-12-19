@@ -79,7 +79,14 @@ def main():
     if not mock:
         from .levels import Levels
         levels = Levels(cfg)
-        levels.restore()                      # the volume and mic level he was last set to
+
+        def new_speed(pct):
+            engine = getattr(speaker, "_piper", None)
+            if engine:
+                engine.length_scale = 100.0 / pct          # Piper: bigger = slower
+                engine.__dict__.get("_cache", {}).clear()  # remade lines at the new speed
+        levels.on_speed = new_speed
+        levels.restore()                      # the volume, mic level and speed he was last set to
     from .levels import WakeVoice
     wake_voice = WakeVoice(cfg)
     heard = listener = None

@@ -172,10 +172,12 @@ async def personality(mode: str = "", honesty: int = -1, humor: int = -1) -> str
 
 
 @mcp.tool()
-async def levels(volume: int = -1, mic: int = -1) -> str:
-    """Read or change your speaker volume and mic level, 0-100 percent. With no arguments,
-    just reports. Use it whenever G asks, however he phrases it ("turn it up a bit" = about
-    +15; "you're too loud" = lower the volume; "you can't hear me" = raise the mic).
+async def levels(volume: int = -1, mic: int = -1, speed: int = -1) -> str:
+    """Read or change your speaker volume and mic level (0-100 percent) and your speaking
+    speed (50-200 percent; 100 is your voice's natural speed, higher is faster). With no
+    arguments, just reports. Use it whenever G asks, however he phrases it ("turn it up a bit"
+    = about +15; "you're too loud" = lower the volume; "you can't hear me" = raise the mic;
+    "talk a bit faster" = about +10 speed), or change your speed yourself if it suits you.
     Confirm the new value to G in a few words, e.g. "Volume, 50 percent. Confirmed."
     A higher mic level hears "Hey TARS" from further away but also more room noise."""
     changes = {}
@@ -183,10 +185,12 @@ async def levels(volume: int = -1, mic: int = -1) -> str:
         changes["volume"] = max(0, min(100, int(volume)))
     if mic >= 0:
         changes["mic"] = max(0, min(100, int(mic)))
+    if speed >= 0:
+        changes["speed"] = max(50, min(200, int(speed)))
     lv = await _call(tars.levels, **changes) if changes else await _call(tars.levels)
     def pct(v):
         return "unknown" if v is None else f"{v}%"
-    now = f"Volume {pct(lv.get('volume'))}, mic {pct(lv.get('mic'))}."
+    now = f"Volume {pct(lv.get('volume'))}, mic {pct(lv.get('mic'))}, speed {pct(lv.get('speed'))}."
     return ("CHANGED. " if changes else "") + now
 
 
