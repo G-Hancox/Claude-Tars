@@ -34,6 +34,7 @@ import time
 
 import tars_dream
 import tars_fillers
+import tars_voices
 import tars_idle
 import tars_memory
 import tars_wonder
@@ -47,7 +48,7 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,mcp__tars__levels,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
+           "mcp__tars__drop_filler,mcp__tars__voice,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
            "WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
             "yourself: take a look() around first if you're curious (your call), then greet G with "
@@ -315,7 +316,7 @@ class Voice:
 
     def _say_filler(self, line):
         try:
-            self.tars.say(line)
+            self.tars.say(line, tars_voices.get("fillers"))
         except TarsError:
             tars_transcript.write("TARS", line, "said")   # body's off: still show it in the chat
 
@@ -556,7 +557,7 @@ class Voice:
         self.turns += 1
         self.save_conversation()
         reply, emotion = split_emotion(reply)
-        return spoken(reply) or "Hmm.", emotion
+        return spoken(reply) or "Hmm.", emotion or tars_voices.get("replies")
 
     def dream_ask(self, prompt):
         """One quiet Claude call for the nightly memory tidy: no body, no tools needed."""

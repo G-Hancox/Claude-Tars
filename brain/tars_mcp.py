@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 import tars_fillers
+import tars_voices
 import tars_memory
 import tars_wonder
 import tars_settings
@@ -311,6 +312,19 @@ async def add_filler(line: str, kind: str = "wait", mode: str = "tars") -> str:
         return tars_fillers.add(line, kind, mode)
     except ValueError as e:
         raise ToolError(str(e)) from None
+
+
+@mcp.tool()
+async def voice(part: str = "", mood: str = "") -> str:
+    """Choose which of your voices you use for what. Your voice file has one per mood: neutral,
+    joy, curiosity, surprise, fear, sadness, anger, love ("excited" or "happy" mean joy).
+    part is "fillers" (your lines while you think) or "replies" (any reply that doesn't tag its
+    own mood). With no arguments, says what's set. Yours to change whenever you like, or when
+    G asks ("use your excited voice for your fillers"); "neutral" puts a part back to normal.
+    A single reply can still pick its own mood with a tag like [joy] at the start."""
+    if not part and not mood:
+        return "Your voices:\n" + tars_voices.describe()
+    return tars_voices.set_voice(part, mood)
 
 
 @mcp.tool()
