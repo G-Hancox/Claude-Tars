@@ -344,26 +344,40 @@ async def play_sound(name: str) -> str:
 
 
 @mcp.tool()
-async def voice(part: str = "", mood: str = "") -> str:
+async def voice(part: str = "", mood: str = "", speed: int = -1) -> str:
     """Choose which of your voices you use for what. Your voice file has one per mood: neutral,
     joy, curiosity, surprise, fear, sadness, anger, love ("excited" or "happy" mean joy).
     part is "fillers" (your lines while you think), "replies" (any reply that doesn't tag its
     own mood) or "wake" (your "Yes?" / "You called?" after "Hey TARS"). With no arguments, says what's set. Yours to change whenever you like, or when
     G asks ("use your excited voice for your fillers"); "neutral" puts a part back to normal.
-    A single reply can still pick its own mood with a tag like [joy] at the start."""
-    if not part and not mood:
+    A single reply can still pick its own mood with a tag like [joy] at the start.
+    speed gives a part its own speaking speed, 50-200 percent (100 is your natural pace);
+    speed=0 puts it back on your overall speed (set with levels())."""
+    if not part and not mood and speed < 0:
         try:
-            wake = (await _call(tars.wake_voice)).get("mood")
+            w = await _call(tars.wake_voice)
+            wake, wake_speed = w.get("mood"), w.get("speed")
         except Exception:  # noqa: BLE001 - body off: show the rest
-            wake = None
-        return "Your voices:\n" + tars_voices.describe(wake)
+            wake = wake_speed = None
+        return "Your voices:\n" + tars_voices.describe(wake, wake_speed)
+    out = []
+    if speed >= 0:
+        msg = tars_voices.set_speed(part, speed or None)
+        out.append(msg)
+        if msg.startswith("Done") and "after \"Hey TARS\"" in msg:
+            try:
+                await _call(tars.wake_voice, None, speed or None)
+            except Exception as e:  # noqa: BLE001
+                return f"Couldn't reach your body to change that: {e}"
+        if not mood:
+            return " ".join(out)
     result = tars_voices.set_voice(part, mood)
     if result.startswith("Done") and "after \"Hey TARS\"" in result:
         try:
             await _call(tars.wake_voice, tars_voices.mood_of(mood))
         except Exception as e:  # noqa: BLE001
             return f"Couldn't reach your body to change that: {e}"
-    return result
+    return " ".join(out + [result])
 
 
 @mcp.tool()

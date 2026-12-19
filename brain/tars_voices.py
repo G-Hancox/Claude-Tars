@@ -31,13 +31,59 @@ def mood_of(word):
     return w if w in MOODS else None
 
 
-def _load():
+def _raw():
     try:
         with open(FILE, encoding="utf-8") as f:
             data = json.load(f)
-        return {k: v for k, v in data.items() if k in PARTS and v in MOODS}
-    except (OSError, ValueError, AttributeError):
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
         return {}
+
+
+def _load():
+    return {k: v for k, v in _raw().items() if k in PARTS and v in MOODS}
+
+
+def _save(data):
+    os.makedirs(os.path.dirname(FILE), exist_ok=True)
+    tmp = FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, FILE)
+
+
+def _part(part):
+    part = str(part or "").strip().lower()
+    return {"filler": "fillers", "filler words": "fillers", "filler lines": "fillers",
+            "reply": "replies", "answers": "replies", "everything": "replies",
+            "hey tars": "wake", "wake word": "wake", "wake reply": "wake", "yes": "wake"}.get(part, part)
+
+
+def speed(part):
+    """A part's own speaking speed (50-200 %), or None for his overall speed."""
+    s = (_raw().get("speeds") or {}).get(part)
+    return s if isinstance(s, (int, float)) and 50 <= s <= 200 else None
+
+
+def set_speed(part, value):
+    """value 50-200, or 0/None to go back to his overall speed."""
+    part = _part(part)
+    if part not in PARTS:
+        return f"Unknown part '{part}'. Choose one of: {', '.join(PARTS)}."
+    if value and not 50 <= value <= 200:
+        return "Speed must be 50-200 percent (100 is your natural pace), or 0 for your overall speed."
+    with _lock:
+        data = _raw()
+        speeds = dict(data.get("speeds") or {})
+        if value:
+            speeds[part] = int(round(value))
+        else:
+            speeds.pop(part, None)
+        data["speeds"] = speeds
+        _save(data)
+    if value:
+        return f"Done: {PARTS[part]} now go at {int(round(value))} percent."
+    return f"Done: {PARTS[part]} now follow your overall speed."
 
 
 def get(part):
@@ -46,31 +92,31 @@ def get(part):
 
 
 def set_voice(part, mood):
-    part = str(part or "").strip().lower()
-    part = {"filler": "fillers", "filler words": "fillers", "filler lines": "fillers",
-            "reply": "replies", "answers": "replies", "everything": "replies",
-            "hey tars": "wake", "wake word": "wake", "wake reply": "wake", "yes": "wake"}.get(part, part)
+    part = _part(part)
     if part not in PARTS:
         return f"Unknown part '{part}'. Choose one of: {', '.join(PARTS)}."
     m = mood_of(mood)
     if not m:
         return f"Unknown voice '{mood}'. Choose one of: {', '.join(MOODS)} (or excited, happy, curious...)."
     with _lock:
-        data = _load()
+        data = _raw()
         if m == "neutral":
             data.pop(part, None)
         else:
             data[part] = m
-        os.makedirs(os.path.dirname(FILE), exist_ok=True)
-        tmp = FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-        os.replace(tmp, FILE)
+        _save(data)
     return f"Done: {PARTS[part]} now use the {m} voice."
 
 
-def describe(wake=None):
+def describe(wake=None, wake_speed=None):
     data = _load()
     if wake:
         data["wake"] = wake
-    return "\n".join(f"- {part} ({what}): {data.get(part, 'neutral')}" for part, what in PARTS.items())
+    speeds = dict((_raw().get("speeds") or {}))
+    if wake_speed:
+        speeds["wake"] = wake_speed
+
+    def sp(part):
+        return f", {speeds[part]}% speed" if speeds.get(part) else ", your overall speed"
+    return "\n".join(f"- {part} ({what}): {data.get(part, 'neutral')} voice{sp(part)}"
+                     for part, what in PARTS.items())

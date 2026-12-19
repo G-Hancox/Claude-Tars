@@ -128,12 +128,27 @@ class PiperVoiceEngine:
             return new[:1].upper() + new[1:] if m.group(1)[:1].isupper() else new
         return re.sub(pat, swap, text, flags=re.IGNORECASE)
 
-    def wav(self, text, emotion=None):
-        """Speak text. Short lines are remembered, so repeats play straight away."""
+    def _length(self):
+        """Piper's length scale for what's being made right now (a line can carry its own
+        speed; otherwise his overall speed)."""
+        tl = self.__dict__.setdefault("_tl", threading.local())
+        return getattr(tl, "length", None) or self.length_scale
+
+    def wav(self, text, emotion=None, speed=None):
+        """Speak text. Short lines are remembered, so repeats play straight away. speed (50-200 %)
+        makes just this line at that speed; without it, his overall speed is used."""
+        tl = self.__dict__.setdefault("_tl", threading.local())
+        if speed:
+            outer = getattr(tl, "length", None)
+            tl.length = 100.0 / max(50, min(200, float(speed)))
+            try:
+                return self.wav(text, emotion)
+            finally:
+                tl.length = outer
         if BEAT_RE.search(text):
             return self._with_beats(text, emotion)
         text = self.respelled(text)
-        key = (text, emotion or "neutral")
+        key = (text, emotion or "neutral", round(self._length(), 3))
         cache = self.__dict__.setdefault("_cache", {})
         if key in cache:
             cache[key] = cache.pop(key)          # most recently used goes to the end
@@ -211,18 +226,18 @@ class PiperVoiceEngine:
             if hasattr(self._voice, "synthesize_wav"):  # piper-tts 1.3 and later
                 try:
                     from piper import SynthesisConfig
-                    cfg = SynthesisConfig(speaker_id=sid, length_scale=self.length_scale,
+                    cfg = SynthesisConfig(speaker_id=sid, length_scale=self._length(),
                                           noise_scale=self.noise_scale, noise_w_scale=self.noise_w)
                     self._voice.synthesize_wav(text, w, syn_config=cfg)
                 except ImportError:
                     if sid is not None:
                         self._voice.config.speaker_id = sid
-                    self._voice.config.length_scale = self.length_scale
+                    self._voice.config.length_scale = self._length()
                     self._voice.config.noise_scale = self.noise_scale
                     self._voice.config.noise_w = self.noise_w
                     self._voice.synthesize_wav(text, w)
             else:  # piper-tts 1.2
-                self._voice.synthesize(text, w, speaker_id=sid, length_scale=self.length_scale,
+                self._voice.synthesize(text, w, speaker_id=sid, length_scale=self._length(),
                                        noise_scale=self.noise_scale, noise_w=self.noise_w)
         return speaker_sound(buf.getvalue(), self.drive) if self.drive else buf.getvalue()
 
@@ -316,21 +331,24 @@ class Speaker:
 
     # ---- public ---------------------------------------------------------
 
-    def say(self, text, emotion=None):
+    def say(self, text, emotion=None, speed=None):
         text = " ".join(str(text).split())[: self._cfg.say_max_chars]
         if not text:
             raise ValueError("nothing to say")
         if emotion is not None and emotion not in EMOTIONS:
             raise ValueError(f"emotion must be one of: {', '.join(EMOTIONS)}")
-        self._put(("say", (text, emotion)))
+        if speed is not None and (isinstance(speed, bool) or not isinstance(speed, (int, float))
+                                  or not 50 <= speed <= 200):
+            raise ValueError("speed must be 50-200")
+        self._put(("say", (text, emotion, speed)))
         return text
 
-    def acknowledge(self, text, mood=None):
+    def acknowledge(self, text, mood=None, speed=None):
         """A quick spoken "I'm listening" after the wake word. Made once and kept, so it plays
         at once, and it isn't written to the transcript. False if there's no voice to say it."""
         if not self._piper or not text:
             return False
-        self.play_wav(self._piper.wav(text, mood if mood and mood != "neutral" else None))
+        self.play_wav(self._piper.wav(text, mood if mood and mood != "neutral" else None, speed))
         return True
 
     def play_wav(self, wav_bytes):
@@ -382,9 +400,9 @@ class Speaker:
     def _aplay(self, *extra):
         return ["aplay", "-q", "-D", self._cfg.audio_out_device, *extra, "-"]
 
-    def _speak(self, text, emotion=None):
+    def _speak(self, text, emotion=None, speed=None):
         if self._piper:
-            return self._play(self._piper.wav(text, emotion))
+            return self._play(self._piper.wav(text, emotion, speed))
         return run_pipeline(["espeak-ng", "--stdin", "--stdout"], self._aplay(),
                             without_beats(text).encode())
 
@@ -445,7 +463,7 @@ class MockSpeaker(Speaker):
         self._talk_s = talk_s
         self._start()
 
-    def _speak(self, text, emotion=None):
+    def _speak(self, text, emotion=None, speed=None):
         self.said.append(text)
         self.emotions.append(emotion)
         if self._talk_s:

@@ -105,7 +105,7 @@ def main():
                 def beep():
                     reply = replies[turn[0] % len(replies)] if replies else ""
                     turn[0] += 1
-                    if speaker and not speaker.acknowledge(reply, wake_voice.get()):
+                    if speaker and not speaker.acknowledge(reply, wake_voice.get(), wake_voice.speed()):
                         speaker.play_wav(beep_wav())     # no TARS voice: fall back to the beep
 
                 from .config import refresh_audio
@@ -118,7 +118,8 @@ def main():
                     def warm(mood=None):
                         mood = mood or wake_voice.get()
                         for r in replies:
-                            speaker._piper.wav(r, None if mood == "neutral" else mood)
+                            speaker._piper.wav(r, None if mood == "neutral" else mood,
+                                               wake_voice.speed())
                     threading.Thread(target=warm, daemon=True).start()
                     wake_voice.on_change = lambda m: threading.Thread(
                         target=warm, args=(m,), daemon=True).start()

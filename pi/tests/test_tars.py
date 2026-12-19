@@ -1194,7 +1194,7 @@ class AcknowledgeTests(unittest.TestCase):
         sp = Speaker.__new__(Speaker)
         played = []
         sp.play_wav = played.append
-        sp._piper = type("P", (), {"wav": lambda self, t, mood=None: b"RIFF....WAVE" + t.encode() + str(mood).encode()})()
+        sp._piper = type("P", (), {"wav": lambda self, t, mood=None, speed=None: b"RIFF....WAVE" + t.encode() + str(mood).encode()})()
         self.assertTrue(sp.acknowledge("Yes, you called?"))
         self.assertEqual(played, [b"RIFF....WAVEYes, you called?None"])
         sp.acknowledge("Yes?", "joy")
@@ -1277,10 +1277,37 @@ class BeatTests(unittest.TestCase):
                 w.writeframes(b"\1\0" * 1600)             # 0.1 s of "speech"
             return b.getvalue()
         e._wav_uncached = fake
-        e.respell, e.reverb = {}, 0
+        e.respell, e.reverb, e.length_scale = {}, 0, 1.0
         out = e.wav("Humor setting [beat] seventy five percent. [long pause] Kidding.")
         self.assertEqual(made, ["Humor setting", "seventy five percent.", "Kidding."])
         with wave.open(io.BytesIO(out)) as w:
             secs = w.getnframes() / w.getframerate()
         self.assertAlmostEqual(secs, 0.3 + 0.6 + 1.2, places=2)
         self.assertEqual(without_beats("Wait [beat] for it [Pause] now"), "Wait for it now")
+
+
+class LineSpeedTests(unittest.TestCase):
+    def test_a_line_can_carry_its_own_speed(self):
+        from tars.audio import PiperVoiceEngine
+        e = PiperVoiceEngine.__new__(PiperVoiceEngine)
+        e.respell, e.reverb, e.length_scale = {}, 0, 1.0
+        seen = []
+        e._wav_uncached = lambda text, emotion=None: seen.append(round(e._length(), 2)) or b"RIFF"
+        e.wav("One moment.", speed=125)
+        e.wav("One moment.")                       # not the cached fast one: its own speed
+        self.assertEqual(seen, [0.8, 1.0])
+        self.assertEqual(e._length(), 1.0)          # nothing left over
+
+    def test_wake_reply_speed_is_saved(self):
+        import os, tempfile
+        from types import SimpleNamespace
+        from tars.levels import WakeVoice
+        f = os.path.join(tempfile.mkdtemp(), "w.json")
+        wv = WakeVoice(SimpleNamespace(wake_reply_mood="joy", wake_voice_file=f))
+        self.assertIsNone(wv.speed())
+        wv.set_speed(130)
+        wv.set("curiosity")
+        again = WakeVoice(SimpleNamespace(wake_reply_mood="joy", wake_voice_file=f))
+        self.assertEqual((again.get(), again.speed()), ("curiosity", 130))
+        again.set_speed(None)
+        self.assertIsNone(again.speed())

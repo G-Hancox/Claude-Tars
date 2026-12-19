@@ -353,9 +353,16 @@ class Voice:
 
     def _say_filler(self, line):
         try:
-            self.tars.say(line, tars_voices.get("fillers"))
+            self.say_as("fillers", line, tars_voices.get("fillers"))
         except TarsError:
             tars_transcript.write("TARS", line, "said")   # body's off: still show it in the chat
+
+    def say_as(self, part, text, emotion=None):
+        """Say it at that part's own speed, if it has one (fillers, replies)."""
+        speed = tars_voices.speed(part)
+        if speed:
+            return self.tars.say(text, emotion, speed)
+        return self.tars.say(text, emotion)
 
     def current_persona(self):
         try:
@@ -681,7 +688,7 @@ class Voice:
             return reply, emotion
         print(f"TARS:   {reply}", flush=True)
         try:
-            self.tars.say(reply, emotion)
+            self.say_as("replies", reply, emotion)
         except TarsError:
             tars_transcript.write("TARS", reply, "said")   # couldn't reach him: still show it
             raise

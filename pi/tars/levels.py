@@ -170,6 +170,43 @@ class WakeVoice:
         self._file = os.path.expanduser(path) if path else None
         self.on_change = None
 
+    def _data(self):
+        if self._file:
+            try:
+                with open(self._file) as f:
+                    d = json.load(f)
+                return d if isinstance(d, dict) else {}
+            except (OSError, ValueError):
+                pass
+        return dict(getattr(self, "_mem", {}))
+
+    def _write(self, d):
+        if self._file:
+            tmp = self._file + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(d, f)
+            os.replace(tmp, self._file)
+        else:
+            self._mem = dict(d)
+
+    def speed(self):
+        """Its own speed (50-200 %), or None to use his overall speed."""
+        s = self._data().get("speed")
+        return s if isinstance(s, (int, float)) and 50 <= s <= 200 else None
+
+    def set_speed(self, speed):
+        if speed is not None and (isinstance(speed, bool) or not isinstance(speed, (int, float))
+                                  or not 50 <= speed <= 200):
+            raise ValueError("speed must be 50-200 (or null for his overall speed)")
+        d = self._data()
+        if speed is None:
+            d.pop("speed", None)
+        else:
+            d["speed"] = int(round(speed))
+        self._write(d)
+        if self.on_change:
+            self.on_change(self.get())
+
     def get(self):
         if self._file:
             try:
@@ -184,12 +221,10 @@ class WakeVoice:
     def set(self, mood):
         if mood not in MOODS:
             raise ValueError(f"mood must be one of: {', '.join(MOODS)}")
-        if self._file:
-            tmp = self._file + ".tmp"
-            with open(tmp, "w") as f:
-                json.dump({"mood": mood}, f)
-            os.replace(tmp, self._file)
-        else:
+        d = self._data()
+        d["mood"] = mood
+        self._write(d)
+        if not self._file:
             self.default = mood
         if self.on_change:
             self.on_change(mood)

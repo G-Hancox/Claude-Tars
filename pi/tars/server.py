@@ -190,7 +190,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 self._get_transcript()
             elif path == "/wake_voice":
                 if wake_voice:
-                    self._send(200, {"mood": wake_voice.get()})
+                    self._send(200, {"mood": wake_voice.get(), "speed": wake_voice.speed()})
                 else:
                     self._send(503, {"error": "no wake word"})
             elif path == "/levels":
@@ -362,7 +362,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
 
         def _say(self):
             data = self._json()
-            text, emotion = data.get("text", ""), data.get("emotion")
+            text, emotion, speed = data.get("text", ""), data.get("emotion"), data.get("speed")
             if not isinstance(text, str):
                 raise BadRequest("text must be a string")
             if emotion is not None and not isinstance(emotion, str):
@@ -380,7 +380,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                     except Exception:  # noqa: BLE001
                         pass
                 return self._send(200, {"saying": False, "no_speaker": True})
-            self._send(200, {"saying": speaker.say(text, emotion)})
+            self._send(200, {"saying": speaker.say(text, emotion, speed)})
 
         def _play(self):
             """Play a sound effect: the body is the WAV itself (?name=drumroll for the log)."""
@@ -457,6 +457,10 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 return self._send(503, {"error": "no wake word"})
             data = self._json()
             try:
+                if "speed" in data:
+                    wake_voice.set_speed(data["speed"])
+                    if "mood" not in data:
+                        return self._send(200, {"mood": wake_voice.get(), "speed": wake_voice.speed()})
                 self._send(200, wake_voice.set(str(data.get("mood", ""))))
             except ValueError as e:
                 raise BadRequest(str(e))

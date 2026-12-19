@@ -104,10 +104,12 @@ class Tars:
         """Say goodbye, go limp and power the Pi off. It needs switching back on by hand."""
         return self._request("POST", "/shutdown", {"confirm": True})
 
-    def say(self, text, emotion=None):
+    def say(self, text, emotion=None, speed=None):
         body = {"text": text}
         if emotion:
             body["emotion"] = emotion
+        if speed:
+            body["speed"] = speed
         return self._request("POST", "/say", body)
 
     def show(self, text, seconds=15):
@@ -125,10 +127,16 @@ class Tars:
         """Keep the mic open for a follow-up once he's finished speaking, no wake word needed."""
         return self._request("POST", "/listen_again", {"seconds": seconds})
 
-    def wake_voice(self, mood=None):
-        """The mood voice for his reply to "Hey TARS". With mood, sets it."""
+    def wake_voice(self, mood=None, speed=False):
+        """The mood voice (and own speed) for his reply to "Hey TARS". With mood and/or speed
+        (50-200, or None for his overall speed), sets them."""
+        body = {}
         if mood:
-            return self._request("POST", "/wake_voice", {"mood": mood})
+            body["mood"] = mood
+        if speed is not False:
+            body["speed"] = speed
+        if body:
+            return self._request("POST", "/wake_voice", body)
         return self._request("GET", "/wake_voice")
 
     def levels(self, **changes):
