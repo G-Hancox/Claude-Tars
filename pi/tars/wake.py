@@ -193,35 +193,45 @@ class Detector:
         strong = score >= min(0.95, self.threshold + 0.05)
         if strong or sum(1 for s in self.recent if s >= self.threshold) >= 2:
             self.recent.clear()
-            if not self._speech_like(window):
-                self.last_reason = "scored high but didn't sound like speech"
+            why = self._not_speech(window)
+            if why:
+                self.last_reason = f"scored high but {why}"
                 return False, score
             self.last_hit = now
             return True, score
         return False, score
 
     def _speech_like(self, audio):
+        return self._not_speech(audio) is None
+
+    def _not_speech(self, audio):
+        """None if the window sounds like speech, otherwise what's off about it."""
         np = self.np
         signs = np.sign(audio)
         signs[signs == 0] = 1
         zcr = np.sum(np.abs(np.diff(signs))) / (2.0 * len(audio))
-        if zcr > 0.20 or zcr < 0.002:
-            return False
+        # the "s" in TARS is hissy, so allow plenty of fast wiggle (was 0.20)
+        if zcr > 0.32:
+            return "too hissy"
+        if zcr < 0.002:
+            return "a hum, not speech"
         size = RATE // 20
         n = max(1, len(audio) // size)
         e = np.array([np.sqrt(np.mean(audio[i * size:(i + 1) * size] ** 2)) for i in range(n)])
         if len(e) < 3:
-            return True
+            return None
         if np.std(e) / (np.mean(e) + 1e-8) < 0.15:
-            return False
+            return "too steady for speech"
         smooth = np.convolve(e, np.ones(3) / 3, mode="same")
         above = smooth > np.mean(smooth) * 0.6
         # rising edges, counting speech already under way when the window starts
         peaks = int(np.sum(np.diff(above.astype(int)) == 1)) + int(above[0])
-        if peaks < 1 or peaks > 5:
-            return False
+        if peaks < 1 or peaks > 6:
+            return "too choppy" if peaks > 6 else "no clear sound"
         dur = np.sum(e > np.mean(smooth) * 0.6) * size / RATE
-        return 0.2 <= dur <= 2.5
+        if not 0.2 <= dur <= 2.5:
+            return "too short" if dur < 0.2 else "too long"
+        return None
 
 
 # ---- what was heard ----------------------------------------------------------------------
