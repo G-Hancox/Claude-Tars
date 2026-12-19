@@ -1,13 +1,13 @@
 # Sensor lid
 
 `lower_lid_sensors.stl` is a reprint of TARS's **lower lid** with all three sensors built in
-behind it. From the front you only see two small openings in the middle panel: a 7 x 4.4 mm
-window for the ahead sensor and a tapered slot for the floor one. Nothing sticks out, so he
+behind it. From the front you only see two small openings: a 7 x 4.4 mm window for the ahead
+sensor in the middle band, and a tapered slot for the floor one, centred in the panel below it. Nothing sticks out, so he
 keeps the clean TARS look. Each opening is just big enough for the sensor's 25-degree view. It replaces `lower_lid.stl`.
 
 ![The sensor lid](sensor_lid.png)
 
-Inside the lid, above the sound card frame:
+Up is toward the two screw holes; the edge with the hook tabs is the bottom. Inside the lid, beside the sound card frame:
 
 | Cradle | Board | What it does |
 |---|---|---|

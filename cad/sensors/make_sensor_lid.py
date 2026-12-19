@@ -11,7 +11,9 @@ modified version carries the same license) and adds:
 all above the sound card frame, so nothing collides with what's already on the lid.
 Boards drop in from the inside; a dab of hot glue holds each one.
 
-Lid frame used here: x across TARS, y up, z into the body (z = 0 is the front face).
+Lid frame used here: x up TARS (toward the screw-hole edge; the hook-tab edge is at the
+bottom), y across, z into the body (z = 0 is the front face). The cradles are drawn in their
+own frame (a across, b up, centred on a = 0) and turned into place by place_all().
 """
 import os
 
@@ -26,7 +28,9 @@ OUT = os.path.join(HERE, "lower_lid_sensors.stl")
 VL53 = (25.0, 10.7)        # GY-VL53L0XV2 board, measure yours
 MPU = (21.2, 16.4)         # GY-521 board
 TP = 0.95                  # the lid's plate is this thick above the sound card frame
-CX = 44.75                 # middle of the middle panel
+CX = 0.0                   # cradles are drawn centred on a = 0, then moved
+ACROSS = 72.0              # middle of the free plate, across TARS (lid y)
+UP_SHIFT = -26.5           # cradle b positions + this = height on the lid (lid x)
 WALL = 1.6
 STANDOFF = 1.8             # board sits this far behind its window wall, on ribs at its ends
 WIN = (7.0, 4.4)           # window in front of each laser chip: just what its 25-degree view
@@ -85,7 +89,7 @@ def floor_cradle(oy=54.0, oz=TP + 4.5):
     solid = place(block - slot - gap)
     cut = place(chan)
     # keep the block behind the plate only (nothing sticks out the front)
-    solid = solid ^ box((CX - 20, 40, TP - 0.2), (CX + 20, 70, 14.5))   # no deeper than the lid's own clips
+    solid = solid ^ box((CX - 20, oy - 14, TP - 0.2), (CX + 20, oy + 16, 14.5))   # no deeper than the lid's own clips
     return solid, cut
 
 
@@ -99,12 +103,19 @@ def mpu_cradle(cy=91.0):
     return walls
 
 
+def place_all(m):
+    """Cradle frame (a across, b up) -> lid frame (x up, y across): b becomes x, a becomes -y."""
+    return m.rotate([0, 0, -90]).translate([UP_SHIFT, ACROSS, 0])
+
+
 def build():
     lid_mesh, _ = lid_in_frame()
     lid = to_manifold(lid_mesh)
     a_solid, a_cut = ahead_cradle()
     f_solid, f_cut = floor_cradle()
-    out = (lid + a_solid + f_solid + mpu_cradle()) - a_cut - f_cut
+    added = place_all(a_solid + f_solid + mpu_cradle())
+    cuts = place_all(a_cut + f_cut)
+    out = (lid + added) - cuts
     # back to the file's original placement and orientation, so it slices like the original
     m = out.to_mesh()
     tm = trimesh.Trimesh(m.vert_properties[:, :3], m.tri_verts, process=True)
