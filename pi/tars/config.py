@@ -91,6 +91,9 @@ class Config:
     piper_speaker: str = "0"
     voice_pace: float = 1.45        # TARS voice speed: 1.0 = as trained, higher = slower
     voice_steadiness: float = 0.6   # 0 = Piper's natural variation, 1 = every line delivered alike
+    # Words the voice says wrong -> a spelling it says right. Try spellings with
+    # python3 -m tars.voice test "Hmmm." --config tars.json
+    voice_respell: dict = field(default_factory=lambda: {"hmm": "hmmm", "uh": "uhh"})
     voice_emotions: bool = False    # true = use the emotion voices (they drift from TARS's sound)
     voice_sentence_pause: float = 0.9   # seconds between sentences (0.5 on emotional replies)
     say_max_chars: int = 500

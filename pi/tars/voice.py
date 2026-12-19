@@ -83,7 +83,8 @@ def main():
                               args.pace if args.pace else cfg.voice_pace,
                               args.steady if args.steady is not None else cfg.voice_steadiness,
                               emotions=True,   # --emotion here always works, for trying them out
-                              sentence_pause=args.pause if args.pause is not None else cfg.voice_sentence_pause)
+                              sentence_pause=args.pause if args.pause is not None else cfg.voice_sentence_pause,
+                              respell=cfg.voice_respell)
     if engine.speakers:
         print("Emotions in this voice: " + ", ".join(sorted(engine.speakers)))
     wav = engine.wav(args.text, args.emotion)

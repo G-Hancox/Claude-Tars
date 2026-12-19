@@ -1170,3 +1170,12 @@ class AcknowledgeTests(unittest.TestCase):
         self.assertEqual(played, [b"RIFF....WAVEYes, you called?"])
         sp._piper = None
         self.assertFalse(sp.acknowledge("Yes, you called?"))   # no voice: caller beeps instead
+
+
+class RespellTests(unittest.TestCase):
+    def test_fillers_get_a_spelling_the_voice_says_right(self):
+        from tars.audio import PiperVoiceEngine
+        e = PiperVoiceEngine.__new__(PiperVoiceEngine)
+        e.respell = {"hmm": "hmmm", "uh": "uhh"}
+        self.assertEqual(e.respelled("Hmm. Uh, let me check."), "Hmmm. Uhh, let me check.")
+        self.assertEqual(e.respelled("uh-oh, huh, shmm"), "uh-oh, huh, shmm")

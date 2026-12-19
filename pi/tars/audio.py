@@ -52,7 +52,7 @@ class PiperVoiceEngine:
     """A Piper voice loaded once and kept in memory. Works with old and new piper-tts."""
 
     def __init__(self, model_path, default_speaker="neutral", length_scale=1.0, steadiness=0.0,
-                 emotions=True, sentence_pause=0.0):
+                 emotions=True, sentence_pause=0.0, respell=None):
         model_path = os.path.expanduser(model_path)
         if not os.path.isfile(model_path):
             raise RuntimeError(f"Piper voice not found at {model_path} "
@@ -71,6 +71,8 @@ class PiperVoiceEngine:
         self.noise_scale = round(0.667 * (1 - 0.85 * st), 3)
         self.noise_w = round(0.8 * (1 - 0.85 * st), 3)
         self.emotions = emotions
+        # Words the voice says wrong, and a spelling it says right ({"hmm": "hmmm"}).
+        self.respell = {str(k).lower(): str(v) for k, v in (respell or {}).items() if str(k).strip()}
         self.sentence_pause = max(0.0, min(2.0, float(sentence_pause)))  # seconds of quiet between sentences
         try:
             from piper import PiperVoice
@@ -92,8 +94,20 @@ class PiperVoiceEngine:
     CACHE_MAX_CHARS = 60      # short lines (fillers like "Stand by.") are kept, so they play at once
     CACHE_SIZE = 64
 
+    def respelled(self, text):
+        if not self.respell:
+            return text
+        import re
+        pat = r"(?<![\w'-])(" + "|".join(re.escape(k) for k in sorted(self.respell, key=len, reverse=True)) + r")(?![\w'-])"
+
+        def swap(m):
+            new = self.respell[m.group(1).lower()]
+            return new[:1].upper() + new[1:] if m.group(1)[:1].isupper() else new
+        return re.sub(pat, swap, text, flags=re.IGNORECASE)
+
     def wav(self, text, emotion=None):
         """Speak text. Short lines are remembered, so repeats play straight away."""
+        text = self.respelled(text)
         key = (text, emotion or "neutral")
         cache = self.__dict__.setdefault("_cache", {})
         if key in cache:
@@ -165,7 +179,7 @@ class Speaker:
             raise RuntimeError(f"not installed: {', '.join(missing)}")
         self._piper = (PiperVoiceEngine(cfg.piper_model, cfg.piper_speaker, cfg.voice_pace,
                                         cfg.voice_steadiness, cfg.voice_emotions,
-                                        cfg.voice_sentence_pause)
+                                        cfg.voice_sentence_pause, cfg.voice_respell)
                        if cfg.tts_engine == "piper" else None)
         self._start()
 
