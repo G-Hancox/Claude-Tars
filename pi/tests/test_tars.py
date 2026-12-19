@@ -1179,3 +1179,19 @@ class RespellTests(unittest.TestCase):
         e.respell = {"hmm": "hmmm", "uh": "uhh"}
         self.assertEqual(e.respelled("Hmm. Uh, let me check."), "Hmmm. Uhh, let me check.")
         self.assertEqual(e.respelled("uh-oh, huh, shmm"), "uh-oh, huh, shmm")
+
+
+class SpeakerSoundTests(unittest.TestCase):
+    def test_tars_ai_sound_is_16k_full_and_clipped(self):
+        import io, wave, numpy as np
+        from tars.audio import speaker_sound
+        sr = 22050
+        x = (np.sin(np.arange(sr) * 2 * np.pi * 200 / sr) * 0.2 * 32767).astype("<i2")
+        b = io.BytesIO()
+        with wave.open(b, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(x.tobytes())
+        with wave.open(io.BytesIO(speaker_sound(b.getvalue(), 1.5))) as w:
+            self.assertEqual(w.getframerate(), 16000)
+            y = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
+        self.assertAlmostEqual(len(y), 16000, delta=2)
+        self.assertGreater((np.abs(y) >= 32700).mean(), 0.2)    # pushed past full: tops clipped

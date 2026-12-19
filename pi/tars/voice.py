@@ -67,6 +67,7 @@ def main():
         p.add_argument("--pace", type=float, help="1.0 = as trained, higher = slower")
         p.add_argument("--steady", type=float, help="0 = natural variation, 1 = every line alike")
         p.add_argument("--pause", type=float, help="seconds of quiet between sentences")
+        p.add_argument("--drive", type=float, help="TARS-AI speaker grit: 1.5 = original, 0 = clean")
         p.add_argument("--config")
     args = ap.parse_args()
 
@@ -84,7 +85,9 @@ def main():
                               args.steady if args.steady is not None else cfg.voice_steadiness,
                               emotions=True,   # --emotion here always works, for trying them out
                               sentence_pause=args.pause if args.pause is not None else cfg.voice_sentence_pause,
-                              respell=cfg.voice_respell)
+                              respell=cfg.voice_respell,
+                              drive=args.drive if args.drive is not None else cfg.voice_drive,
+                              split_commas=cfg.voice_split_commas)
     if engine.speakers:
         print("Emotions in this voice: " + ", ".join(sorted(engine.speakers)))
     wav = engine.wav(args.text, args.emotion)

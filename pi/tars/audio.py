@@ -52,7 +52,7 @@ class PiperVoiceEngine:
     """A Piper voice loaded once and kept in memory. Works with old and new piper-tts."""
 
     def __init__(self, model_path, default_speaker="neutral", length_scale=1.0, steadiness=0.0,
-                 emotions=True, sentence_pause=0.0, respell=None):
+                 emotions=True, sentence_pause=0.0, respell=None, drive=0.0, split_commas=False):
         model_path = os.path.expanduser(model_path)
         if not os.path.isfile(model_path):
             raise RuntimeError(f"Piper voice not found at {model_path} "
@@ -71,6 +71,10 @@ class PiperVoiceEngine:
         self.noise_scale = round(0.667 * (1 - 0.85 * st), 3)
         self.noise_w = round(0.8 * (1 - 0.85 * st), 3)
         self.emotions = emotions
+        # The TARS-AI speaker sound: each piece cut to 16 kHz, turned up to full, then pushed
+        # `drive` times past full and clipped (1.5 in the original build). 0 = clean.
+        self.drive = max(0.0, min(4.0, float(drive or 0)))
+        self.split_commas = bool(split_commas)   # also break at commas, as TARS-AI does
         # Words the voice says wrong, and a spelling it says right ({"hmm": "hmmm"}).
         self.respell = {str(k).lower(): str(v) for k, v in (respell or {}).items() if str(k).strip()}
         self.sentence_pause = max(0.0, min(2.0, float(sentence_pause)))  # seconds of quiet between sentences
@@ -126,22 +130,24 @@ class PiperVoiceEngine:
         pause = self.sentence_pause
         if emotion and emotion != "neutral":
             pause = min(pause, 0.5)   # livelier replies: he talks a little quicker
+        import re
         parts = [text]
-        if pause:
-            import re
-            parts = [p for p in re.split(r"(?<=[.!?])\s+", text.strip()) if p] or [text]
+        if pause or self.split_commas:
+            split = r"(?<=[.!?])\s+" + (r"|(?<=,)\s+" if self.split_commas else "")
+            parts = [p.strip() for p in re.split(split, text.strip()) if p and p.strip()] or [text]
         if len(parts) == 1:
             return self._wav_one(text, emotion)
-        gap = b"\0\0" * int(self.sample_rate * pause)
         frames, params = [], None
-        for part in parts:
+        for i, part in enumerate(parts):
             with wave.open(io.BytesIO(self._wav_one(part, emotion))) as w:
                 params = w.getparams()
+                if frames and pause and parts[i - 1][-1:] in ".!?":   # a gap after sentences only
+                    frames.append(b"\0\0" * int(params.framerate * pause))
                 frames.append(w.readframes(w.getnframes()))
         buf = io.BytesIO()
         with wave.open(buf, "wb") as w:
             w.setparams(params)
-            w.writeframes(gap.join(frames))
+            w.writeframes(b"".join(frames))
         return buf.getvalue()
 
     def _wav_one(self, text, emotion=None):
@@ -167,7 +173,30 @@ class PiperVoiceEngine:
             else:  # piper-tts 1.2
                 self._voice.synthesize(text, w, speaker_id=sid, length_scale=self.length_scale,
                                        noise_scale=self.noise_scale, noise_w=self.noise_w)
-        return buf.getvalue()
+        return speaker_sound(buf.getvalue(), self.drive) if self.drive else buf.getvalue()
+
+
+def speaker_sound(wav_bytes, drive=1.5, rate=16000):
+    """The TARS-AI playback sound: down to 16 kHz, peak to full, then `drive` x louder and
+    clipped, which gives the gritty little-speaker edge."""
+    import numpy as np
+    with wave.open(io.BytesIO(wav_bytes)) as w:
+        sr = w.getframerate()
+        a = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32) / 32768.0
+    if len(a) and sr != rate:
+        n = int(len(a) * rate / sr)
+        a = np.interp(np.linspace(0, len(a) - 1, n), np.arange(len(a)), a).astype(np.float32)
+        sr = rate
+    peak = float(np.max(np.abs(a))) if len(a) else 0.0
+    if peak > 0:
+        a = np.clip(a / peak * drive, -1.0, 1.0)
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes((a * 32767).astype("<i2").tobytes())
+    return out.getvalue()
 
 
 class Speaker:
@@ -179,7 +208,8 @@ class Speaker:
             raise RuntimeError(f"not installed: {', '.join(missing)}")
         self._piper = (PiperVoiceEngine(cfg.piper_model, cfg.piper_speaker, cfg.voice_pace,
                                         cfg.voice_steadiness, cfg.voice_emotions,
-                                        cfg.voice_sentence_pause, cfg.voice_respell)
+                                        cfg.voice_sentence_pause, cfg.voice_respell,
+                                        cfg.voice_drive, cfg.voice_split_commas)
                        if cfg.tts_engine == "piper" else None)
         self._start()
 
