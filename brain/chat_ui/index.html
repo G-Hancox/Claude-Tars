@@ -101,6 +101,7 @@ button:disabled{opacity:.4;cursor:default}
       <div class="label">Telemetry</div>
       <dl>
         <dt>MODE</dt><dd id="mode">—</dd>
+        <dt>MIND</dt><dd id="mind">—</dd>
         <dt>HUMOR</dt><dd><span id="humor">—</span><div class="bar"><b id="humorbar" style="width:0"></b></div></dd>
         <dt>HONESTY</dt><dd><span id="honesty">—</span><div class="bar"><b id="honestybar" style="width:0"></b></div></dd>
         <dt>FLOOR</dt><dd id="floor">—</dd>
@@ -127,7 +128,7 @@ button:disabled{opacity:.4;cursor:default}
     </div>
   </aside>
   <main class="frame main">
-    <div class="head"><div class="label">Comms · <span id="day">today</span></div><div class="thinking" id="thinking" hidden>PROCESSING<i></i><i></i><i></i></div></div>
+    <div class="head"><div class="label">Comms · <span id="day">today</span></div><div class="thinking" id="thinking" hidden><span id="thinkword">PROCESSING</span><i></i><i></i><i></i></div></div>
     <div class="log" id="log"></div>
     <div class="err" id="err" hidden></div>
     <form class="input" id="form">
@@ -205,6 +206,10 @@ async function state(){
   if(pending&&sawThinking&&!st.thinking){pending=0;sawThinking=false;}
   showTyping();
   $("mode").textContent=st.mode?st.mode.toUpperCase():"—"; pct("humor",st.humor); pct("honesty",st.honesty);
+  const mi=st.mind||{}, who=mi.who==="local"?"OWN MIND":mi.who==="claude"?"CLAUDE":"";
+  $("mind").textContent=who?who+(mi.model?" · "+mi.model:""):"—";
+  $("mind").style.color=mi.who==="local"?"var(--green)":mi.who==="claude"?"var(--amber)":"";
+  $("thinkword").textContent=mi.busy&&who?"PROCESSING · "+who:"PROCESSING";
   const se=st.sensors;
   $("floor").textContent=!se?"not fitted":se.edge?"EDGE · "+mm(se.floor_mm):mm(se.floor_mm);
   $("ahead").textContent=!se?"not fitted":mm(se.ahead_mm);
@@ -275,7 +280,7 @@ if(new URLSearchParams(location.search).has("demo")){
    ["14:02:01","G","chat","Yeah, how's it look?"],["14:02:03","TARS","","Taking a look."],["14:02:20","TARS","","Clean layers, supports holding. About two-thirds done."],
    ["15:40:00","TARS","idle moment","Chose nothing. (why: the shop was quiet; it didn't need narrating)"],["16:12:00","G","voice","You there buddy?"],
    ["16:12:05","TARS","","Present and accounted for. Mostly accounted for."]].forEach(([time,who,label,text])=>add({time,who,label,text}));
-  $("ring").className="ring";$("state").textContent="● ONLINE · AWAKE";$("mode").textContent="TARS";pct("humor",75);pct("honesty",90);
+  $("ring").className="ring";$("state").textContent="● ONLINE · AWAKE";$("mode").textContent="TARS";$("mind").textContent="OWN MIND · gemma4 12b";$("mind").style.color="var(--green)";pct("humor",75);pct("honesty",90);
   $("floor").textContent="not fitted";$("ahead").textContent="not fitted";$("tilt").textContent="not fitted";$("idle").textContent="3:42 PM";$("day").textContent="THURSDAY, DEC 17";
 }else{(function tick(){state().finally(()=>setTimeout(tick,busy()?800:2500))})();poll();$("text").focus();}
 </script>

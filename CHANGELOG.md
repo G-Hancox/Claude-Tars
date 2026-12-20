@@ -4,6 +4,12 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.8.1 (2026-12-20)
+
+- The chat window shows which mind is answering: a MIND line in Telemetry ("OWN MIND ·
+  gemma4 12b" in green, "CLAUDE · Sonnet 5.5" in amber), and "PROCESSING · OWN MIND" or
+  "PROCESSING · CLAUDE" while he's thinking. Idle moments and nightly jobs show there too.
+
 ## 0.8.0 (2026-12-20)
 
 **His own mind**

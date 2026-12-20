@@ -67,6 +67,11 @@ class ChatApp:
                 self._refresh()
             s = dict(self.state)
         s["thinking"] = bool(getattr(self.voice, "thinking", False))
+        try:
+            import tars_local
+            s["mind"] = tars_local.now_showing()
+        except Exception:  # noqa: BLE001
+            s["mind"] = None
         watch = getattr(self.voice, "health", None)
         if watch is not None and watch.latest:
             s["systems"] = [{"part": c["part"], "state": c["state"], "detail": c["detail"]}

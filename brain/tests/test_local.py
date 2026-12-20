@@ -111,6 +111,20 @@ class LocalMindTests(unittest.TestCase):
         m = tars_local.Local(post=lambda p, b, t: {"models": []})
         self.assertIn("ollama pull", m.status()[1])
 
+    def test_chat_window_sees_which_mind(self):
+        v = self.voice(["Hi."], [ok("Claude.")])
+        v.ask_claude("hello")
+        self.assertEqual(tars_local.now_showing(), {"who": "local", "model": "gemma4 12b", "busy": False})
+        v.ask_claude("search the news")
+        self.assertEqual(tars_local.now_showing()["who"], "claude")
+        self.assertFalse(tars_local.now_showing()["busy"])
+
+    def test_short_names(self):
+        self.assertEqual(tars_local.short_name("claude-sonnet-5-5"), "Sonnet 5.5")
+        self.assertEqual(tars_local.short_name("claude-haiku-5-5-20261001"), "Haiku 5.5")
+        self.assertEqual(tars_local.short_name("gemma4:12b-it-qat"), "gemma4 12b")
+        self.assertEqual(tars_local.short_name("sonnet"), "sonnet")
+
 
 if __name__ == "__main__":
     unittest.main()

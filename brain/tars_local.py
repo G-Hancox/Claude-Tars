@@ -83,6 +83,32 @@ def escalated(text):
     return not t or ESCALATE in t or t.strip("[]. ") == "ask claude"
 
 
+# Which mind is answering, for the chat window: {"who": "local"|"claude", "model", "busy", "at"}.
+NOW = {"who": None, "model": None, "busy": False, "at": 0.0}
+
+
+def mark(who, model, busy):
+    NOW.update(who=who, model=model or NOW.get("model") if who == NOW.get("who") else model,
+               busy=busy, at=time.time())
+
+
+def short_name(model):
+    """ "claude-sonnet-5-5" -> "Sonnet 5.5", "gemma4:12b-it-qat" -> "gemma4 12b"."""
+    m = (model or "").strip()
+    if not m:
+        return ""
+    if m.startswith("claude-"):
+        parts = m[7:].split("-")
+        nums = [p for p in parts[1:] if p.isdigit()][:2]
+        return parts[0].capitalize() + (" " + ".".join(nums) if nums else "")
+    name, _, tag = m.partition(":")
+    return f"{name} {tag.split('-')[0]}".strip()
+
+
+def now_showing():
+    return {"who": NOW["who"], "model": short_name(NOW["model"]), "busy": NOW["busy"]}
+
+
 class Local:
     """One Ollama model. post(path, body, timeout) is swappable for tests."""
 
@@ -115,10 +141,13 @@ class Local:
                 "messages": ([{"role": "system", "content": system}] if system else []) + messages,
                 "options": {"num_ctx": 8192}}
         t0 = self.clock()
+        mark("local", model, True)
         try:
             out = self.post("/api/chat", body, timeout)
             reply = clean((out.get("message") or {}).get("content", ""))
+            mark("local", model, False)
         except (urllib.error.URLError, OSError, ValueError) as e:
+            mark("local", model, False)
             self.down_until = self.clock() + RETRY_AFTER_S
             self.last = {"ok": False, "model": model, "problem": str(e)[:200]}
             return None, f"Ollama: {e}"

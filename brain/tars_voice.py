@@ -517,6 +517,13 @@ class Voice:
         if model:
             cmd += ["--model", model]
         env = {**os.environ, "TARS_URL": self.tars.url, **(env_extra or {})}
+        tars_local.mark("claude", model or voice_model() or None, True)
+        try:
+            return self._claude_run(cmd, env, timeout, on_tool)
+        finally:
+            tars_local.mark("claude", None, False)
+
+    def _claude_run(self, cmd, env, timeout, on_tool):
         if on_tool and self.stream:
             i = cmd.index("--output-format")
             cmd[i + 1:i + 2] = ["stream-json", "--verbose"]
@@ -531,6 +538,7 @@ class Voice:
                         continue
                     if event.get("type") == "system" and ready is None:
                         ready, model = time.monotonic() - t0, event.get("model")
+                        tars_local.mark("claude", model, True)
                     if event.get("type") == "assistant":
                         for block in (event.get("message") or {}).get("content") or []:
                             if isinstance(block, dict) and block.get("type") == "tool_use":
