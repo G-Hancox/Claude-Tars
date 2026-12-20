@@ -2,3 +2,8 @@ import os
 
 # The tests never talk to a real Ollama: the local mind is off unless a test switches it on.
 os.environ["TARS_LOCAL_BRAIN"] = "0"
+
+import tempfile  # noqa: E402
+
+# Training examples from tests go in a throwaway folder, never the real one.
+os.environ["TARS_TRAINING_DIR"] = tempfile.mkdtemp()

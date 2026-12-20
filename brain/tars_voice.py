@@ -34,6 +34,7 @@ import time
 
 import tars_dream
 import tars_local
+import tars_training
 import tars_fillers
 import tars_voices
 import tars_sounds
@@ -517,6 +518,7 @@ class Voice:
         if model:
             cmd += ["--model", model]
         env = {**os.environ, "TARS_URL": self.tars.url, **(env_extra or {})}
+        self.last_timing = None
         tars_local.mark("claude", model or voice_model() or None, True)
         try:
             return self._claude_run(cmd, env, timeout, on_tool)
@@ -582,7 +584,11 @@ class Voice:
 
     def ask_local(self, text, persona):
         """Try his own mind first. Returns the reply, or None to hand over to Claude."""
-        if not self.local.ready() or tars_local.needs_claude(text):
+        self.local_outcome = ("local_down", None)
+        if not self.local.ready():
+            return None
+        if tars_local.needs_claude(text):
+            self.local_outcome = ("routed", None)
             return None
         system = (now_line() + tars_local.LOCAL_RULES + self.persona_prompt(persona) + "\n"
                   + tars_memory.for_prompt() + tars_wonder.for_prompt() + self.known_problems())
@@ -598,8 +604,10 @@ class Voice:
             return None
         if tars_local.escalated(reply):
             print("(local mind handed this to Claude)", flush=True)
+            self.local_outcome = ("handed_over", None)
             return None
         if tars_local.claims_action(reply):
+            self.local_outcome = ("claimed", reply)
             print(f"(local mind claimed something it can't do, so Claude answers: {reply[:80]})", flush=True)
             return None
         return reply
@@ -675,6 +683,13 @@ class Voice:
         self.last_turn = now
         self.turns += 1
         self.save_conversation()
+        why, local_said = getattr(self, "local_outcome", ("local_down", None))
+        try:                                       # an example for teaching the local mind later
+            tars_training.save(text, reply, why, history=self.recent, mode=persona["mode"],
+                               tools=(getattr(self, "last_timing", None) or {}).get("tools", ()),
+                               local_said=local_said)
+        except Exception:  # noqa: BLE001 - never let saving an example break a reply
+            pass
         self.remember_turn(text, reply, by_claude=True)
         reply, emotion = split_emotion(reply)
         return spoken(reply) or "Hmm.", emotion or tars_voices.get("replies")

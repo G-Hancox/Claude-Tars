@@ -4,6 +4,16 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.10.0 (2026-12-20)
+
+- Collecting examples to teach his own mind: each question Claude answers instead of the
+  local mind is saved with the few exchanges before it, Claude's answer, why it went to Claude
+  (handed over, made something up, or needed tools) and any tools used. When the local mind
+  made something up, its wrong reply is kept too. Text only, in `.claude_tars\training\`,
+  one file a month, capped at 50 MB. "save_training": false stops it. The self-check's
+  "teaching his own mind" line counts them; about 300 usable ones (answered from words
+  alone) before training a LoRA add-on is worth trying. Nothing is trained yet.
+
 ## 0.9.1 (2026-12-20)
 
 - Same voice from both minds: the local mind's mood tags are dropped, so its replies use the

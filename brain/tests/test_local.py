@@ -101,6 +101,25 @@ class LocalMindTests(unittest.TestCase):
         self.assertTrue(self.ollama.bodies[0]["think"])
         self.assertEqual(self.claude.calls, [])
 
+    def test_claudes_answers_are_saved_for_teaching(self):
+        import tars_training
+        folder = tempfile.mkdtemp()
+        tars_training.FOLDER = folder
+        v = self.voice(["Hi.", "[ask claude]", "Initiating diagnostics."],
+                       [ok("Tunnelling is..."), ok("Real check."), ok("Sunny.")])
+        v.ask_claude("hello")
+        v.ask_claude("explain quantum tunnelling")
+        v.ask_claude("tell me something")
+        v.ask_claude("what's the weather")
+        items = [json.loads(l) for f in sorted(os.listdir(folder))
+                 for l in open(os.path.join(folder, f), encoding="utf-8")]
+        self.assertEqual([i["why"] for i in items], ["handed_over", "claimed", "routed"])
+        self.assertEqual(items[0]["history"], [["hello", "Hi."]])
+        self.assertEqual(items[0]["answer"], "Tunnelling is...")
+        self.assertEqual(items[1]["local_said"], "Initiating diagnostics.")
+        self.assertEqual(tars_training.counts(), (3, 2))
+        self.assertIn("2 usable of 3", tars_training.status())
+
     def test_switched_off_means_claude_only(self):
         os.environ["TARS_LOCAL_BRAIN"] = "0"
         v = self.voice([], [ok("Claude.")])

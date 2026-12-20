@@ -68,6 +68,11 @@ def pc_checks():
         out.append(_c("own mind (local model)", {"ok": OK, "off": OFF}.get(state, PROBLEM), detail))
     except Exception as e:  # noqa: BLE001
         out.append(_c("own mind (local model)", PROBLEM, repr(e)))
+    try:
+        import tars_training
+        out.append(_c("teaching his own mind", OK, tars_training.status()))
+    except Exception as e:  # noqa: BLE001
+        out.append(_c("teaching his own mind", PROBLEM, repr(e)))
     # speech to text
     try:
         import faster_whisper  # noqa: F401

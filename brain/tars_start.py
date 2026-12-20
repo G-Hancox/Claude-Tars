@@ -217,7 +217,9 @@ SETTINGS = {"open_chat_on_power_on": True,        # open the chat window when he
             "follow_up_seconds": 8,
             # his own mind on this PC (Ollama) answers everyday talk; Claude does the rest
             "local_brain": True,
-            "local_model": "gemma4:12b-it-qat"}
+            "local_model": "gemma4:12b-it-qat",
+            # save questions Claude answers, to teach the local mind later (text only, this PC)
+            "save_training": True}
 
 
 def load_settings():
