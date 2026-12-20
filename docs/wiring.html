@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TARS wiring: power and sensors</title>
+<meta name="claude:search" content="Wiring diagrams for a small walking TARS robot: the battery, switch and two converters that power the servo board and Raspberry Pi, and the I2C sensors (two laser distance sensors, a tilt sensor, an optional battery monitor) with every pin listed. A datasheet-style reference page with two schematics and connection tables.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e9ecf5);--soft:light-dark(#4a5163,#a7aec2);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--cobalt:#1240e0;--pos:light-dark(#d1202f,#ff5a66);--opt:light-dark(#7a8199,#8c93ab)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--cobalt);color:#fff}
+header .wrap{padding-block:22px 20px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(28px,4.5vw,44px);font-weight:600}
+header p{margin:0;color:#dfe6ff;max-width:60ch}
+nav{border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:20px;padding-block:10px;font-weight:500}
+nav a{color:var(--cobalt);text-decoration:none}
+:root[data-theme=dark] nav a,:root:not([data-theme=light]) nav a{color:light-dark(#1240e0,#8fa8ff)}
+</style>
+<header><div class="wrap">
+  <h1>TARS wiring: power and sensors</h1>
+  <p>One battery feeds two converters: 6.2&nbsp;V for the servos, 5&nbsp;V for the Pi. Every sensor shares the servo board's four I2C wires; the floor sensor adds one more.</p>
+</div></header>
+<nav><div class="wrap scroll"><a href="#power">Power</a><a href="#sensors">Sensors</a><a href="#checks">Before switching on</a></div></nav>
+
+<style>
+section{padding-block:36px 8px}
+section h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
+.lead{color:var(--soft);margin:0 0 18px;max-width:72ch}
+figure{margin:0;background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:14px}
+figure svg{display:block;width:100%;height:auto;font-family:Inter,system-ui,sans-serif}
+figcaption{color:var(--soft);font-size:14px;margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:20px}
+.note{border-top:3px solid var(--cobalt);padding-top:10px}
+.note h3{font-size:18px;margin-bottom:6px}
+.note ul{margin:0;padding-left:18px}
+.note li{margin:4px 0}
+.warn{border-top-color:var(--pos)}
+table{width:100%;border-collapse:collapse;margin-top:20px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;background:var(--zone)}
+td b{font-weight:600}
+.later{color:var(--opt)}
+</style>
+
+<section id="power"><div class="wrap">
+  <h2>Power: battery to servos and Pi</h2>
+  <p class="lead">Red is +, black is −. The battery's + goes through the switch (and the INA260 once you fit it), then splits to both converters. Both converters share the battery's −.</p>
+  <figure>
+    <svg viewBox="0 0 960 460" role="img" aria-label="Power wiring: battery plus through the rocker switch and optional INA260 to a junction feeding the XL4015 buck converter and the 5 volt USB regulator; battery minus to both converters; XL4015 output 6.2 volts to the PCA9685 servo terminal; USB regulator to the Pi's USB-C.">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+        <!-- + path -->
+        <path d="M90 180V140H220" stroke="var(--pos)"/>
+        <path d="M320 140H380" stroke="var(--pos)"/>
+        <path d="M500 140H560" stroke="var(--pos)"/>
+        <path d="M560 140V95H630" stroke="var(--pos)"/>
+        <path d="M560 140V300H630" stroke="var(--pos)"/>
+        <!-- − path -->
+        <path d="M90 280V420H600V120H630" stroke="currentColor"/>
+        <path d="M600 325H630" stroke="currentColor"/>
+        <!-- outputs -->
+        <path d="M780 92H840" stroke="var(--pos)"/>
+        <path d="M780 120H840" stroke="currentColor"/>
+        <path d="M780 312H840" stroke="currentColor" stroke-width="7" opacity=".55"/>
+      </g>
+      <circle cx="560" cy="140" r="6" fill="var(--pos)"/>
+      <circle cx="600" cy="325" r="5.5" fill="currentColor"/>
+      <g fill="var(--bg)" stroke="currentColor" stroke-width="1.6">
+        <rect x="20" y="180" width="140" height="100" rx="8"/>
+        <rect x="220" y="115" width="100" height="50" rx="6"/>
+        <rect x="380" y="105" width="120" height="70" rx="6" stroke-dasharray="6 5" stroke="var(--opt)"/>
+        <rect x="630" y="60" width="150" height="85" rx="6"/>
+        <rect x="630" y="270" width="150" height="85" rx="6"/>
+        <rect x="840" y="60" width="110" height="85" rx="6"/>
+        <rect x="840" y="270" width="110" height="85" rx="6"/>
+      </g>
+      <g fill="currentColor" font-size="14" text-anchor="middle">
+        <text x="90" y="215" font-weight="600">Battery</text><text x="90" y="236">12.6 V Li-ion</text><text x="90" y="256">3000 mAh</text>
+        <text x="270" y="145" font-weight="600">Rocker switch</text>
+        <text x="440" y="134" font-weight="600" fill="var(--opt)">INA260</text><text x="440" y="154" fill="var(--opt)">VIN+ → VIN−</text><text x="440" y="196" font-size="12" fill="var(--opt)">later: until then, a wire</text>
+        <text x="705" y="92" font-weight="600">XL4015 buck</text><text x="705" y="112">IN 12 V → OUT</text><text x="705" y="132" fill="var(--pos)" font-weight="600">set 6.2 V first</text>
+        <text x="705" y="302" font-weight="600">12 V → 5 V USB</text><text x="705" y="322">regulator, 5 A+</text>
+        <text x="895" y="92" font-weight="600">PCA9685</text><text x="895" y="112">V+ / GND</text><text x="895" y="132">screw terminal</text>
+        <text x="895" y="302" font-weight="600">Raspberry</text><text x="895" y="322">Pi 4</text><text x="895" y="342">USB-C in</text>
+      </g>
+      <g fill="currentColor" font-size="12">
+        <text x="612" y="88">IN+</text>
+        <text x="612" y="135">IN−</text>
+        <text x="810" y="84" text-anchor="middle">+6.2 V</text><text x="810" y="137" text-anchor="middle">−</text>
+        <text x="810" y="303" text-anchor="middle">USB-C</text>
+        <text x="810" y="160" text-anchor="middle">~35 cm, 20 AWG</text>
+        <text x="810" y="372" text-anchor="middle">~10 cm cable</text>
+        <text x="345" y="438" text-anchor="middle">battery − (via the connector that came with it) to both IN−</text>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="1.6">
+        <path d="M895 145V215" marker-end="url(#ar)"/>
+      </g>
+      <g fill="currentColor" font-size="12" text-anchor="middle">
+        <text x="895" y="232">4 servos plug into</text><text x="895" y="248">channels 0–3</text>
+      </g>
+    </svg>
+    <figcaption>Same chain as the TARS-AI V3 power diagram. The INA260 (dashed) is optional; until it's fitted, the switch's output goes straight to the junction.</figcaption>
+  </figure>
+
+  <div class="grid">
+    <div class="note warn"><h3>Before any servo is plugged in</h3><ul>
+      <li>Power the XL4015 from the battery with nothing on its output, and turn its little brass screw until the display reads <b>6.2&nbsp;V</b>. Straight 12&nbsp;V kills servos.</li>
+      <li>Check the 5&nbsp;V regulator's USB output with a meter: 5.0–5.2&nbsp;V.</li>
+    </ul></div>
+    <div class="note"><h3>Wire and grounds</h3><ul>
+      <li>20&nbsp;AWG for everything on the battery side; red for +, black for −.</li>
+      <li>The Pi and the servos share ground through the PCA9685 (its logic GND and terminal GND are joined on the board). Leave it that way.</li>
+      <li>The switch only breaks the <b>+</b>. Spade connectors on the switch, screw terminals everywhere else.</li>
+    </ul></div>
+    <div class="note"><h3>Everything else</h3><ul>
+      <li>USB sound card and speakers: any Pi USB port, no extra power.</li>
+      <li>Camera: the Pi's camera ribbon connector.</li>
+      <li>The twin screens (when they arrive) run off the Pi's 3.3&nbsp;V and SPI pins, not the battery side.</li>
+    </ul></div>
+  </div>
+
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>From</th><th>To</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Battery +</td><td>Rocker switch, one side</td><td>Through the battery's own connector</td></tr>
+      <tr><td>Rocker switch, other side</td><td>Junction to both converters' IN+</td><td class="later">Later: to INA260 VIN+, and INA260 VIN− to the junction</td></tr>
+      <tr><td>Battery −</td><td>XL4015 IN− and 5&nbsp;V regulator IN−</td><td>Both</td></tr>
+      <tr><td>XL4015 OUT+ / OUT−</td><td>PCA9685 terminal V+ / GND</td><td><b>6.2&nbsp;V</b>, about 35&nbsp;cm</td></tr>
+      <tr><td>5&nbsp;V regulator USB out</td><td>Pi 4 USB-C power</td><td>Short angled cable, about 10&nbsp;cm</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section id="sensors"><div class="wrap">
+  <h2>Sensors: one I2C bus, one extra wire</h2>
+  <p class="lead">Everything talks over the same four wires (3.3&nbsp;V, SDA, SCL, GND). The two distance sensors start at the same address, so the floor one's XSHUT pin goes to GPIO&nbsp;17: at start-up the Pi holds it off, moves the ahead sensor to 0x30, then lets it on.</p>
+  <figure>
+    <svg viewBox="0 0 960 470" role="img" aria-label="I2C wiring: Pi pins 1, 3, 5 and 6 carry 3.3 volts, SDA, SCL and ground to the PCA9685, the optional INA260, the MPU-6050 and both VL53L0X sensors; Pi pin 11, GPIO 17, goes only to the floor VL53L0X's XSHUT.">
+      <g fill="var(--bg)" stroke="currentColor" stroke-width="1.6"><rect x="20" y="40" width="170" height="240" rx="8"/></g>
+      <g fill="currentColor" font-size="14">
+        <text x="105" y="66" text-anchor="middle" font-weight="600">Raspberry Pi 4</text>
+        <text x="34" y="104">pin 1 · 3.3 V</text>
+        <text x="34" y="144">pin 3 · SDA</text>
+        <text x="34" y="184">pin 5 · SCL</text>
+        <text x="34" y="224">pin 6 · GND</text>
+        <text x="34" y="264">pin 11 · GPIO 17</text>
+      </g>
+      <g fill="none" stroke-width="2.6" stroke-linecap="round">
+        <path d="M190 100H935" stroke="var(--pos)"/>
+        <path d="M190 140H935" stroke="var(--cobalt)"/>
+        <path d="M190 180H935" stroke="currentColor" stroke-dasharray="9 5"/>
+        <path d="M190 220H935" stroke="currentColor"/>
+        <path d="M190 260H930V330" stroke="currentColor" stroke-dasharray="2 5" stroke-width="3"/>
+      </g>
+      <g font-size="12" fill="currentColor">
+        <text x="940" y="96" text-anchor="end" fill="var(--pos)">3.3 V</text>
+        <text x="940" y="136" text-anchor="end" fill="var(--cobalt)">SDA</text>
+        <text x="940" y="176" text-anchor="end">SCL</text>
+        <text x="940" y="216" text-anchor="end">GND</text>
+        <text x="200" y="278">XSHUT (floor sensor only)</text>
+      </g>
+      <!-- devices: drops VCC +15, SDA +40, SCL +65, GND +90 -->
+      <g id="drops" fill="none" stroke-width="2"></g>
+      <g fill="var(--bg)" stroke="currentColor" stroke-width="1.6">
+        <rect x="225" y="330" width="110" height="70" rx="6"/>
+        <rect x="370" y="330" width="110" height="70" rx="6" stroke-dasharray="6 5" stroke="var(--opt)"/>
+        <rect x="515" y="330" width="110" height="70" rx="6"/>
+        <rect x="660" y="330" width="110" height="70" rx="6"/>
+        <rect x="805" y="330" width="140" height="70" rx="6"/>
+        <rect x="500" y="300" width="455" height="150" rx="12" fill="none" stroke-dasharray="3 6" stroke="var(--opt)"/>
+      </g>
+      <g fill="currentColor" font-size="14" text-anchor="middle">
+        <text x="280" y="362" font-weight="600">PCA9685</text><text x="280" y="382">servo board</text>
+        <text x="425" y="362" font-weight="600" fill="var(--opt)">INA260</text><text x="425" y="382" fill="var(--opt)">battery, later</text>
+        <text x="570" y="362" font-weight="600">MPU-6050</text><text x="570" y="382">tilt</text>
+        <text x="715" y="362" font-weight="600">VL53L0X</text><text x="715" y="382">ahead</text>
+        <text x="875" y="362" font-weight="600">VL53L0X</text><text x="875" y="382">floor</text>
+      </g>
+      <g fill="currentColor" font-size="12" text-anchor="middle">
+        <text x="280" y="420">0x40</text><text x="425" y="420" fill="var(--opt)">0x41 (A0 bridged)</text>
+        <text x="570" y="420">0x68</text><text x="715" y="420">0x29 → 0x30</text><text x="875" y="420">0x29</text>
+        <text x="728" y="444" fill="var(--opt)">inside the sensor lid: join wires here, 5 run to the Pi</text>
+      </g>
+    </svg>
+    <figcaption>Dots mark where a board taps a wire; crossings without a dot don't connect. Addresses are what <code>i2cdetect -y 1</code> shows once everything's running.</figcaption>
+  </figure>
+
+  <div class="grid">
+    <div class="note"><h3>Joining the bus</h3><ul>
+      <li>The Pi has one SDA and one SCL pin. The PCA9685 has the same pins on both ends: Pi → one end, and the other end carries on to the sensors and the INA260.</li>
+      <li>Inside the sensor lid, join the three boards' matching wires (solder and heat-shrink), so just five wires run up to the Pi side.</li>
+      <li>A second 3.3&nbsp;V is on pin 17 and more GND on pins 9 and 14, if that's easier than joining.</li>
+    </ul></div>
+    <div class="note warn"><h3>3.3 V only</h3><ul>
+      <li>Feed all these boards from the Pi's <b>3.3&nbsp;V</b>, never the 5&nbsp;V pins: the Pi's SDA/SCL pins don't take 5&nbsp;V.</li>
+      <li>INA260: bridge its <b>A0</b> pad to VCC so it moves off 0x40, which the servo board already uses.</li>
+    </ul></div>
+    <div class="note"><h3>Then on the Pi</h3><ul>
+      <li><code>i2cdetect -y 1</code>: expect 40, 68 and 29 (30 too after TARS starts; 41 with the INA260).</li>
+      <li><code>tars.json</code>: <code>"sensors_enabled": true</code>, and later <code>"battery_ina260_address": 65</code>.</li>
+      <li>Stand him upright on a flat floor: <code>python3 -m tars.calibrate sensors</code>, then <code>sudo systemctl restart claude-tars</code>.</li>
+    </ul></div>
+  </div>
+
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Board</th><th>VCC / VIN</th><th>SDA</th><th>SCL</th><th>GND</th><th>Extra</th></tr></thead>
+    <tbody id="pins"></tbody>
+  </table></div>
+</div></section>
+
+<section id="checks"><div class="wrap">
+  <h2>Before switching on</h2>
+  <div class="grid">
+    <div class="note"><ul>
+      <li>XL4015 reads 6.2&nbsp;V with no load, and only then do servos go on.</li>
+      <li>Meter across the PCA9685 terminal: + on V+, about 6.2&nbsp;V. Reversed here destroys servos.</li>
+    </ul></div>
+    <div class="note"><ul>
+      <li>Nothing on the sensor bus touches 5&nbsp;V or the battery side.</li>
+      <li>XSHUT from the <b>floor</b> sensor only, to pin 11 (GPIO&nbsp;17).</li>
+    </ul></div>
+    <div class="note"><ul>
+      <li>No bare copper near the Pi or the metal of the buck converter.</li>
+      <li>Shut the Pi down properly (<code>sudo poweroff</code>) before flipping the switch off.</li>
+    </ul></div>
+  </div>
+  <p class="lead" style="margin-top:24px">Pin numbers are the Pi's physical header positions (pin 1 is the corner pin nearest the SD card end, marked by the square pad).</p>
+</div></section>
+
+<script>
+{
+  const rows = [
+    ["PCA9685", "pin 1 (3.3 V)", "pin 3", "pin 5", "pin 6", "Terminal V+ / GND ← XL4015 6.2 V"],
+    ["INA260 (later)", "3.3 V", "SDA", "SCL", "GND", "A0 bridged to VCC → 0x41; VIN+/VIN− in the battery + line"],
+    ["MPU-6050 (GY-521)", "3.3 V", "SDA", "SCL", "GND", "—"],
+    ["VL53L0X ahead", "3.3 V", "SDA", "SCL", "GND", "—"],
+    ["VL53L0X floor", "3.3 V", "SDA", "SCL", "GND", "XSHUT → pin 11 (GPIO 17)"],
+  ];
+  document.getElementById("pins").innerHTML = rows.map(r =>
+    "<tr>" + r.map((c, i) => i === 0 ? `<td><b>${c}</b></td>` : `<td>${c}</td>`).join("") + "</tr>").join("");
+
+  // the taps from each bus wire down to each board, with a dot where it joins
+  const ns = "http://www.w3.org/2000/svg", g = document.getElementById("drops");
+  const wires = [[100, "var(--pos)"], [140, "var(--cobalt)"], [180, "currentColor"], [220, "currentColor"]];
+  const boards = [[225, false], [370, true], [515, false], [660, false], [805, false]];
+  for (const [x, later] of boards) {
+    wires.forEach(([y, col], i) => {
+      const cx = x + 15 + 25 * i;
+      const l = document.createElementNS(ns, "line");
+      l.setAttribute("x1", cx); l.setAttribute("x2", cx); l.setAttribute("y1", y); l.setAttribute("y2", 330);
+      l.setAttribute("stroke", later ? "var(--opt)" : col);
+      if (later) l.setAttribute("stroke-dasharray", "5 4");
+      g.appendChild(l);
+      const d = document.createElementNS(ns, "circle");
+      d.setAttribute("cx", cx); d.setAttribute("cy", y); d.setAttribute("r", 4.5);
+      d.setAttribute("fill", later ? "var(--opt)" : col);
+      g.appendChild(d);
+    });
+  }
+  const dot = document.createElementNS(ns, "circle");
+  dot.setAttribute("cx", 930); dot.setAttribute("cy", 330); dot.setAttribute("r", 4.5); dot.setAttribute("fill", "currentColor");
+  g.appendChild(dot);
+}
+</script>
+</body>
+</html>

@@ -20,6 +20,8 @@ Before connecting any servo, **set the XL4015 buck converter to 6.2V** (guide: e
 
 ## Wiring
 
+Diagrams for the power side and the sensors, with every pin: [`docs/wiring.html`](../docs/wiring.html).
+
 | Part | Connects to |
 |---|---|
 | PCA9685 VCC, SDA, SCL, GND | Pi 3.3V (pin 1), SDA (pin 3), SCL (pin 5), GND (pin 6) |
