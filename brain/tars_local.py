@@ -25,13 +25,15 @@ CHAT_TIMEOUT_S = 60
 NIGHT_TIMEOUT_S = 600
 RETRY_AFTER_S = 60          # Ollama not answering: try again after this long
 HISTORY_TURNS = 8           # how many recent exchanges the local mind sees
-MAX_TOOL_ROUNDS = 4         # tool calls in a row before giving up and asking Claude
+MAX_TOOL_ROUNDS = 4
+NUDGE = ("You said that without calling a tool, so nothing actually changed or was checked. "
+         "Call the tool now, then reply. If you can't, reply with exactly " + "[ask claude]" + ".")         # tool calls in a row before giving up and asking Claude
 
 # What always goes straight to Claude, without asking the local model first: things that
 # need the web, the camera, the legs, or writing to his memory.
 NEEDS_CLAUDE = re.compile(
     r"\b(search|look (it )?up|google|news|headlines?|weather|forecast|temperature outside|"
-    r"price|cost|stock|scores?|latest|current(ly)?|today'?s|tonight'?s|this week|"
+    r"price|cost|stock|scores?|latest news|current events|today'?s (news|game|date)|tonight'?s|"
     r"move|walk|step|turn (left|right|around)|come here|go (forward|back)|drive|dance|bow|"
     r"watch|video|clip|record|moving|is it (going|running|printing|working)|"
     r"shut ?down|power off)\b", re.I)
@@ -44,6 +46,11 @@ You are TARS's own local mind, answering on G's PC. Claude is your bigger mind.
   levels (volume, mic, speed), voice, personality (humor, honesty, mode), sounds, play_sound,
   show, and your notebook, diary, lessons, wondering list and fillers. Use them yourself.
   When a tool gives you a confirmation line, say that line.
+- Speeds: your overall speaking speed is levels(speed=...). A mood's own speed ("neutral
+  speed", "joy speed") is voice(mood="neutral", speed=...). A part's own speed (replies,
+  fillers, the "Yes?" after Hey TARS) is voice(part="replies", speed=...). speed=0 clears
+  one back to normal. If you don't know a current value, call the tool with no change to read it.
+- To change anything, call the tool. Saying "Confirmed" without calling it changes nothing.
 - You can't search the web, walk or move, take video clips or watch for movement, or shut
   down. For those, or facts newer than you know, or if you aren't sure, reply with exactly
   {ESCALATE} and nothing else.
@@ -175,13 +182,14 @@ class Local:
         return reply, None
 
     def ask_with_tools(self, prompt, system, history=(), tools=(), run_tool=None, on_tool=None,
-                       rounds=MAX_TOOL_ROUNDS, timeout=CHAT_TIMEOUT_S):
+                       rounds=MAX_TOOL_ROUNDS, timeout=CHAT_TIMEOUT_S, follow_up=()):
         """Like ask(), but the model may call tools: run_tool(name, args) -> (text, images).
         Returns (reply, problem, [tool names used])."""
         msgs = []
         for g, t in list(history)[-HISTORY_TURNS:]:
             msgs += [{"role": "user", "content": g}, {"role": "assistant", "content": t}]
         msgs.append({"role": "user", "content": prompt})
+        msgs += list(follow_up)
         used = []
         for _ in range(rounds + 1):
             msg, problem = self._send(msgs, system, tools=list(tools) if len(used) < rounds else None,

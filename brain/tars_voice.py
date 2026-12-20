@@ -598,10 +598,18 @@ class Voice:
         try:
             if getattr(self, "local_tools", True):
                 url = self.tars.url
-                reply, problem, used = self.local.ask_with_tools(
-                    text, system, history=self.recent, tools=tars_local_tools.schemas(url),
-                    run_tool=lambda n, a: tars_local_tools.run(n, a, url),
-                    on_tool=lambda n: self.fillers.tool("mcp__tars__" + n))
+                kw = dict(history=self.recent, tools=tars_local_tools.schemas(url),
+                          run_tool=lambda n, a: tars_local_tools.run(n, a, url),
+                          on_tool=lambda n: self.fillers.tool("mcp__tars__" + n))
+                reply, problem, used = self.local.ask_with_tools(text, system, **kw)
+                if not problem and not used and tars_local.claims_action(reply) \
+                        and not tars_local.escalated(reply):
+                    # it said it did something without doing it: one more try, told so
+                    print(f"(local mind claimed without a tool: {reply[:60]}; asking it again)", flush=True)
+                    first = reply
+                    reply, problem, used = self.local.ask_with_tools(
+                        text, system, follow_up=[{"role": "assistant", "content": first},
+                                                 {"role": "user", "content": tars_local.NUDGE}], **kw)
             else:
                 (reply, problem), used = self.local.ask(text, system, history=self.recent), []
         finally:

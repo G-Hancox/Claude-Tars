@@ -4,6 +4,15 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.11.1 (2026-12-20)
+
+- His own mind keeps speed changes: its instructions now say which tool sets which speed
+  (overall: levels; a mood's: voice(mood=); a part's: voice(part=)). It had set the overall
+  speed when asked for the neutral speed.
+- A second chance: when the local mind says it did something without calling the tool, it's
+  told so and asked again before Claude is called.
+- "Current" no longer sends a question to Claude ("what's your current speed" is his to answer).
+
 ## 0.11.0 (2026-12-20)
 
 - His own mind first: the local model now uses his tools itself (look, sensors, diagnose,

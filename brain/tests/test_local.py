@@ -53,11 +53,27 @@ class LocalMindTests(unittest.TestCase):
         self.assertFalse(body["think"])
         self.assertEqual(body["model"], tars_local.DEFAULT_MODEL)
 
+    def test_a_claim_without_a_tool_gets_a_second_chance(self):
+        import tars_local_tools
+        real = tars_local_tools.run
+        tars_local_tools.run = lambda n, a, url=None: ("Neutral speed, 150 percent. Confirmed.", [])
+        try:
+            v = self.voice(["Speed, 150 percent. Confirmed.",
+                            {"tool_calls": [{"function": {"name": "voice",
+                                                          "arguments": {"mood": "neutral", "speed": 150}}}]},
+                            "Neutral speed, 150 percent. Confirmed."])
+            reply, _ = v.ask_claude("take your neutral speed to 150")
+        finally:
+            tars_local_tools.run = real
+        self.assertEqual(reply, "Neutral speed, 150 percent. Confirmed.")
+        self.assertEqual(self.claude.calls, [])
+        self.assertEqual(self.ollama.bodies[1]["messages"][-1]["content"], tars_local.NUDGE)
+
     def test_made_up_actions_go_to_claude(self):
         for made_up in ("Initiating self-diagnostic now. All systems are functional.",
                         "I am observing the living room.", "Speed, 110 percent. Confirmed.",
                         "I cannot record video clips myself."):
-            v = self.voice([made_up], [ok("Real answer.")])
+            v = self.voice([made_up, made_up], [ok("Real answer.")])
             self.assertEqual(v.ask_claude("tell me something")[0], "Real answer.", made_up)
 
     def test_the_web_legs_and_clips_go_to_claude(self):
@@ -139,7 +155,7 @@ class LocalMindTests(unittest.TestCase):
         import tars_training
         folder = tempfile.mkdtemp()
         tars_training.FOLDER = folder
-        v = self.voice(["Hi.", "[ask claude]", "Initiating diagnostics."],
+        v = self.voice(["Hi.", "[ask claude]", "Initiating diagnostics.", "Initiating diagnostics."],
                        [ok("Tunnelling is..."), ok("Real check."), ok("Sunny.")])
         v.ask_claude("hello")
         v.ask_claude("explain quantum tunnelling")
