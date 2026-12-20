@@ -212,7 +212,7 @@ class MomentTests(Base):
         self.assertEqual(len(log), 3)
         self.assertIn("| said: The workshop's quiet. | why: it felt right", log[0])
         self.assertIn("| showed: 12:04 |", log[1])
-        self.assertRegex(log[2], r"^\d{4}-\d\d-\d\d \d\d:\d\d \| nothing \| why: Nothing needed saying\.$")
+        self.assertRegex(log[2], r"^\d{4}-\d\d-\d\d \d\d:\d\d \| nothing \| why: Nothing needed saying\.( \| claude)?$")
         # and each one, with its why, in the transcript
         self.assertEqual(self.tars.notes[2], ("TARS", "nothing (why: Nothing needed saying.)", "idle"))
 
@@ -352,6 +352,66 @@ class NoticedChangeTests(unittest.TestCase):
         finally:
             tars_idle.load_settings = orig
         self.assertEqual(idle.next_at, tomorrow)            # left alone, not re-rolled
+
+
+class OwnMindTests(Base):
+    """Idle moments run on his own (free) mind when it's up, with looking and memory tools."""
+
+    def own_mind(self, *replies, **settings):
+        import tars_local
+        idle = self.make(answer("nothing"), **settings)       # one Claude answer in reserve
+        self.ollama = list(replies)
+        self.bodies = []
+
+        def post(path, body, timeout):
+            self.bodies.append(body)
+            r = self.ollama.pop(0)
+            return {"message": {"role": "assistant", "content": "", **r} if isinstance(r, dict)
+                    else {"role": "assistant", "content": r}}
+        os.environ["TARS_LOCAL_BRAIN"] = "1"
+        self.addCleanup(os.environ.__setitem__, "TARS_LOCAL_BRAIN", "0")
+        self.voice.local = tars_local.Local(post=post)
+        import tars_local_tools
+        real = tars_local_tools.run
+        self.ran = []
+        tars_local_tools.run = lambda n, a, url=None, idle=False: (
+            self.ran.append((n, idle)) or ("Standing.", ["UElD"] if n == "look" else []))
+        self.addCleanup(setattr, tars_local_tools, "run", real)
+        return idle
+
+    def test_a_change_is_looked_at_by_his_own_mind_not_claude(self):
+        idle = self.own_mind({"tool_calls": [{"function": {"name": "look", "arguments": {}}}]},
+                             "CHOICE: say\nTEXT: The printer's moved on a layer.\nWHY: saw it")
+        self.assertEqual(idle.run_once(reason="change"), "say")
+        self.assertEqual(self.claude.calls, [])
+        self.assertEqual(self.ran, [("look", True)])                 # an idle look, not "use"
+        tools = {t["function"]["name"] for t in self.bodies[0]["tools"]}
+        self.assertIn("look", tools)
+        self.assertFalse(tools & {"show", "levels", "personality", "play_sound"})
+        self.assertIn("look() before you decide", self.bodies[0]["messages"][-1]["content"])
+        self.assertNotIn("| claude", self.log()[-1])
+
+    def test_describing_a_view_without_looking_does_nothing(self):
+        idle = self.own_mind("CHOICE: say\nTEXT: I see G at his desk.\nWHY: hello")
+        self.assertEqual(idle.run_once(), "nothing")
+        self.assertEqual(self.tars.said, [])
+        self.assertIn("without looking", self.log()[-1])
+
+    def test_more_often_while_his_own_mind_is_up(self):
+        idle = self.own_mind()
+        s = idle.effective(tars_idle.load_settings())
+        self.assertEqual((s["min_minutes"], s["max_minutes"], s["max_per_day"]), (20, 90, 24))
+        self.assertEqual(s["claude_max_per_day"], 8)
+        os.environ["TARS_LOCAL_BRAIN"] = "0"
+        s = idle.effective(tars_idle.load_settings())
+        self.assertEqual((s["min_minutes"], s["max_per_day"]), (45, 8))
+
+    def test_claudes_share_is_capped_when_his_own_mind_fails(self):
+        idle = self.own_mind("no choice line here", max_per_day=0)
+        idle.settings = idle.effective(tars_idle.load_settings())
+        self.assertEqual(idle.run_once(), "dropped")
+        self.assertEqual(self.claude.calls, [])
+        self.assertIn("Claude's share", self.log()[-1])
 
 
 class ScheduleSurvivesRestartTests(unittest.TestCase):

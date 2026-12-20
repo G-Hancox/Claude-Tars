@@ -30,7 +30,12 @@ DEFAULTS = {
     "max_minutes": 180,
     "quiet_start": "21:00",   # no idle moments from quiet_start to quiet_end
     "quiet_end": "08:00",
-    "max_per_day": 8,         # each one is a Claude call on G's plan (changes he notices count too)
+    "max_per_day": 8,         # how many a day may go to Claude (only when his own mind can't)
+    # While his own mind (the free local model) is running, moments cost nothing, so they can
+    # come more often: these replace the three above, and max_per_day still caps Claude's share.
+    "local_min_minutes": 20,
+    "local_max_minutes": 90,
+    "local_max_per_day": 24,
     "change_gap_minutes": 15, # a noticed change can bring a moment early, but not closer than this
     "recent_use_minutes": 10, # skip if anyone used TARS this recently
     "model": "",              # blank: Claude Code's default model
@@ -49,8 +54,14 @@ DENIED = ("Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,WebSearch,WebFetch,Task,"
 LIMIT_WORDS = ("usage limit", "limit reached", "reached your", "rate limit", "out of usage",
                "limit will reset", "limit resets")
 
-LOCAL_NOTE = ("(This moment runs on your own local mind: you can't look or use tools this time, "
-              "so ignore the parts about look() and writing in your diary.)\n\n")
+LOCAL_NOTE = ("(This moment runs on your own local mind. You can look(), note what you saw "
+              "with seen(), and use your notebook, diary and wondering list. Saying, asking or "
+              "showing is done for you from your CHOICE lines, so don't call tools for that.)\n\n")
+# The tools his own mind gets in an idle moment: looking and his memory, nothing that acts.
+IDLE_LOCAL_TOOLS = ("look", "sensors", "seen", "remember", "recall", "forget", "diary",
+                    "read_diary", "wonder", "wondering", "answered", "lesson", "lessons",
+                    "fillers", "add_filler", "drop_filler", "diagnose")
+SEES = re.compile(r"\b(i (can )?see|in front of me|the room|on (my )?camera|i'?m (looking|watching))\b", re.I)
 
 PROMPT = """\
 Nobody has asked you anything. This is an idle moment: you've woken up on your own for a
@@ -169,7 +180,10 @@ class Idle:
             tars_transcript.write("TARS", f"{what} (why: {why})", "idle")
         os.makedirs(FOLDER, exist_ok=True)
         stamp = self.now().strftime("%Y-%m-%d %H:%M")
-        line = f"{stamp} | {one_line(what)} | why: {one_line(why, 160)}" + (" | test" if test else "")
+        line = f"{stamp} | {one_line(what)} | why: {one_line(why, 160)}"
+        if getattr(self, "by_claude", False) and not what.startswith(("skipped", "dropped")):
+            line += " | claude"                  # counts toward Claude's daily share
+        line += " | test" if test else ""
         with open(_path("idle-log.txt"), "a", encoding="utf-8") as f:
             f.write(line + "\n")
         print(f"Idle moment: {line}", flush=True)
@@ -242,9 +256,28 @@ class Idle:
         return self.next_at
 
     # -- the timer -----------------------------------------------------------------------------
+    def local_mind(self):
+        """His own mind, if it's running (then idle moments are free)."""
+        local = getattr(self.voice, "local", None)
+        return local if local is not None and local.ready() else None
+
+    def effective(self, settings):
+        """The settings in force: while his own mind is running, the local_* waits and limit."""
+        s = dict(settings)
+        s["claude_max_per_day"] = s["max_per_day"]
+        if self.local_mind() is not None:
+            lo = max(1, float(s["local_min_minutes"]))
+            s["min_minutes"], s["max_minutes"] = lo, max(lo, float(s["local_max_minutes"]))
+            s["max_per_day"] = int(s["local_max_per_day"])
+        return s
+
+    def claude_today(self):
+        today = self.now().strftime("%Y-%m-%d")
+        return sum(1 for ln in self.moments() if ln.startswith(today) and " | claude" in ln)
+
     def tick(self, last_voice_turn_s_ago=None):
         """Called often by the voice loop. Runs an idle moment when it's due and allowed."""
-        self.settings = load_settings()          # pick up edits to idle.json without a restart
+        self.settings = self.effective(load_settings())   # edits to idle.json apply without a restart
         s = self.settings
         if not s["enabled"]:
             self.was_enabled = False
@@ -357,8 +390,19 @@ class Idle:
         return PROMPT.format(when=f"{when} ({part})", recent=recent_text,
                              options=options, choices=choices), system
 
+    def ask_local(self, local, prompt, system):
+        """One idle moment on his own mind, with looking and memory tools. (reply, problem, used)"""
+        import tars_local_tools
+        url = self.tars.url
+        tools = [t for t in tars_local_tools.schemas(url) if t["function"]["name"] in IDLE_LOCAL_TOOLS]
+        return local.ask_with_tools(
+            prompt, system, tools=tools, timeout=180,
+            run_tool=lambda n, a: (tars_local_tools.run(n, a, url, idle=True) if n in IDLE_LOCAL_TOOLS
+                                   else (f"error: {n} isn't for idle moments", [])))
+
     def run_once(self, test=False, reason=None):
         """One idle moment. Returns "say", "show", "nothing", "limit", "dropped" or "error"."""
+        self.by_claude = False
         if test:
             why_not = self.why_not_now(test=True)
             if why_not:
@@ -376,14 +420,23 @@ class Idle:
             prompt = ("What woke you: your eyes caught a change in front of you just now (about "
                       f"{pct}% of the view looked different). Have a look if you're curious what "
                       "it was.\n\n" + prompt)
-        reply, problem = None, "not tried"
-        local = getattr(self.voice, "local", None)
-        if reason != "change" and local is not None and local.ready():
-            reply, problem = local.ask(LOCAL_NOTE + prompt, system, think=True, timeout=180)
+        if reason == "change":
+            prompt = ("Looking is free in this moment, so look() before you decide what it was.\n"
+                      + prompt)
+        reply, problem, used = None, "not tried", []
+        local = self.local_mind()
+        if local is not None:
+            reply, problem, used = self.ask_local(local, LOCAL_NOTE + prompt, system)
             if not problem and not re.search(r"^\s*[*_]*CHOICE", reply or "", re.M | re.I):
                 problem = "no CHOICE line"
             if problem:
                 print(f"Idle moment: local mind didn't manage ({one_line(problem, 120)}); asking Claude.", flush=True)
+        self.by_claude = bool(problem)
+        if problem and not test and self.claude_today() >= self.settings.get(
+                "claude_max_per_day", self.settings.get("max_per_day", 8)):
+            self.log("skipped: Claude's share of idle moments is used up today",
+                     f"his own mind couldn't ({one_line(problem, 80)})", test)
+            return "dropped"
         if problem:
             reply, problem = self.voice.claude_once(
                 prompt, system, allowed=ALLOWED, denied=DENIED, max_turns=8,
@@ -396,6 +449,9 @@ class Idle:
             print(f"Idle moment: Claude call failed ({one_line(problem, 200)}).", flush=True)
             return "error"
         choice, text, why = parse_choice(reply)
+        if not self.by_claude and choice != "nothing" and "look" not in used and SEES.search(text):
+            why = f"{why} (not done: it described a view without looking)"
+            choice, text = "nothing", ""
         # Someone may have started using him while Claude was thinking: don't interrupt.
         if choice != "nothing":
             late = self.why_not_now(test=test)

@@ -46,18 +46,23 @@ def schemas(url=None):
     return [schema(getattr(m, n)) for n in LOCAL_TOOLS if hasattr(m, n)]
 
 
-def run(name, args, url=None):
-    """Run one tool. Returns (text, [base64 jpeg, ...])."""
+def run(name, args, url=None, idle=False):
+    """Run one tool. Returns (text, [base64 jpeg, ...]). idle: an idle moment's call, which
+    TARS doesn't count as someone using him (so it won't keep him awake)."""
     m = _module(url)
     if name not in LOCAL_TOOLS or not hasattr(m, name):
         return f"error: {name} isn't one of your tools here (ask Claude for that).", []
     fn = getattr(m, name)
     allowed = inspect.signature(fn).parameters
     args = {k: v for k, v in (args or {}).items() if k in allowed}
+    was = m.tars.idle
+    m.tars.idle = bool(idle)
     try:
         out = asyncio.run(fn(**args))
     except Exception as e:  # noqa: BLE001 - ToolError and friends: the model hears the error
         return f"error: {e}", []
+    finally:
+        m.tars.idle = was
     parts = out if isinstance(out, list) else [out]
     texts, images = [], []
     for p in parts:

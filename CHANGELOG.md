@@ -4,6 +4,21 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.15.0 (2026-12-20)
+
+**Idle moments on his own mind**
+- Every idle moment now runs on his own (free, local) mind, including the ones his eyes
+  start when something changes. It can look() and use his notebook, diary, seen() and
+  wondering list; saying, asking and showing still come from his CHOICE lines. Its looks are
+  sent as idle, so they don't keep him awake.
+- Since they're free, they come more often while his own mind is up: every 20-90 minutes, up to
+  24 a day (idle.json: local_min_minutes, local_max_minutes, local_max_per_day).
+  max_per_day is now Claude's share: how many a day may fall back to Claude when his own mind
+  can't manage one. Claude-run moments are marked "| claude" in idle-log.txt.
+- When woken by a change, he's told looking is free and to look before deciding (on Claude he
+  had been choosing "nothing" without looking, six times by 10 AM).
+- A local moment that describes a view without having looked does nothing instead.
+
 ## 0.14.0 (2026-12-20)
 
 - The Pi's log is copied onto the PC for bug checks: `.claude_tars\pi.log`, next to
