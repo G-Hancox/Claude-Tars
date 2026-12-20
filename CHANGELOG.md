@@ -4,6 +4,26 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.17.0 (2026-12-20)
+
+**Knowing who's there** (opt-in, on the PC only)
+- He can learn G and family, with their agreement and with them there, by voice and by face.
+  Voice: he says five short lines and the person repeats them; face: a few looks while they
+  face the camera. Only numbers are kept (a voiceprint, a faceprint), never recordings or
+  photos, in `.claude_tars\people.json`, which stays off the OneDrive backup.
+- When he knows who's talking, it's noted for him ("By voice, that was G"); someone he
+  doesn't know gets a friendly hello but not G's notes or diary. The transcript names them.
+  Looks and idle moments say whose faces are in view.
+- Each voice gets its own cutoff, set from how alike that person's own lines were.
+- Learn and forget by voice ("relearn my voice", "relearn my face", "learn my voice, I'm
+  Sarah", "forget my face"), by either mind's tools (learn_voice, learn_face, forget_person,
+  people), or from the tray's new **People** menu: Relearn my voice, Relearn my face, Learn
+  someone new (asks their name and their OK), Forget <name>.
+- Free models, downloaded on first learning into `.claude_tars\models`: WeSpeaker ResNet34
+  (voices, CC-BY 4.0) via onnxruntime; YuNet + SFace (faces, OpenCV Zoo) via opencv-python.
+  Needs `pip install opencv-python` on the PC. Face checks only start once a face is learned.
+- The tray also gets **Gaming mode** as a checkbox. Self-check: "knowing who's there".
+
 ## 0.16.0 (2026-12-20)
 
 - **Gaming mode**: "Hey TARS, gaming mode" or the chat window's button. His own mind is

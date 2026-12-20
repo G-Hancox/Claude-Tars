@@ -105,6 +105,23 @@ def ensure_pystray(log):
         return None
 
 
+def ask_text(title, prompt):
+    """A small box asking for a line of text. The text, or None if cancelled."""
+    try:
+        import tkinter
+        from tkinter import simpledialog
+    except ImportError:
+        return None
+    root = tkinter.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    try:
+        got = simpledialog.askstring(title, prompt, parent=root)
+    finally:
+        root.destroy()
+    return " ".join(got.split()) if got else None
+
+
 def confirm(question, title="TARS"):
     """A Yes/No box. True for Yes. (Windows only; elsewhere, yes.)"""
     if os.name != "nt":
@@ -225,6 +242,57 @@ class TrayState:
         self.brain.restart()
         self.message = "PC brain restarted"
 
+    # -- people (voice and face) and gaming mode go through the running brain -------------------
+    def _brain(self, body):
+        import json as _json
+        import urllib.request
+        import tars_chat_app
+        req = urllib.request.Request(f"http://127.0.0.1:{tars_chat_app.PORT}/api/action",
+                                     data=_json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                out = _json.loads(r.read())
+        except OSError:
+            self.message = "the PC brain isn't running"
+            return None
+        self.message = out.get("message") or ("done" if out.get("ok") else out.get("error"))
+        return out
+
+    def people_names(self):
+        import tars_people
+        return list(tars_people.known())
+
+    def learn(self, what, person="G"):
+        if self.power == "off":
+            self.message = "switch TARS on first"
+            return
+        self._brain({"name": "learn", "person": person, "what": what})
+
+    def learn_someone_new(self, ask=None, agree=None):
+        ask = ask or ask_text
+        agree = agree or confirm
+        name = ask("Learn someone new", "Their name (as TARS should call them):")
+        if not name:
+            return
+        if not agree(f"Only with {name}'s OK, and with {name} sitting in front of TARS now.\n\n"
+                     f"TARS will learn {name}'s voice, then face (about two minutes). Go ahead?"):
+            return
+        self.learn("voice", name)
+        self.learn("face", name)
+
+    def forget_someone(self, name, ask=None):
+        ask = ask or confirm
+        if ask(f"Forget {name}'s voice and face? They'd have to be learned again."):
+            self._brain({"name": "forget", "person": name, "what": "both"})
+
+    def gaming(self):
+        import tars_gaming
+        return tars_gaming.is_on()
+
+    def toggle_gaming(self):
+        self._brain({"name": "gaming"})
+
     def open_log(self):
         self.open_path(os.path.join(self.data_dir, "brain.log"))
 
@@ -258,6 +326,16 @@ def run_tray(pystray, state, brain):
         icon.title = state.status_text()[:120]
         icon.update_menu()
 
+    def people_items():
+        items = [Item("Relearn my voice", act(lambda: state.learn("voice"))),
+                 Item("Relearn my face", act(lambda: state.learn("face"))),
+                 Item("Learn someone new...", act(state.learn_someone_new))]
+        names = state.people_names()
+        if names:
+            items.append(Menu.SEPARATOR)
+            items += [Item(f"Forget {n}...", act(lambda n=n: state.forget_someone(n))) for n in names]
+        return items
+
     menu = Menu(
         Item(lambda item: state.status_text(), None, enabled=False),
         Menu.SEPARATOR,
@@ -275,6 +353,9 @@ def run_tray(pystray, state, brain):
         Item("Open the chat when he's switched on", act(state.toggle_chat_on_power_on),
              checked=lambda item: state.chat_on_power_on()),
         Item("Tidy his memory now", act(state.tidy_memory)),
+        Item("Gaming mode (frees the graphics card)", act(state.toggle_gaming),
+             checked=lambda item: state.gaming()),
+        Item("People", Menu(lambda: people_items())),
         Menu.SEPARATOR,
         Item("Update everything now (PC and TARS)", act(state.update_brain)),
         Item("Restart the PC brain", act(state.restart_brain)),

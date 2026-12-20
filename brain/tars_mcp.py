@@ -59,8 +59,11 @@ async def look() -> list:
     jpeg = await _call(tars.snapshot)
     status = await _call(tars.status)
     import tars_motion
+    import tars_people
     dark = tars_motion.dark_note(jpeg)
-    return [Image(data=jpeg, format="jpeg"), (dark + "\n" if dark else "") + _legs_line(status) +
+    faces = "" if dark else await asyncio.to_thread(tars_people.faces_note, jpeg)
+    return [Image(data=jpeg, format="jpeg"), (dark + "\n" if dark else "") + (faces + "\n" if faces else "")
+            + _legs_line(status) +
             "\n(After looking, note what you saw in one line with seen(): what's there, and "
             "anything new or moved, so next time you can tell what's changed.)"]
 
@@ -497,6 +500,49 @@ async def pronounce(word: str = "", say_as: str = "") -> str:
     if w in table:
         return f'Done: you now say "{w}" as "{table[w]}". Say it once so G can hear.'
     return f'Done: you say "{w}" plainly again.'
+
+
+@mcp.tool()
+async def people() -> str:
+    """Who you can recognize, and how (voice, face or both)."""
+    import tars_people
+    return tars_people.describe()
+
+
+@mcp.tool()
+async def learn_voice(name: str = "G") -> str:
+    """Learn someone's voice, so you know when it's them talking. ONLY when that person asks
+    for it themselves, is there, and agrees (G, or family G brings over who say yes). Never
+    quietly, never someone else on their behalf. It's guided: you say five short lines and
+    they repeat each one (about a minute). Relearning replaces the old voiceprint."""
+    import tars_people
+    try:
+        return await asyncio.to_thread(tars_people.learn_voice, tars, name)
+    except Exception as e:  # noqa: BLE001
+        raise ToolError(tars_people.why_not(e)) from None
+
+
+@mcp.tool()
+async def learn_face(name: str = "G") -> str:
+    """Learn someone's face, so you know them when you look. ONLY when that person asks for it
+    themselves, is there, and agrees. Guided: they face your camera for a few seconds, turning
+    their head a little. Relearning replaces the old faceprint. Needs light on them."""
+    import tars_people
+    try:
+        return await asyncio.to_thread(tars_people.learn_face, tars, name)
+    except Exception as e:  # noqa: BLE001
+        raise ToolError(tars_people.why_not(e)) from None
+
+
+@mcp.tool()
+async def forget_person(name: str, what: str = "both") -> str:
+    """Forget someone's voice, face or both (what: voice, face, both). Do it straight away
+    whenever that person, or G, asks."""
+    import tars_people
+    try:
+        return tars_people.forget(name, what if what in ("voice", "face") else "both")
+    except ValueError as e:
+        raise ToolError(str(e)) from None
 
 
 @mcp.tool()

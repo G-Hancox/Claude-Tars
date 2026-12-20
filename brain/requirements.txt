@@ -1,2 +1,4 @@
 mcp
 faster-whisper
+onnxruntime
+opencv-python

@@ -58,7 +58,7 @@ LOCAL_NOTE = ("(This moment runs on your own local mind. You can look(), note wh
               "with seen(), and use your notebook, diary and wondering list. Saying, asking or "
               "showing is done for you from your CHOICE lines, so don't call tools for that.)\n\n")
 # The tools his own mind gets in an idle moment: looking and his memory, nothing that acts.
-IDLE_LOCAL_TOOLS = ("look", "sensors", "seen", "remember", "recall", "forget", "diary",
+IDLE_LOCAL_TOOLS = ("look", "sensors", "seen", "people", "remember", "recall", "forget", "diary",
                     "read_diary", "wonder", "wondering", "answered", "lesson", "lessons",
                     "fillers", "add_filler", "drop_filler", "diagnose")
 SEES = re.compile(r"\b(i (can )?see|in front of me|the room|on (my )?camera|i'?m (looking|watching))\b", re.I)
@@ -412,6 +412,11 @@ class Idle:
             import tars_motion
             if tars_motion.dark_note(jpeg):
                 lines.append(tars_motion.dark_note(jpeg))
+            else:
+                import tars_people
+                faces = tars_people.faces_note(jpeg)
+                if faces:
+                    lines.append(faces)
         except Exception as e:  # noqa: BLE001 - asleep, no camera...: go on without it
             lines.append(f"(Your camera didn't give a picture just now: {one_line(str(e), 80)}.)")
         try:

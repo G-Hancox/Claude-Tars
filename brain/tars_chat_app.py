@@ -163,7 +163,7 @@ class ChatApp:
         threading.Thread(target=go, daemon=True).start()
         return {"ok": True}
 
-    def action(self, name, confirmed=False):
+    def action(self, name, confirmed=False, person=None, what=None):
         t = self.tars
         try:
             if name == "look":
@@ -191,6 +191,8 @@ class ChatApp:
                     tars_transcript.write("PC", "Started a fresh conversation.", "event")
                 threading.Thread(target=fresh, daemon=True).start()
                 return {"ok": True}
+            if name in ("learn", "forget"):
+                return self.people(name, person, what)
             if name == "gaming":
                 import tars_gaming
                 line = tars_gaming.set_on(not tars_gaming.is_on())
@@ -220,6 +222,35 @@ class ChatApp:
             return {"ok": False, "error": str(e)}
         self.state_at = -1e9                     # show the change straight away
         return {"ok": True}
+
+    def people(self, op, person, what):
+        """Learn or forget someone's voice or face (from the tray's People menu). Learning is
+        guided out loud by TARS and takes about a minute, so it runs in the background."""
+        import tars_people
+        what = what if what in ("voice", "face") else "both"
+        try:
+            person = tars_people.clean_name(person or "G")
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+        if op == "forget":
+            line = tars_people.forget(person, what)
+            tars_transcript.write("PC", line, "event")
+            return {"ok": True, "message": line}
+
+        def go():
+            with self.voice.lock:                  # not in the middle of a conversation
+                try:
+                    fn = tars_people.learn_voice if what == "voice" else tars_people.learn_face
+                    line = fn(self.tars, person)
+                except Exception as e:  # noqa: BLE001
+                    line = f"I couldn't learn {person}'s {what}. {tars_people.why_not(e)}"
+                tars_transcript.write("TARS", line, "said")
+                try:
+                    self.tars.say(line)
+                except TarsError:
+                    pass
+        threading.Thread(target=go, daemon=True).start()
+        return {"ok": True, "message": f"learning {person}'s {what}"}
 
     def camera(self):
         """His last picture. Never switches the camera on (that's his choice, or Snap)."""
@@ -296,7 +327,8 @@ def make_server(app, port=PORT, host="127.0.0.1"):
             if self.path == "/api/send":
                 return self._send(200, app.send(body.get("text")))
             if self.path == "/api/action":
-                return self._send(200, app.action(str(body.get("name")), bool(body.get("confirmed"))))
+                return self._send(200, app.action(str(body.get("name")), bool(body.get("confirmed")),
+                                                  person=body.get("person"), what=body.get("what")))
             self._send(404, {"error": "not found"})
 
     class Server(ThreadingHTTPServer):

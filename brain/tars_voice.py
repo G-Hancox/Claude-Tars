@@ -53,7 +53,7 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__watch,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,mcp__tars__levels,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__heard_wrong,mcp__tars__pronounce,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
+           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__heard_wrong,mcp__tars__pronounce,mcp__tars__people,mcp__tars__learn_voice,mcp__tars__learn_face,mcp__tars__forget_person,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
            "WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
             "yourself: take a look() around first if you're curious (your call), then greet G with "
@@ -302,6 +302,19 @@ class Voice:
         if re.fullmatch(r"((tars|claude) )?(shut ?down|shut yourself down|power off|turn off)( now)?( please)?", t):
             self.shutdown_asked = self.clock()
             return "Shut down? Say yes to confirm.", None
+        m = re.fullmatch(r"(?:please )?(learn|relearn|re learn|forget) my (voice|face)(?: please)?"
+                         r"(?: (?:im|i am|my name is|this is) ([a-z]+))?", t)
+        if m:
+            import tars_people
+            name = (m.group(3) or "G").capitalize() if m.group(3) else "G"
+            if m.group(1) == "forget":
+                return tars_people.forget(name, m.group(2)), None
+            try:
+                if m.group(2) == "voice":
+                    return tars_people.learn_voice(self.tars, name), None
+                return tars_people.learn_face(self.tars, name), None
+            except Exception as e:  # noqa: BLE001 - models missing, camera off...
+                return f"I can't learn that right now. {tars_people.why_not(e)}", None
         if re.fullmatch(r"((switch to|go to|go into|enter|turn on|start) )?(gaming|game|gamer) mode( on)?( please)?", t):
             return tars_gaming.set_on(True), None
         if re.fullmatch(r"((switch to|go to|go back to|back to|return to) )?(normal|regular) (mode|operation|operations)( please)?"
@@ -804,7 +817,7 @@ class Voice:
                 self.tars.show("…", 300)          # "thinking" on TARS's screen
             except TarsError:
                 pass
-            reply, emotion = self.ask_claude(HOW_NOTES.get(how, "") + text)
+            reply, emotion = self.ask_claude(HOW_NOTES.get(how, "") + getattr(self, "speaker_note", "") + text)
             try:
                 self.tars.show("", 1)
             except TarsError:
@@ -1080,13 +1093,23 @@ def run_session(tars, voice, after, stop_when_off=False):
                 if text.strip().lower() in NOISE:
                     print("(heard nothing clear)", flush=True)
                     continue
+                who = "G"
+                try:                                  # whose voice, if anyone's been learned
+                    import tars_people
+                    got = tars_people.who_is_speaking(wav_to_floats(payload))
+                    voice.speaker_note = tars_people.speaker_note_for(got)
+                    if got is not None:
+                        who = (got[0] if got[1] == "sure" else f"{got[0]}?") if got[0] else "Someone"
+                except Exception as e:  # noqa: BLE001 - never let this stop a reply
+                    print(f"(couldn't check whose voice: {e!r})", flush=True)
                 try:
-                    tars.note("G", text, "voice")       # what he heard, for the transcript
+                    tars.note(who, text, "voice")       # what he heard, for the transcript
                 except TarsError:
                     pass
             else:
                 text = payload
             voice.handle(text, "voice" if kind == "wav" else "typed")
+            voice.speaker_note = ""
         except TarsError as e:
             now = time.monotonic()
             unreachable_since = unreachable_since or now

@@ -268,6 +268,21 @@ class LocalMindTests(unittest.TestCase):
         v.ask_claude("what's the weather")
         self.assertEqual(tars_usage.today(), {"local": 2, "claude": 1, "saved_pct": 67})
 
+    def test_whose_voice_is_noted_and_voice_commands_learn(self):
+        import tars_people
+        v = self.voice(["Hi."])
+        v.speaker_note = tars_people.speaker_note_for((None, None))
+        v._handle("hello", "voice")
+        prompt = self.ollama.bodies[0]["messages"][-1]["content"]
+        self.assertIn("someone you don't know", prompt)
+        learned = []
+        real = tars_people.learn_voice
+        tars_people.learn_voice = lambda tars, name: learned.append(name) or "Got it."
+        self.addCleanup(setattr, tars_people, "learn_voice", real)
+        self.assertEqual(v.local_command("Hey TARS, relearn my voice")[0], "Got it.")
+        self.assertEqual(v.local_command("learn my voice I'm Sarah")[0], "Got it.")
+        self.assertEqual(learned, ["G", "Sarah"])
+
     def test_clean_and_escalated(self):
         self.assertEqual(tars_local.clean("<think>hmm</think> Hi."), "Hi.")
         self.assertTrue(tars_local.escalated("[Ask Claude]"))
