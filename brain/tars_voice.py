@@ -581,6 +581,7 @@ class Voice:
             self.local_outcome = ("routed", None)
             return None
         system = (now_line() + tars_local.LOCAL_RULES + self.persona_prompt(persona) + "\n"
+                  + tars_settings.humor_examples(persona.get("humor", 75)) + "\n"
                   + tars_memory.for_prompt() + tars_wonder.for_prompt() + self.known_problems())
         self.fillers.start(persona, tars_voices.filler_wait())
         self.thinking = True
@@ -626,7 +627,8 @@ class Voice:
         why = ("you've hit the usage limit on G's Claude plan"
                if any(w in problem.lower() for w in tars_idle.LIMIT_WORDS) else "Claude can't be reached")
         system = (now_line() + tars_local.LOCAL_RULES + tars_local.ON_YOUR_OWN.format(why=why)
-                  + self.persona_prompt(persona) + "\n" + tars_memory.for_prompt())
+                  + self.persona_prompt(persona) + "\n"
+                  + tars_settings.humor_examples(persona.get("humor", 75)) + "\n" + tars_memory.for_prompt())
         reply, err = self.local.ask(text, system, history=self.recent)
         if err or tars_local.escalated(reply):
             return None

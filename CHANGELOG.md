@@ -4,6 +4,13 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.12.1 (2026-12-20)
+
+- His own mind is shown how his humor level sounds: a few example lines for each band (dry,
+  teasing, mock-ominous, fully dark), in his own words, plus the flat assistant lines to
+  steer clear of ("I am functioning within normal parameters"). Gemma had been reading
+  "regular dry jokes" and playing it straight.
+
 ## 0.12.0 (2026-12-20)
 
 **Hearing G better**

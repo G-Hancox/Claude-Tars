@@ -176,6 +176,18 @@ class LocalMindTests(unittest.TestCase):
         self.assertEqual(v.ask_claude("hello")[0], "Claude.")
         self.assertEqual(self.ollama.bodies, [])
 
+    def test_his_own_mind_is_shown_how_his_humor_sounds(self):
+        import tars_settings
+        v = self.voice(["Ha."])
+        v.ask_claude("good morning")
+        system = self.ollama.bodies[0]["messages"][0]["content"]
+        self.assertIn("lean in for the wisdom", system)           # the 61-80 band (humor 75)
+        self.assertIn("flat assistant", system)
+        self.assertIn("No jokes", tars_settings.humor_style(5))
+        self.assertNotIn("flat assistant", tars_settings.humor_examples(5))
+        self.assertIn("evil plans", tars_settings.humor_examples(100))
+        self.assertIn("sneak up on you", tars_settings.humor_examples(90))
+
     def test_clean_and_escalated(self):
         self.assertEqual(tars_local.clean("<think>hmm</think> Hi."), "Hi.")
         self.assertTrue(tars_local.escalated("[Ask Claude]"))
