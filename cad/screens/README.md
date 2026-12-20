@@ -28,7 +28,9 @@ Face down, as it comes, like the original lid. PETG, no supports.
    `make_screen_lid.py`). Off by a little? A layer of tape on the board shims it.
 2. Drop each board in from behind, pins at the bottom, glass through the opening. The pocket
    lines them up side by side.
-3. Drill 2.0 mm through each board's 4 corner holes into the plate (there are small guide
+3. The panel's thin white rim or the gold flex at the pin end may show as a hairline at the
+   edge of the opening; a black marker hides it.
+4. Drill 2.0 mm through each board's 4 corner holes into the plate (there are small guide
    dimples behind each hole; don't go deeper than 3 mm), then screw them in with M2.5 x 5.
 
 ## Credit

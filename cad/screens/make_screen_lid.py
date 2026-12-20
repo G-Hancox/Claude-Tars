@@ -8,9 +8,9 @@ apart, so it reads as one dark panel across the body. The boards drop in from be
 are held with 4 x M2.5 x 5 screws each, drilled through their own corner holes into the
 plate (guide dimples are marked).
 
-Board numbers from Waveshare's drawing: board 70.50 x 43.30, picture 48.96 x 36.72; glass is
-the standard 2.4" panel, about 60.26 x 42.72 x 3.75 thick, sitting 5.0 mm from the pin end
-and 5.5 mm from the other. Check the glass thickness with calipers when they arrive: it sets
+Board numbers from Waveshare's drawing (measured at 8.79 px/mm): board 70.50 x 43.30, picture
+48.96 x 36.72; the panel is 61.0 x 42.7, about 3.75 thick, sitting 4.5 mm from the pin end and
+5.0 mm from the other. Check the glass thickness with calipers when they arrive: it sets
 how flush the glass sits (GLASS_T below).
 
 Lid frame: x up the lid (top = the screw-hole end), y across, z into the body (0 = face).
@@ -29,8 +29,8 @@ SRC = os.path.join(HERE, "..", "tars", "A. Required", "B. Torso", "upper_lid_5in
 OUT = os.path.join(HERE, "upper_lid_twin_screens.stl")
 
 BOARD = (70.5, 43.3)          # long (up the lid), short (across)
-GLASS = (60.26, 42.72)
-GLASS_FROM_TOP = 5.5          # board top (far end) to glass
+GLASS = (61.0, 42.72)        # panel outline, measured off Waveshare's drawing
+GLASS_FROM_TOP = 5.0          # board top (far end) to the panel; 4.5 mm at the pin end
 GLASS_T = 3.75                # glass + panel thickness: the plate in front of the boards
 FIT = 0.3                     # clearance around glass and boards, each side
 BOARD_GAP = 0.3               # between the two boards

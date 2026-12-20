@@ -4,6 +4,10 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.6.2 (2026-12-20)
+- Screen lid: panel size and position measured off Waveshare's full-size drawing (61.0 mm
+  long, 5.0 mm from the far end), so the glass sits flush where it should.
+
 ## 0.6.1 (2026-12-20)
 - Screens moved down to the film's placement (glass top 59 mm below the lid top, measured
   from a film still); still clears the camera.
