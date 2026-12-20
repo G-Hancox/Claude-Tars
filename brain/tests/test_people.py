@@ -109,6 +109,18 @@ class PeopleTests(unittest.TestCase):
         self.assertIn("Nobody yet", tars_people.describe())
         self.assertIn("don't know anyone called Bob", tars_people.forget("Bob"))
 
+    def test_renaming_keeps_their_prints_and_g_stays_the_owner(self):
+        tars_people._store("G", "voice", np.ones(4, np.float32), 5)
+        tars_people._store("Sarah", "face", np.ones(4, np.float32), 5)
+        self.assertEqual(tars_people.rename("g", "Gabe"), "From now on I'll call G Gabe.")
+        self.assertEqual(tars_people.owner(), "Gabe")
+        self.assertTrue(tars_people.known()["Gabe"]["voice"])
+        self.assertIn("not Gabe", tars_people.speaker_note_for((None, None)))
+        with self.assertRaises(ValueError):
+            tars_people.rename("Gabe", "sarah")                       # name already taken
+        with self.assertRaises(ValueError):
+            tars_people.rename("Bob", "Rob")                          # nobody called Bob
+
     def test_people_file_isnt_in_the_backup(self):
         import tars_backup
         self.assertNotIn("people.json", tars_backup.FILES)
@@ -118,19 +130,27 @@ class PeopleTests(unittest.TestCase):
 
 
 class TrayPeopleTests(unittest.TestCase):
+    def setUp(self):
+        tars_people.FILE = os.path.join(tempfile.mkdtemp(), "people.json")
+
     def test_each_person_can_be_relearned_g_always_listed_others_need_their_ok(self):
         import tars_tray
         st = tars_tray.TrayState.__new__(tars_tray.TrayState)
         st.power, st.message, sent = "awake", None, []
         st._brain = lambda body: sent.append(body)
-        st.people_names = lambda: ["Sarah", "G"]
-        self.assertEqual(st.people_list(), ["G", "Sarah"])
         st.people_names = lambda: []
         self.assertEqual(st.people_list(), ["G"])                    # even before he's learned
-        st.relearn("G", "voice", agree=lambda q: self.fail("G doesn't need asking"))
+        st.people_names = lambda: ["Sarah", "G"]
+        self.assertEqual(st.people_list(), ["G", "Sarah"])
+        tars_people._store("G", "voice", np.ones(4, np.float32), 5)
+        tars_people.rename("G", "Gabe")
+        st.people_names = lambda: ["Sarah", "Gabe"]
+        self.assertEqual(st.people_list(), ["Gabe", "Sarah"])         # still first, new name
+        st.relearn("Gabe", "voice", agree=lambda q: self.fail("the owner doesn't need asking"))
+        sent.clear()
         st.relearn("Sarah", "face", agree=lambda q: False)            # not OK: nothing
         st.relearn("Sarah", "face", agree=lambda q: True)
-        self.assertEqual([(b["person"], b["what"]) for b in sent], [("G", "voice"), ("Sarah", "face")])
+        self.assertEqual([(b["person"], b["what"]) for b in sent], [("Sarah", "face")])
 
     def test_someone_new_needs_a_name_and_their_ok(self):
         import tars_tray

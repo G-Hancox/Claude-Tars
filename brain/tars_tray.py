@@ -270,14 +270,17 @@ class TrayState:
         self._brain({"name": "learn", "person": person, "what": what})
 
     def people_list(self):
-        """Who's in the People menu: G first (always, even before he's learned), then the rest."""
-        names = self.people_names()
-        return ["G"] + [n for n in names if n.lower() != "g"]
+        """Who's in the People menu: G first (always, even before he's learned, and by whatever
+        name he goes by), then the rest."""
+        import tars_people
+        me = tars_people.owner()
+        return [me] + [n for n in self.people_names() if n.lower() != me.lower()]
 
     def relearn(self, name, what, agree=None):
         """Relearn one person's voice or face. Anyone but G has to be there and OK with it."""
         agree = agree or confirm
-        if name.lower() != "g" and not agree(
+        import tars_people
+        if name.lower() != tars_people.owner().lower() and not agree(
                 f"Only with {name}'s OK, and with {name} in front of TARS now.\n\n"
                 f"Relearn {name}'s {what}?"):
             return
@@ -294,6 +297,12 @@ class TrayState:
             return
         self.learn("voice", name)
         self.learn("face", name)
+
+    def rename_someone(self, name, ask=None):
+        ask = ask or ask_text
+        new = ask("Rename", f"What should TARS call {name} from now on?")
+        if new and new != name:
+            self._brain({"name": "rename", "person": name, "what": new})
 
     def forget_someone(self, name, ask=None):
         ask = ask or confirm
@@ -345,6 +354,8 @@ def run_tray(pystray, state, brain):
             return Menu(
                 Item("Relearn voice", act(lambda: state.relearn(name, "voice"))),
                 Item("Relearn face", act(lambda: state.relearn(name, "face"))),
+                Item("Rename...", act(lambda: state.rename_someone(name)),
+                     enabled=lambda item: name in state.people_names()),
                 Menu.SEPARATOR,
                 Item(f"Forget {name}...", act(lambda: state.forget_someone(name)),
                      enabled=lambda item: name in state.people_names()))

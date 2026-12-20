@@ -53,7 +53,7 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__watch,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,mcp__tars__levels,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__heard_wrong,mcp__tars__pronounce,mcp__tars__people,mcp__tars__learn_voice,mcp__tars__learn_face,mcp__tars__forget_person,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
+           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__heard_wrong,mcp__tars__pronounce,mcp__tars__people,mcp__tars__learn_voice,mcp__tars__learn_face,mcp__tars__forget_person,mcp__tars__rename_person,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
            "WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
             "yourself: take a look() around first if you're curious (your call), then greet G with "
@@ -302,6 +302,22 @@ class Voice:
         if re.fullmatch(r"((tars|claude) )?(shut ?down|shut yourself down|power off|turn off)( now)?( please)?", t):
             self.shutdown_asked = self.clock()
             return "Shut down? Say yes to confirm.", None
+        m = re.fullmatch(r"(?:from now on |please )?call me ([a-z]+(?: [a-z]+)?)(?: from now on)?(?: please)?", t)
+        if m:
+            import tars_people
+            got = getattr(self, "speaker", None)
+            if not got or not got[0] or got[1] != "sure":
+                return ("I'm not sure whose voice that was, so I won't change anyone's name. "
+                        "Ask me again in a quiet moment."), None
+            try:
+                line = tars_people.rename(got[0], m.group(1).title())
+            except ValueError as e:
+                return f"I can't do that: {e}.", None
+            try:
+                tars_memory.remember(f"{got[0]} asked to be called {m.group(1).title()}.")
+            except Exception:  # noqa: BLE001
+                pass
+            return line, None
         m = re.fullmatch(r"(?:please )?(learn|relearn|re learn|forget) my (voice|face)(?: please)?"
                          r"(?: (?:im|i am|my name is|this is) ([a-z]+))?", t)
         if m:
@@ -1098,6 +1114,7 @@ def run_session(tars, voice, after, stop_when_off=False):
                     import tars_people
                     got = tars_people.who_is_speaking(wav_to_floats(payload))
                     voice.speaker_note = tars_people.speaker_note_for(got)
+                    voice.speaker = got
                     if got is not None:
                         who = (got[0] if got[1] == "sure" else f"{got[0]}?") if got[0] else "Someone"
                 except Exception as e:  # noqa: BLE001 - never let this stop a reply
@@ -1109,7 +1126,7 @@ def run_session(tars, voice, after, stop_when_off=False):
             else:
                 text = payload
             voice.handle(text, "voice" if kind == "wav" else "typed")
-            voice.speaker_note = ""
+            voice.speaker_note, voice.speaker = "", None
         except TarsError as e:
             now = time.monotonic()
             unreachable_since = unreachable_since or now

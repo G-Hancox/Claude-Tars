@@ -191,6 +191,14 @@ class ChatApp:
                     tars_transcript.write("PC", "Started a fresh conversation.", "event")
                 threading.Thread(target=fresh, daemon=True).start()
                 return {"ok": True}
+            if name == "rename":
+                import tars_people
+                try:
+                    line = tars_people.rename(person, what)
+                except ValueError as e:
+                    return {"ok": False, "error": str(e)}
+                tars_transcript.write("PC", line, "event")
+                return {"ok": True, "message": line}
             if name in ("learn", "forget"):
                 return self.people(name, person, what)
             if name == "gaming":

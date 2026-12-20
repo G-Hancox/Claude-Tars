@@ -4,6 +4,15 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.18.0 (2026-12-20)
+
+- People can choose what he calls them. "Hey TARS, call me Gabe": he renames whoever's voice he
+  just recognized for sure (and notes it in his notebook); if he isn't sure who's talking, he
+  says so and changes nothing. Either mind has rename_person(); the tray's People menu has
+  Rename... for each person. Voice and face carry over to the new name.
+- G stays the owner whatever he's called: first in the People menu, no "are they OK with it"
+  for his own relearning, and strangers are "not <his name>".
+
 ## 0.17.2 (2026-12-20)
 
 - Learning a voice now waits until he's finished saying each line (and the echo's died away)

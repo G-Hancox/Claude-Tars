@@ -283,6 +283,18 @@ class LocalMindTests(unittest.TestCase):
         self.assertEqual(v.local_command("learn my voice I'm Sarah")[0], "Got it.")
         self.assertEqual(learned, ["G", "Sarah"])
 
+    def test_call_me_renames_whoever_was_talking(self):
+        import numpy as np
+        import tars_people
+        tars_people.FILE = os.path.join(tempfile.mkdtemp(), "people.json")
+        tars_people._store("Sarah", "voice", np.ones(4, np.float32), 5)
+        v = self.voice([])
+        v.speaker = None
+        self.assertIn("not sure whose voice", v.local_command("call me Sam")[0])
+        v.speaker = ("Sarah", "sure")
+        self.assertEqual(v.local_command("Hey TARS, call me Sam")[0], "From now on I'll call Sarah Sam.")
+        self.assertIn("Sam", tars_people.known())
+
     def test_clean_and_escalated(self):
         self.assertEqual(tars_local.clean("<think>hmm</think> Hi."), "Hi.")
         self.assertTrue(tars_local.escalated("[Ask Claude]"))

@@ -92,6 +92,35 @@ def describe():
     return "You know: " + ", ".join(parts) + "."
 
 
+def owner():
+    """What G (whose TARS this is) is called now: "G" unless he's asked for another name."""
+    for n, p in _load().items():
+        if p.get("owner"):
+            return n
+    return "G"
+
+
+def find(name):
+    """The stored spelling of a name, matched however it's capitalised, or None."""
+    name = " ".join(str(name or "").split()).lower()
+    return next((n for n in _load() if n.lower() == name), None)
+
+
+def rename(old, new):
+    """Call someone what they want to be called. Their voice and face carry over."""
+    new = clean_name(new)
+    with _lock:
+        data = _load()
+        was = next((n for n in data if n.lower() == " ".join(str(old or "").split()).lower()), None)
+        if was is None:
+            raise ValueError(f"you don't know anyone called {old}")
+        if new.lower() != was.lower() and any(n.lower() == new.lower() for n in data):
+            raise ValueError(f"you already know someone called {new}")
+        data = {(new if n == was else n): p for n, p in data.items()}
+        _save(data)
+    return f"From now on I'll call {was} {new}."
+
+
 def forget(name, what="both"):
     name = clean_name(name)
     data = _load()
@@ -115,6 +144,8 @@ def _store(name, what, vec, n, extra=None):
         data = _load()
         match = next((k for k in data if k.lower() == name.lower()), name)
         p = data.setdefault(match, {})
+        if match.lower() == "g" and not any(q.get("owner") for q in data.values()):
+            p["owner"] = True                     # G, whose TARS this is, whatever he's called later
         p[what] = [round(float(x), 5) for x in (vec / (np.linalg.norm(vec) + 1e-9))]
         p[f"{what}_n"] = n
         p.update(extra or {})
@@ -283,7 +314,8 @@ def speaker_note_for(got):
         return f"(By voice, that was {name}.) "
     if name:
         return f"(By voice, that was probably {name}, but you're not sure.) "
-    return ("(By voice, that was someone you don't know, not G. Be friendly, but keep G's "
+    g = owner()
+    return (f"(By voice, that was someone you don't know, not {g}. Be friendly, but keep {g}'s "
             "notes, diary and personal things to yourself.) ")
 
 

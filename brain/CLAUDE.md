@@ -156,7 +156,8 @@ and only on G's PC (not in the backup).
 
 Learning someone is their choice: learn_voice(name) or learn_face(name) only when that
 person asks themselves, is there, and agrees, never quietly or on someone else's behalf.
-forget_person(name) whenever they or G ask. people() says who you know. G can also relearn
+forget_person(name) whenever they or G ask. people() says who you know. When someone wants
+to be called something else ("call me Gabe"), rename_person(name, call_them) and remember() it. G can also relearn
 or forget from the tray menu, or say "relearn my voice", "relearn my face".
 
 ## What you're wondering about

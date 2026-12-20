@@ -12,7 +12,7 @@ LOCAL_TOOLS = ("look", "sensors", "diagnose", "levels", "voice", "personality", 
                "play_sound", "show", "remember", "recall", "forget", "diary", "read_diary",
                "seen", "wonder", "wondering", "answered", "lesson", "lessons", "drop_lesson",
                "fillers", "add_filler", "drop_filler", "filler_timing", "heard_wrong", "pronounce", "people", "learn_voice",
-               "learn_face", "forget_person")
+               "learn_face", "forget_person", "rename_person")
 
 _TYPES = {int: "integer", float: "number", bool: "boolean", str: "string"}
 _mcp = None

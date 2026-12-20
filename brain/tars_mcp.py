@@ -535,6 +535,18 @@ async def learn_face(name: str = "G") -> str:
 
 
 @mcp.tool()
+async def rename_person(name: str, call_them: str) -> str:
+    """Call someone you know by the name they want ("call me Gabe", "I go by Sam now"): their
+    voice and face carry over to the new name. Only when that person asks for themselves (or
+    G does). Then remember() it too, so you use the name in conversation."""
+    import tars_people
+    try:
+        return tars_people.rename(name, call_them)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+
+
+@mcp.tool()
 async def forget_person(name: str, what: str = "both") -> str:
     """Forget someone's voice, face or both (what: voice, face, both). Do it straight away
     whenever that person, or G, asks."""
