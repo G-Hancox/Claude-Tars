@@ -4,6 +4,19 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.8.0 (2026-12-20)
+
+**His own mind**
+- A free model runs on the PC through Ollama (Gemma 4 12B by default) and answers everyday
+  talk first, with no Claude usage. Anything needing the web, the camera, moving, his memory
+  tools or settings goes to Claude, and the local model hands over on its own when it isn't
+  sure. Claude is caught up on what the local mind said, so the conversation stays one piece.
+- Idle moments (except ones his eyes started), the end-of-conversation diary line, the nightly
+  tidy and the lessons review all run locally first, with Claude as the backup.
+- If Claude can't answer (usage limit, no internet, timed out), his own mind answers instead
+  of going quiet, and says plainly when something needs the web or his camera.
+- Settings: "local_brain" (true/false) and "local_model". The self-check shows "own mind".
+
 ## 0.7.0 (2026-12-20)
 
 **Learning**

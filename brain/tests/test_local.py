@@ -1,0 +1,116 @@
+import json
+import os
+import sys
+import tempfile
+import unittest
+import urllib.error
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+os.environ.setdefault("TARS_MEMORY_DIR", tempfile.mkdtemp())
+import tars_local  # noqa: E402
+from tars_voice import Voice  # noqa: E402
+from test_voice import FakeClaude, FakeTars, ok, Clock  # noqa: E402
+
+
+class FakeOllama:
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.bodies = []
+
+    def __call__(self, path, body, timeout):
+        self.bodies.append(body)
+        r = self.replies.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return {"message": {"role": "assistant", "content": r}}
+
+
+class LocalMindTests(unittest.TestCase):
+    def setUp(self):
+        os.environ["TARS_LOCAL_BRAIN"] = "1"
+        self.clock = Clock()
+
+    def tearDown(self):
+        os.environ["TARS_LOCAL_BRAIN"] = "0"
+
+    def voice(self, local_replies, claude_replies=()):
+        self.ollama = FakeOllama(local_replies)
+        self.claude = FakeClaude(claude_replies)
+        v = Voice(FakeTars(), claude_cmd="claude", run=self.claude, clock=self.clock)
+        v.local = tars_local.Local(post=self.ollama, clock=self.clock)
+        return v
+
+    def test_everyday_talk_stays_local(self):
+        v = self.voice(["[joy] Morning. Systems nominal."])
+        reply, emotion = v.ask_claude("good morning")
+        self.assertEqual(reply, "Morning. Systems nominal.")
+        self.assertEqual(emotion, "joy")
+        self.assertEqual(self.claude.calls, [])
+        body = self.ollama.bodies[0]
+        self.assertFalse(body["think"])
+        self.assertEqual(body["model"], tars_local.DEFAULT_MODEL)
+
+    def test_the_web_camera_and_legs_go_to_claude(self):
+        for text in ("what's the weather tomorrow", "take a look around", "walk forward",
+                     "remember that the cat is called Pixel", "set humor to 80"):
+            v = self.voice([], [ok("Done.")])
+            v.ask_claude(text)
+            self.assertEqual(self.ollama.bodies, [], text)
+            self.assertEqual(len(self.claude.calls), 1, text)
+
+    def test_handing_over_catches_claude_up(self):
+        v = self.voice(["Hi G.", "[ask claude]"], [ok("Here's the answer.")])
+        v.ask_claude("hi there")
+        reply, _ = v.ask_claude("explain quantum tunnelling properly")
+        self.assertEqual(reply, "Here's the answer.")
+        prompt = self.claude.calls[0][self.claude.calls[0].index("-p") + 1]
+        self.assertIn("G: hi there\nYou: Hi G.", prompt)
+        self.assertTrue(prompt.endswith("explain quantum tunnelling properly"))
+        # the local mind saw the first exchange when it was asked the second
+        self.assertEqual(self.ollama.bodies[1]["messages"][-3]["content"], "hi there")
+
+    def test_ollama_down_goes_to_claude_and_waits_a_minute(self):
+        v = self.voice([urllib.error.URLError("refused")], [ok("Claude here."), ok("Again.")])
+        self.assertEqual(v.ask_claude("hello")[0], "Claude here.")
+        self.assertFalse(v.local.ready())
+        v.ask_claude("hello again")                  # not retried within the minute
+        self.assertEqual(len(self.ollama.bodies), 1)
+        self.clock.t += tars_local.RETRY_AFTER_S + 1
+        self.assertTrue(v.local.ready())
+
+    def test_claude_out_of_usage_falls_back_to_his_own_mind(self):
+        limit = json.dumps({"type": "result", "is_error": True, "result": "Claude usage limit reached"})
+        v = self.voice(["[ask claude]", "Can't search right now. Usage limit."], [limit])
+        reply, _ = v.ask_claude("why is the sky blue in detail")
+        self.assertEqual(reply, "Can't search right now. Usage limit.")
+        self.assertIn("usage limit", self.ollama.bodies[1]["messages"][0]["content"])
+
+    def test_nightly_jobs_think_locally(self):
+        v = self.voice(["- a tidy diary"])
+        reply, problem = v.dream_ask("tidy up")
+        self.assertEqual((reply, problem), ("- a tidy diary", None))
+        self.assertTrue(self.ollama.bodies[0]["think"])
+        self.assertEqual(self.claude.calls, [])
+
+    def test_switched_off_means_claude_only(self):
+        os.environ["TARS_LOCAL_BRAIN"] = "0"
+        v = self.voice([], [ok("Claude.")])
+        self.assertEqual(v.ask_claude("hello")[0], "Claude.")
+        self.assertEqual(self.ollama.bodies, [])
+
+    def test_clean_and_escalated(self):
+        self.assertEqual(tars_local.clean("<think>hmm</think> Hi."), "Hi.")
+        self.assertTrue(tars_local.escalated("[Ask Claude]"))
+        self.assertTrue(tars_local.escalated(""))
+        self.assertFalse(tars_local.escalated("Hello."))
+
+    def test_status(self):
+        m = tars_local.Local(post=lambda p, b, t: {"models": [{"name": tars_local.DEFAULT_MODEL}]})
+        self.assertEqual(m.status()[0], "ok")
+        m = tars_local.Local(post=lambda p, b, t: {"models": []})
+        self.assertIn("ollama pull", m.status()[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -49,6 +49,9 @@ DENIED = ("Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,WebSearch,WebFetch,Task,"
 LIMIT_WORDS = ("usage limit", "limit reached", "reached your", "rate limit", "out of usage",
                "limit will reset", "limit resets")
 
+LOCAL_NOTE = ("(This moment runs on your own local mind: you can't look or use tools this time, "
+              "so ignore the parts about look() and writing in your diary.)\n\n")
+
 PROMPT = """\
 Nobody has asked you anything. This is an idle moment: you've woken up on your own for a
 minute, in G's home, in the TARS body he's building. It's {when}.
@@ -372,10 +375,19 @@ class Idle:
             prompt = ("What woke you: your eyes caught a change in front of you just now (about "
                       f"{pct}% of the view looked different). Have a look if you're curious what "
                       "it was.\n\n" + prompt)
-        reply, problem = self.voice.claude_once(
-            prompt, system, allowed=ALLOWED, denied=DENIED, max_turns=8,
-            timeout=CLAUDE_TIMEOUT_S, model=self.settings.get("model") or None,
-            env_extra={"TARS_IDLE": "1"})
+        reply, problem = None, "not tried"
+        local = getattr(self.voice, "local", None)
+        if reason != "change" and local is not None and local.ready():
+            reply, problem = local.ask(LOCAL_NOTE + prompt, system, think=True, timeout=180)
+            if not problem and not re.search(r"^\s*[*_]*CHOICE", reply or "", re.M | re.I):
+                problem = "no CHOICE line"
+            if problem:
+                print(f"Idle moment: local mind didn't manage ({one_line(problem, 120)}); asking Claude.", flush=True)
+        if problem:
+            reply, problem = self.voice.claude_once(
+                prompt, system, allowed=ALLOWED, denied=DENIED, max_turns=8,
+                timeout=CLAUDE_TIMEOUT_S, model=self.settings.get("model") or None,
+                env_extra={"TARS_IDLE": "1"})
         if problem:
             if any(w in problem.lower() for w in LIMIT_WORDS):
                 self.log("skipped: Claude usage limit reached", one_line(problem, 120), test)

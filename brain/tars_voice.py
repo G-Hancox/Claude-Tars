@@ -33,6 +33,7 @@ import threading
 import time
 
 import tars_dream
+import tars_local
 import tars_fillers
 import tars_voices
 import tars_sounds
@@ -249,6 +250,9 @@ class Voice:
         self.lock = threading.RLock()  # one conversation turn at a time (voice, chat window)
         self.thinking = False          # waiting on Claude: the chat window shows it
         self.last_persona = {"mode": "tars", "honesty": 90, "humor": 75}
+        self.local = tars_local.MIND   # his own mind on this PC (Ollama); Claude for the rest
+        self.recent = []               # (G, TARS) exchanges this conversation, whoever answered
+        self.unseen_by_claude = []     # the ones Claude's session hasn't heard yet
 
     # -- things handled locally --------------------------------------------------------------
     def play_sound(self, name):
@@ -568,24 +572,84 @@ class Voice:
         self.last_session = out.get("session_id")
         return out.get("result") or "", None
 
+    def ask_local(self, text, persona):
+        """Try his own mind first. Returns the reply, or None to hand over to Claude."""
+        if not self.local.ready() or tars_local.needs_claude(text):
+            return None
+        system = (now_line() + tars_local.LOCAL_RULES + self.persona_prompt(persona) + "\n"
+                  + tars_memory.for_prompt() + tars_wonder.for_prompt() + self.known_problems())
+        self.fillers.start(persona, tars_voices.filler_wait())
+        self.thinking = True
+        try:
+            reply, problem = self.local.ask(text, system, history=self.recent)
+        finally:
+            self.thinking = False
+            self.fillers.stop()
+        if problem:
+            print(f"(local mind: {problem}; asking Claude)", flush=True)
+            return None
+        if tars_local.escalated(reply):
+            print("(local mind handed this to Claude)", flush=True)
+            return None
+        return reply
+
+    def local_fallback(self, text, persona, problem):
+        """Claude couldn't answer (usage limit, no internet, timed out): his own mind does its
+        best rather than going quiet."""
+        if not self.local.ready():
+            return None
+        why = ("you've hit the usage limit on G's Claude plan"
+               if any(w in problem.lower() for w in tars_idle.LIMIT_WORDS) else "Claude can't be reached")
+        system = (now_line() + tars_local.LOCAL_RULES + tars_local.ON_YOUR_OWN.format(why=why)
+                  + self.persona_prompt(persona) + "\n" + tars_memory.for_prompt())
+        reply, err = self.local.ask(text, system, history=self.recent)
+        if err or tars_local.escalated(reply):
+            return None
+        print(f"(Claude failed: {problem[:80]}; answered by the local mind)", flush=True)
+        self.remember_turn(text, reply, by_claude=False)
+        reply, emotion = split_emotion(reply)
+        return spoken(reply) or "Hmm.", emotion or tars_voices.get("replies")
+
+    def remember_turn(self, g, reply, by_claude):
+        self.recent = (self.recent + [(g, reply)])[-tars_local.HISTORY_TURNS:]
+        self.unseen_by_claude = [] if by_claude else (self.unseen_by_claude + [(g, reply)])[-tars_local.HISTORY_TURNS:]
+
     def ask_claude(self, text):
-        if not self.claude:
-            return "I can't find Claude Code on this PC.", None
         persona = self.current_persona()
         now = self.clock()
         if self.session_mode != persona["mode"] or now - self.last_turn > SESSION_IDLE_S:
             self.wrap_up()
             self.session = None
+            self.recent, self.unseen_by_claude = [], []
+        self.session_mode = persona["mode"]
+        local = self.ask_local(text, persona)
+        if local is not None:
+            self.last_turn = now
+            self.turns += 1
+            self.remember_turn(text, local, by_claude=False)
+            reply, emotion = split_emotion(local)
+            return spoken(reply) or "Hmm.", emotion or tars_voices.get("replies")
+        if not self.claude:
+            return "I can't find Claude Code on this PC.", None
+        asked = text
+        if self.unseen_by_claude:              # catch Claude up on what his own mind answered
+            lines = "\n".join(f"G: {g}\nYou: {t}" for g, t in self.unseen_by_claude)
+            asked = ("(Earlier in this conversation, answered by your local mind on the PC:\n"
+                     f"{lines})\n\n{text}")
         system = (now_line() + VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
                   + "\n" + tars_memory.for_prompt() + tars_wonder.for_prompt() + self.known_problems())
         self.fillers.start(persona, tars_voices.filler_wait())
         self.thinking = True
         try:
-            reply, problem = self.claude_once(text, system, session=self.session,
+            reply, problem = self.claude_once(asked, system, session=self.session,
                                               on_tool=self.fillers.tool, model=voice_model())
         finally:
             self.thinking = False
             self.fillers.stop()
+        if problem:
+            fallback = self.local_fallback(text, persona, problem)
+            if fallback:
+                return fallback
         if problem == "timed out":
             self.session = None
             return "That took too long, sorry. Try asking again.", None
@@ -600,6 +664,7 @@ class Voice:
         self.last_turn = now
         self.turns += 1
         self.save_conversation()
+        self.remember_turn(text, reply, by_claude=True)
         reply, emotion = split_emotion(reply)
         return spoken(reply) or "Hmm.", emotion or tars_voices.get("replies")
 
@@ -607,6 +672,11 @@ class Voice:
         """One quiet Claude call for the nightly memory tidy: no body, no tools needed."""
         system = ("You are Claude, the mind of the TARS robot G built, tidying your own memory "
                   "overnight. Same memory in Claude mode and TARS mode.\n" + tars_memory.RULES)
+        if self.local.ready():
+            reply, problem = self.local.ask(prompt, system, think=True,
+                                            timeout=tars_local.NIGHT_TIMEOUT_S)
+            if not problem and reply and not tars_local.escalated(reply):
+                return reply, None
         return self.claude_once(prompt, system, allowed="mcp__tars__recall", max_turns=2)
 
     def greet(self):
@@ -641,15 +711,24 @@ class Voice:
         remembers the big picture and not only the notes he chose to save. Only for real
         conversations (two or more exchanges), since each one is a Claude call."""
         session, turns, self.turns = self.session, self.turns, 0
+        recent, self.recent, self.unseen_by_claude = self.recent, [], []
         self.save_conversation(clear=True)
-        if not session or turns < 2:
+        if turns < 2 or not (session or recent):
             return None
         try:
             persona = self.tars.persona()
         except TarsError:
             persona = {"mode": self.session_mode or "claude", "honesty": 90, "humor": 75}
-        reply, problem = self.claude_once(WRAP_UP, self.persona_prompt(persona) + "\n" + tars_memory.RULES,
-                                          allowed="mcp__tars__recall", session=session, max_turns=2)
+        system = self.persona_prompt(persona) + "\n" + tars_memory.RULES
+        reply, problem = None, "no local mind"
+        if recent and self.local.ready():       # his own mind saw the whole thing (or most of it)
+            reply, problem = self.local.ask(WRAP_UP, system, history=recent, think=True,
+                                            timeout=tars_local.NIGHT_TIMEOUT_S)
+            if not problem and tars_local.escalated(reply):
+                problem = "handed over"
+        if problem and session:
+            reply, problem = self.claude_once(WRAP_UP, system, allowed="mcp__tars__recall",
+                                              session=session, max_turns=2)
         self.session = None
         if problem or not reply or reply.strip().upper().strip(".") == "NOTHING":
             return None

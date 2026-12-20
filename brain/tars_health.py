@@ -61,6 +61,13 @@ def pc_checks():
     except (OSError, ValueError):
         out.append(_c("Claude (thinking)", OK if shutil.which("claude") else PROBLEM,
                       "installed, no calls yet" if shutil.which("claude") else "Claude Code isn't installed"))
+    # his own mind (Ollama on this PC)
+    try:
+        import tars_local
+        state, detail = tars_local.MIND.status()
+        out.append(_c("own mind (local model)", {"ok": OK, "off": OFF}.get(state, PROBLEM), detail))
+    except Exception as e:  # noqa: BLE001
+        out.append(_c("own mind (local model)", PROBLEM, repr(e)))
     # speech to text
     try:
         import faster_whisper  # noqa: F401
