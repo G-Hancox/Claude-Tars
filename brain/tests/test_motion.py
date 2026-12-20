@@ -47,6 +47,15 @@ class MotionTests(unittest.TestCase):
         self.assertGreater(r - g, 100)                               # red where it moved
         self.assertLess(img.getpixel((600, 100))[0], 120)            # dark elsewhere
 
+    def test_a_black_picture_is_called_dark(self):
+        def solid(level):
+            buf = io.BytesIO()
+            Image.new("RGB", (640, 480), (level,) * 3).save(buf, "JPEG")
+            return buf.getvalue()
+        self.assertIn("too dark", tars_motion.dark_note(solid(8)))
+        self.assertEqual(tars_motion.dark_note(solid(90)), "")
+        self.assertEqual(tars_motion.dark_note(b"not a picture"), "")
+
     def test_sheet_is_a_grid(self):
         clip = [(i * 0.5, frame()) for i in range(5)]
         img = Image.open(io.BytesIO(tars_motion.sheet(clip)))

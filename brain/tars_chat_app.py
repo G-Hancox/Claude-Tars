@@ -68,6 +68,11 @@ class ChatApp:
             s = dict(self.state)
         s["thinking"] = bool(getattr(self.voice, "thinking", False))
         try:
+            import tars_usage
+            s["usage"] = tars_usage.today()
+        except Exception:  # noqa: BLE001
+            s["usage"] = None
+        try:
             import tars_local
             s["mind"] = tars_local.now_showing()
         except Exception:  # noqa: BLE001
@@ -185,6 +190,16 @@ class ChatApp:
                     self.voice.new_conversation()      # diaries the old one first, if it mattered
                     tars_transcript.write("PC", "Started a fresh conversation.", "event")
                 threading.Thread(target=fresh, daemon=True).start()
+                return {"ok": True}
+            if name == "gaming":
+                import tars_gaming
+                line = tars_gaming.set_on(not tars_gaming.is_on())
+                tars_transcript.write("TARS", line, "said")
+                try:
+                    t.say(line)
+                except TarsError:
+                    pass
+                self.state_at = -1e9
                 return {"ok": True}
             if name == "sleep":
                 t.sleep()

@@ -73,6 +73,11 @@ def pc_checks():
         out.append(_c("teaching his own mind", OK, tars_training.status()))
     except Exception as e:  # noqa: BLE001
         out.append(_c("teaching his own mind", PROBLEM, repr(e)))
+    try:
+        import tars_backup
+        out.append(_c("memory backup", OK, tars_backup.status()))
+    except Exception as e:  # noqa: BLE001
+        out.append(_c("memory backup", PROBLEM, repr(e)))
     # speech to text
     try:
         import faster_whisper  # noqa: F401

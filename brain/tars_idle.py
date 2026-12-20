@@ -185,6 +185,12 @@ class Idle:
         if getattr(self, "by_claude", False) and not what.startswith(("skipped", "dropped")):
             line += " | claude"                  # counts toward Claude's daily share
         line += " | test" if test else ""
+        if not test and not what.startswith(("skipped", "dropped")):
+            try:
+                import tars_usage
+                tars_usage.count("claude" if getattr(self, "by_claude", False) else "local", "idle")
+            except Exception:  # noqa: BLE001
+                pass
         with open(_path("idle-log.txt"), "a", encoding="utf-8") as f:
             f.write(line + "\n")
         print(f"Idle moment: {line}", flush=True)
@@ -399,9 +405,13 @@ class Idle:
         import base64
         pictures, lines = [], []
         try:
-            pictures = [base64.b64encode(self.tars.snapshot()).decode()]
+            jpeg = self.tars.snapshot()
+            pictures = [base64.b64encode(jpeg).decode()]
             lines.append("A picture from your camera, taken just now, is attached: that's what's in "
                          "front of you right now. (You don't need to call look() for it.)")
+            import tars_motion
+            if tars_motion.dark_note(jpeg):
+                lines.append(tars_motion.dark_note(jpeg))
         except Exception as e:  # noqa: BLE001 - asleep, no camera...: go on without it
             lines.append(f"(Your camera didn't give a picture just now: {one_line(str(e), 80)}.)")
         try:

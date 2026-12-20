@@ -108,3 +108,24 @@ def sheet(frames):
     buf = io.BytesIO()
     out.save(buf, "JPEG", quality=80)
     return buf.getvalue()
+
+
+DARK = 22                 # average brightness (0-255) below which a picture shows nothing useful
+
+
+def brightness(jpeg):
+    """Average brightness of a picture, 0-255, or None if it can't be read."""
+    try:
+        data, mean = _pixels(_gray(jpeg))
+        return mean
+    except Exception:  # noqa: BLE001 - no Pillow, or not a picture
+        return None
+
+
+def dark_note(jpeg):
+    """A line to hand him when a picture is too dark to see anything, else ""."""
+    b = brightness(jpeg)
+    if b is not None and b < DARK:
+        return ("This picture is almost black (too dark to see anything, probably the lights are "
+                "off). Don't guess what's there: say it's too dark if it matters.")
+    return ""

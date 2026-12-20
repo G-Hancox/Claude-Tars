@@ -221,7 +221,9 @@ SETTINGS = {"open_chat_on_power_on": True,        # open the chat window when he
             # save questions Claude answers, to teach the local mind later (text only, this PC)
             "save_training": True,
             # speech to text: "small.en" (default), "medium.en" more accurate, "base.en" fastest
-            "whisper_model": "small.en"}
+            "whisper_model": "small.en",
+            # nightly copy of his memory; blank: OneDrive\TARS backups
+            "backup_folder": ""}
 
 
 def load_settings():

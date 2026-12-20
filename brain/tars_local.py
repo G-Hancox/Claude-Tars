@@ -89,7 +89,7 @@ def claims_action(reply):
     return bool(CLAIMS.search(reply or ""))
 
 
-def settings():
+def settings(ignore_gaming=False):
     try:
         import tars_start
         s = tars_start.load_settings()
@@ -98,7 +98,14 @@ def settings():
     on = s.get("local_brain", True) is not False
     if os.environ.get("TARS_LOCAL_BRAIN") in ("0", "1"):     # tests (and G, for a quick switch)
         on = os.environ["TARS_LOCAL_BRAIN"] == "1"
-    return {"on": on,
+    gaming = False
+    if not ignore_gaming:
+        try:
+            import tars_gaming
+            gaming = tars_gaming.is_on()
+        except Exception:  # noqa: BLE001
+            pass
+    return {"on": on and not gaming, "gaming": gaming,
             "model": (s.get("local_model") or "").strip() or DEFAULT_MODEL}
 
 
@@ -140,7 +147,8 @@ def short_name(model):
 
 
 def now_showing():
-    return {"who": NOW["who"], "model": short_name(NOW["model"]), "busy": NOW["busy"]}
+    return {"who": NOW["who"], "model": short_name(NOW["model"]), "busy": NOW["busy"],
+            "gaming": bool(settings().get("gaming"))}
 
 
 class Local:
@@ -290,6 +298,8 @@ class Local:
 
     def status(self):
         cfg = settings()
+        if cfg.get("gaming"):
+            return "off", "gaming mode: off the graphics card, Claude's covering"
         if not cfg["on"]:
             return "off", "switched off in settings (local_brain)"
         if self.last is None:

@@ -234,6 +234,40 @@ class LocalMindTests(unittest.TestCase):
         self.assertEqual(v.turns, 1)
         self.assertEqual(v.last_turn, self.clock.t)
 
+    def test_gaming_mode_hands_the_graphics_card_back(self):
+        import tars_gaming
+        import tars_hearing
+        unloaded = []
+        real = tars_gaming._unload_model
+        tars_gaming._unload_model = lambda: unloaded.append(True)
+        self.addCleanup(setattr, tars_gaming, "_unload_model", real)
+        self.addCleanup(tars_gaming._save, False)
+        v = self.voice([], [ok("Claude here.")])
+        reply, _ = v.local_command("Hey TARS, gaming mode")
+        self.assertEqual(reply, tars_gaming.ON_LINE)
+        self.assertEqual(unloaded, [True])
+        self.assertTrue(tars_gaming.is_on())
+        self.assertFalse(v.local.ready())                          # his own mind steps aside
+        self.assertEqual(v.ask_claude("hello")[0], "Claude here.")
+        self.assertEqual(self.ollama.bodies, [])
+        self.assertFalse(tars_hearing._gpu_ok())                   # speech-to-text off the card
+        self.assertTrue(tars_local.now_showing()["gaming"])
+        self.assertEqual(v.local.status()[0], "off")
+        for said in ("normal mode", "back to normal mode", "gaming mode off", "exit gaming mode"):
+            tars_gaming._save(True)
+            self.assertEqual(v.local_command(said)[0], tars_gaming.OFF_LINE, said)
+            self.assertFalse(tars_gaming.is_on())
+        self.assertTrue(v.local.ready())
+
+    def test_todays_count_of_each_mind(self):
+        import tars_usage
+        tars_usage.FILE = os.path.join(tempfile.mkdtemp(), "usage.json")
+        v = self.voice(["Hi.", "Again."], [ok("Claude.")])
+        v.ask_claude("hello")
+        v.ask_claude("hello again")
+        v.ask_claude("what's the weather")
+        self.assertEqual(tars_usage.today(), {"local": 2, "claude": 1, "saved_pct": 67})
+
     def test_clean_and_escalated(self):
         self.assertEqual(tars_local.clean("<think>hmm</think> Hi."), "Hi.")
         self.assertTrue(tars_local.escalated("[Ask Claude]"))
@@ -249,7 +283,7 @@ class LocalMindTests(unittest.TestCase):
     def test_chat_window_sees_which_mind(self):
         v = self.voice(["Hi."], [ok("Claude.")])
         v.ask_claude("hello")
-        self.assertEqual(tars_local.now_showing(), {"who": "local", "model": "gemma4 12b", "busy": False})
+        self.assertEqual(tars_local.now_showing(), {"who": "local", "model": "gemma4 12b", "busy": False, "gaming": False})
         v.ask_claude("search the news")
         self.assertEqual(tars_local.now_showing()["who"], "claude")
         self.assertFalse(tars_local.now_showing()["busy"])

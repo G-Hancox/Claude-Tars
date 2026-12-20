@@ -107,7 +107,20 @@ def _cuda_dlls():
     return found
 
 
+def release():
+    """Drop the loaded speech model, so the next one loads where it should (gaming mode
+    moves it off the graphics card)."""
+    global _model, _where
+    _model, _where = None, None
+
+
 def _gpu_ok():
+    try:
+        import tars_gaming
+        if tars_gaming.is_on():
+            return False                 # gaming mode: leave the graphics card to the game
+    except Exception:  # noqa: BLE001
+        pass
     _cuda_dlls()
     try:
         import ctranslate2

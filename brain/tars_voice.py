@@ -33,6 +33,7 @@ import threading
 import time
 
 import tars_dream
+import tars_gaming
 import tars_local
 import tars_local_tools
 import tars_training
@@ -301,6 +302,11 @@ class Voice:
         if re.fullmatch(r"((tars|claude) )?(shut ?down|shut yourself down|power off|turn off)( now)?( please)?", t):
             self.shutdown_asked = self.clock()
             return "Shut down? Say yes to confirm.", None
+        if re.fullmatch(r"((switch to|go to|go into|enter|turn on|start) )?(gaming|game|gamer) mode( on)?( please)?", t):
+            return tars_gaming.set_on(True), None
+        if re.fullmatch(r"((switch to|go to|go back to|back to|return to) )?(normal|regular) (mode|operation|operations)( please)?"
+                        r"|(gaming|game) mode off|(turn off|stop|end|exit|leave) (gaming|game) mode( please)?", t):
+            return tars_gaming.set_on(False), None
         if re.fullmatch(r"((tars|claude) )?(stop|stop it|stop moving|freeze|halt|abort)", t):
             self.tars.stop()
             return "Stopping.", None
@@ -645,6 +651,11 @@ class Voice:
         return spoken(reply) or "Hmm.", tars_voices.get("replies")
 
     def remember_turn(self, g, reply, by_claude):
+        try:
+            import tars_usage
+            tars_usage.count("claude" if by_claude else "local")
+        except Exception:  # noqa: BLE001
+            pass
         self.recent = (self.recent + [(g, reply)])[-tars_local.HISTORY_TURNS:]
         self.unseen_by_claude = [] if by_claude else (self.unseen_by_claude + [(g, reply)])[-tars_local.HISTORY_TURNS:]
 
@@ -936,6 +947,8 @@ def main(argv=None):
     voice.dream = tars_dream.Dreamer(voice.dream_ask, log=dream_log)
     import tars_wake_learn
     voice.wake_trainer = tars_wake_learn.Trainer(tars, log=dream_log)
+    import tars_backup
+    voice.backup = tars_backup.Nightly(Tars(tars.url, tars.token, idle=True))   # nightly to OneDrive
     import tars_pilog
     voice.pi_log = tars_pilog.PiLog(Tars(tars.url, tars.token, idle=True))   # Pi's log -> pi.log
     if "--idle-now" in argv:
@@ -1041,6 +1054,10 @@ def run_session(tars, voice, after, stop_when_off=False):
                         voice.wake_trainer.tick(busy=bool(voice.session))   # learn G's "Hey TARS"
                     except Exception as e:  # noqa: BLE001
                         print(f"(wake word learning failed: {e!r})", flush=True)
+                try:
+                    voice.backup.tick(busy=bool(voice.session))   # his memory, off this drive
+                except Exception as e:  # noqa: BLE001
+                    print(f"(memory backup failed: {e!r})", flush=True)
                 try:
                     voice.pi_log.tick()      # copy the Pi's new log lines next to brain.log
                 except Exception as e:  # noqa: BLE001 - a log copy must never stop the brain

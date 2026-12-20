@@ -58,7 +58,9 @@ async def look() -> list:
     This is one still picture: it can't show whether anything is moving. For that, watch()."""
     jpeg = await _call(tars.snapshot)
     status = await _call(tars.status)
-    return [Image(data=jpeg, format="jpeg"), _legs_line(status) +
+    import tars_motion
+    dark = tars_motion.dark_note(jpeg)
+    return [Image(data=jpeg, format="jpeg"), (dark + "\n" if dark else "") + _legs_line(status) +
             "\n(After looking, note what you saw in one line with seen(): what's there, and "
             "anything new or moved, so next time you can tell what's changed.)"]
 
@@ -77,6 +79,9 @@ async def watch(seconds: float = 3.0, frames: int = 6) -> list:
         img = tars_motion.sheet(got)
         heat = tars_motion.motion_map(got)
         motion = tars_motion.summary(got)
+        dark = tars_motion.dark_note(got[-1][1])
+        if dark:
+            motion = dark + " " + motion
     except ImportError:               # no Pillow on this PC: the frames one by one, no motion line
         return [Image(data=j, format="jpeg") for _, j in got] + [
             f"{len(got)} frames over {got[-1][0] - got[0][0]:.1f} s, in order. "

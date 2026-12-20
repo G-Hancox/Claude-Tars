@@ -8,3 +8,5 @@ import tempfile  # noqa: E402
 # Training examples from tests go in a throwaway folder, never the real one.
 os.environ["TARS_TRAINING_DIR"] = tempfile.mkdtemp()
 os.environ["TARS_HEARING_FILE"] = os.path.join(tempfile.mkdtemp(), "hearing.json")
+os.environ["TARS_GAMING_FILE"] = os.path.join(tempfile.mkdtemp(), "gaming.json")
+os.environ["TARS_USAGE_FILE"] = os.path.join(tempfile.mkdtemp(), "usage.json")

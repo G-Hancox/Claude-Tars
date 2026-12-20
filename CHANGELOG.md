@@ -4,6 +4,23 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.16.0 (2026-12-20)
+
+- **Gaming mode**: "Hey TARS, gaming mode" or the chat window's button. His own mind is
+  unloaded from the graphics card at once, speech-to-text moves to the processor, and Claude
+  answers everything (idle moments limited to Claude's daily share). "Normal mode" (or "gaming
+  mode off", or the button again) brings it back. Remembered across restarts. The MIND line
+  shows "CLAUDE · gaming mode".
+- **Nightly memory backup** to OneDrive: `OneDrive\TARS backups\tars-memory-DATE.zip` after
+  3 AM, last 14 kept. Notebook, diary and archive, lessons, wondering list, seen notes,
+  fillers, voices, hearing fixes, idle settings and log, settings, transcripts, training
+  examples, the notebook backups, and from the Pi his pronunciations, levels and speeds. Not
+  logs or sound clips. "backup_folder" in settings.json to put it elsewhere. In the self-check.
+- **Too dark to see**: a picture that's almost black (lights off) comes with a note saying so,
+  in looks, idle moments and clips, so he says it's dark instead of guessing.
+- **TODAY** in the chat window: answers and idle moments by his own mind vs Claude today
+  (hover for the share that was free). Kept in `.claude_tars\usage.json`.
+
 ## 0.15.1 (2026-12-20)
 
 - Senses first, always: every idle moment on his own mind starts with a fresh picture taken
