@@ -5,6 +5,7 @@
   GET  /moves         the moves TARS knows, with a line about each
   GET  /stream.mjpg   live video (MJPEG)
   GET  /snapshot.jpg  take a picture now (the camera is off until one's wanted)
+  GET  /log          his recent log lines: ?after=<last id seen> -> {"lines": [[id, text]], "last", "started"}
   GET  /pronounce     words he says differently; POST {"word", "say_as"} ("" = say it plainly)
   GET  /clip          a short clip: ?seconds=3&frames=6 -> {"frames": [{"t", "jpeg" (base64)}]}
   GET  /last.jpg      the last picture taken, without taking a new one
@@ -217,6 +218,14 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                                  "personal": personal.meta if personal else None})
             elif path == "/mood_speeds":
                 self._send(200, mood_speeds.get() if mood_speeds else {})
+            elif path == "/log":
+                from urllib.parse import parse_qs, urlparse
+                from . import logbuf
+                try:
+                    after = int(parse_qs(urlparse(self.path).query).get("after", ["0"])[0])
+                except ValueError:
+                    after = 0
+                self._send(200, logbuf.BUFFER.after(after))
             elif path == "/pronounce":
                 self._send(200, pronounce.get() if pronounce else {})
             elif path == "/wake_voice":

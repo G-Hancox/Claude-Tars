@@ -934,6 +934,8 @@ def main(argv=None):
     voice.dream = tars_dream.Dreamer(voice.dream_ask, log=dream_log)
     import tars_wake_learn
     voice.wake_trainer = tars_wake_learn.Trainer(tars, log=dream_log)
+    import tars_pilog
+    voice.pi_log = tars_pilog.PiLog(Tars(tars.url, tars.token, idle=True))   # Pi's log -> pi.log
     if "--idle-now" in argv:
         # Test mode: one idle moment right now, whatever the timer, quiet hours, daily cap or
         # on/off switch say. It still won't interrupt him if he's listening, talking or moving.
@@ -1037,6 +1039,10 @@ def run_session(tars, voice, after, stop_when_off=False):
                         voice.wake_trainer.tick(busy=bool(voice.session))   # learn G's "Hey TARS"
                     except Exception as e:  # noqa: BLE001
                         print(f"(wake word learning failed: {e!r})", flush=True)
+                try:
+                    voice.pi_log.tick()      # copy the Pi's new log lines next to brain.log
+                except Exception as e:  # noqa: BLE001 - a log copy must never stop the brain
+                    print(f"(copying the Pi's log failed: {e!r})", flush=True)
                 continue
             after = num
             if kind == "wav":

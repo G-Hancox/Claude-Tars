@@ -1063,6 +1063,35 @@ class WatcherTests(unittest.TestCase):
             cam.close()
 
 
+class LogBufferTests(unittest.TestCase):
+    def test_lines_are_numbered_and_fetched_after_an_id(self):
+        import io
+        from tars import logbuf
+        buf = logbuf.LogBuffer(max_lines=3, clock=lambda: 0)
+        tee = logbuf._Tee(io.StringIO(), buf)
+        tee.write("one\ntw")
+        tee.write("o\n\nthree\nfour\n")              # blank lines skipped, last 3 kept
+        got = buf.after(0)
+        self.assertEqual([t.split("  ", 1)[1] for _, t in got["lines"]], ["two", "three", "four"])
+        self.assertEqual(got["last"], 4)
+        self.assertEqual([i for i, _ in buf.after(3)["lines"]], [4])
+
+    def test_log_endpoint(self):
+        from tars import logbuf
+        logbuf.BUFFER.add("hello from the Pi")
+        legs = Legs(MockPCA9685(), Config(positions_file=""))
+        server = make_server(legs, "127.0.0.1", 0, cfg=Config())
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            url = f"http://127.0.0.1:{server.server_address[1]}/log?after=0"
+            with urllib.request.urlopen(url, timeout=5) as r:
+                got = json.loads(r.read())
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertTrue(any("hello from the Pi" in t for _, t in got["lines"]))
+
+
 class ClipTests(unittest.TestCase):
     def test_a_clip_is_frames_spread_over_time(self):
         from tars.camera import OnDemandCamera

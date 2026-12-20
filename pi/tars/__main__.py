@@ -30,6 +30,8 @@ def optional(name, factory):
 
 
 def main():
+    from . import logbuf
+    logbuf.install()                     # keep recent lines for the PC to copy (GET /log)
     ap = argparse.ArgumentParser(description="Claude TARS server")
     ap.add_argument("--config", help="JSON file with setting overrides")
     ap.add_argument("--port", type=int)

@@ -4,6 +4,14 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.14.0 (2026-12-20)
+
+- The Pi's log is copied onto the PC for bug checks: `.claude_tars\pi.log`, next to
+  brain.log. The Pi keeps its last 5000 printed lines in memory (warnings and crash
+  tracebacks included, still in its own journal as before); every 30 seconds the PC fetches
+  the new ones and appends them. Pi restarts are marked in the file. Kept to ~5 MB, then
+  rolled over to pi.log.1. Pi: GET /log?after=<id>.
+
 ## 0.13.1 (2026-12-20)
 
 Fixes from a full bug sweep (static checks, both test suites, and G's live logs):
