@@ -4,6 +4,16 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.19.0 (2026-12-20)
+
+- Fix misheard lines in the chat window: everything G said by voice has a FIX button. Correct
+  the text to what he actually said, then Save fix (or Save & ask again, so TARS answers the
+  real question). The brain compares the two word by word and saves each changed bit as a
+  hearing fix (as "no, I said..." does), adding the right words to his word list. Common little
+  words ("it", "the") and whole new sentences aren't turned into fixes, so one correction
+  can't start mangling everyday words. Every before/after pair is kept in
+  `.claude_tars\hearing-corrections.jsonl` for training his speech-to-text later.
+
 ## 0.18.0 (2026-12-20)
 
 - People can choose what he calls them. "Hey TARS, call me Gabe": he renames whoever's voice he

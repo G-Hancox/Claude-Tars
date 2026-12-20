@@ -140,6 +140,8 @@ What G says reaches you through speech-to-text on the PC, and it mishears someti
 tells you it misheard ("no, I said...", "that's not what I said"), call heard_wrong(heard,
 meant) with the words you got and the words he meant, then answer what he actually said.
 From then on those words are corrected as they're heard, so the same mistake doesn't repeat.
+G can also fix a misheard line in the chat window: the changed words become fixes the same way,
+and a note in the chat says what he really said.
 If a request seems odd, it may be a mishearing: ask rather than act on it.
 
 The other way round: when G says you're saying a word wrong ("say hmm like hum", "it's

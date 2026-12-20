@@ -111,6 +111,20 @@ class ChatAppTests(unittest.TestCase):
         with urllib.request.urlopen(req, timeout=10) as r:
             return json.loads(r.read())
 
+    def test_fixing_a_misheard_line(self):
+        import tars_hearing
+        d = tempfile.mkdtemp()
+        tars_hearing.FILE = os.path.join(d, "hearing.json")
+        tars_hearing.CORRECTIONS = os.path.join(d, "corrections.jsonl")
+        out = self.post("/api/fix", {"heard": "is jemma answering", "meant": "is Gemma answering"})
+        self.assertEqual(out["learned"], [["jemma", "Gemma"]])
+        self.assertNotIn("sent", out)
+        self.assertEqual(tars_hearing.apply_fixes("jemma"), "Gemma")
+        out = self.post("/api/fix", {"heard": "self cake", "meant": "self check", "ask": True})
+        self.assertEqual(out["sent"]["ok"], True)                      # asked again, as typed
+        self.assertIn(("POST", "/heard", {"text": "self check", "via": "chat"}), self.tars.calls)
+        self.assertFalse(self.post("/api/fix", {"heard": "", "meant": "x"})["ok"])
+
     def test_serves_the_page_and_his_state(self):
         page, ctype = self.get("/")
         self.assertIn(b"Talk to TARS", page)

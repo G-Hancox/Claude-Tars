@@ -78,6 +78,10 @@ font:14px var(--sans);padding:11px 14px;outline:none}
 .view .none{position:absolute;inset:0;display:grid;place-items:center;font:11px var(--mono);letter-spacing:.12em;color:var(--faint)}
 .lab{font:10px var(--mono);color:var(--faint);margin-left:6px}
 .msg .via{color:var(--faint)}
+.fixbtn{float:right;margin-left:10px;padding:0 7px;font:10px/18px var(--mono);letter-spacing:.1em;opacity:.55}
+.msg:hover .fixbtn,.fixbtn:focus{opacity:1}
+.fixta{display:block;width:100%;min-height:54px;margin-top:2px;font:inherit;color:inherit;background:transparent;border:1px solid var(--amber);border-radius:3px;padding:6px 8px;resize:vertical}
+.fixrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.fixrow button{padding:4px 10px;font-size:11px}
 .confirm{position:absolute;inset:0;background:rgba(6,7,9,.92);display:grid;place-items:center;border-radius:6px;padding:14px;text-align:center}
 .confirm p{margin:0 0 12px;font:12px var(--mono);letter-spacing:.08em}
 .danger{border-color:#e2554a;color:#ff8a80}.danger:hover{border-color:#ff8a80;color:#ffb3ab}
@@ -182,10 +186,30 @@ function add(it){
   else{const mine=it.who!=="TARS";d=el("div","msg "+(mine?"g":"t"));
     const s=el("small",null,(mine?"YOU":"TARS")+" · "+fmt(it.time));
     const v=VIA[it.label]??it.label; if(v)s.append(el("span","via"," · "+v.toUpperCase()));
-    d.append(s,document.createTextNode(it.text));}
+    const txt=document.createTextNode(it.text); d.append(s,txt);
+    if(mine&&it.label==="voice"){const b=el("button","fixbtn","FIX");b.title="Heard wrong? Correct it, and he learns the words";
+      b.onclick=()=>fixer(d,txt,it.text);s.append(b);}}
   if(typing&&typing.parentNode)log.insertBefore(d,typing);else log.append(d);
   if(stick)log.scrollTop=log.scrollHeight;
   if(it.who==="TARS"&&pending&&!st.thinking&&Date.now()-pending>1500&&!d.classList.contains("fill")){pending=0;sawThinking=false;showTyping();}
+}
+function fixer(d,txt,heard){   // correct a line he heard wrong; the brain learns the changed words
+  if(d.querySelector(".fixta"))return;
+  const ta=el("textarea","fixta"),row=el("div","fixrow");ta.value=heard;ta.setAttribute("aria-label","What you actually said");
+  const sv=el("button",null,"Save fix"),ag=el("button","send","Save & ask again"),cn=el("button",null,"Cancel");
+  row.append(sv,ag,cn);txt.replaceWith(ta);d.append(row);ta.focus();
+  const cancel=()=>{ta.replaceWith(txt);row.remove()};
+  const done=async ask=>{const meant=ta.value.trim().replace(/\s+/g," ");
+    if(!meant||meant===heard){cancel();return}
+    sv.disabled=ag.disabled=true;
+    try{const j=await post("/api/fix",{heard,meant,ask});
+      if(!j.ok){err(j.error);sv.disabled=ag.disabled=false;return}
+      ta.replaceWith(document.createTextNode(meant));row.remove();d.querySelector(".fixbtn")?.remove();
+      d.querySelector("small").append(el("span","via"," · FIXED"));err("");
+      if(ask){pending=Date.now();showTyping()}}
+    catch(e){err("Couldn't save the fix. Is the brain running?");sv.disabled=ag.disabled=false}};
+  sv.onclick=()=>done(false);ag.onclick=()=>done(true);cn.onclick=cancel;
+  ta.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();done(false)}if(e.key==="Escape")cancel()};
 }
 async function poll(){
   for(;;){

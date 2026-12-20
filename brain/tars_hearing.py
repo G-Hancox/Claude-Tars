@@ -53,6 +53,57 @@ def add_fix(heard, meant):
     return f'Got it: "{heard}" means "{meant}". I\'ll hear it right from now on.'
 
 
+# Words too common to turn into a standing fix: "it" heard for "Gemma" once mustn't make
+# every "it" from then on into "Gemma". Those corrections are still kept for training.
+COMMON = set("""a an the and or but if so to of in on at by for with from up down out over is
+are was were be been am do does did have has had i you he she it we they me him her us them
+my your his its our their this that these those there here what who how why when where not
+no yes ok okay oh uh um hmm can could will would should shall may might must just""".split())
+CORRECTIONS = os.environ.get("TARS_HEARING_CORRECTIONS",
+                             os.path.join(os.path.dirname(FILE), "hearing-corrections.jsonl"))
+
+
+def _words(text):
+    return re.findall(r"[A-Za-z0-9']+", text or "")
+
+
+def learn_from_correction(heard, meant, now=None):
+    """G corrected a line the chat window showed: work out which words were misheard and save
+    each as a fix (as heard_wrong does), and keep the whole pair for training speech-to-text
+    later. Returns the fixes made, as [(heard, meant)]."""
+    import datetime as dt
+    import difflib
+    heard, meant = " ".join((heard or "").split()), " ".join((meant or "").split())
+    if not heard or not meant or heard == meant:
+        return []
+    try:
+        os.makedirs(os.path.dirname(CORRECTIONS), exist_ok=True)
+        with open(CORRECTIONS, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"at": (now or dt.datetime.now()).isoformat(timespec="seconds"),
+                                "heard": heard, "meant": meant}, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+    a, b = _words(heard), _words(meant)
+    sm = difflib.SequenceMatcher(None, [w.lower() for w in a], [w.lower() for w in b])
+    if sm.ratio() < 0.3:
+        return []                              # a different sentence, not a mishearing: keep the pair only
+    made = []
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op != "replace":
+            continue
+        h, m = " ".join(a[i1:i2]), " ".join(b[j1:j2])
+        if not (1 <= i2 - i1 <= 4 and 1 <= j2 - j1 <= 5):
+            continue
+        if i2 - i1 == 1 and (a[i1].lower() in COMMON or len(a[i1]) < 3):
+            continue
+        try:
+            add_fix(h, m)
+            made.append((h, m))
+        except ValueError:
+            pass
+    return made
+
+
 def fixes():
     return _load()["fixes"]
 

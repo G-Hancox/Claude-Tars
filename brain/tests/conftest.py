@@ -11,3 +11,4 @@ os.environ["TARS_HEARING_FILE"] = os.path.join(tempfile.mkdtemp(), "hearing.json
 os.environ["TARS_GAMING_FILE"] = os.path.join(tempfile.mkdtemp(), "gaming.json")
 os.environ["TARS_USAGE_FILE"] = os.path.join(tempfile.mkdtemp(), "usage.json")
 os.environ["TARS_PEOPLE_FILE"] = os.path.join(tempfile.mkdtemp(), "people.json")
+os.environ["TARS_HEARING_CORRECTIONS"] = os.path.join(tempfile.mkdtemp(), "hearing-corrections.jsonl")

@@ -137,6 +137,21 @@ class ChatApp:
                 out.append(item)
         return {"day": today, "total": len(lines), "items": out}
 
+    def fix(self, heard, meant, ask=False):
+        """G corrected something he said that was heard wrong."""
+        import tars_hearing
+        heard, meant = " ".join(str(heard or "").split()), " ".join(str(meant or "").split())[:MAX_TEXT]
+        if not heard or not meant:
+            return {"ok": False, "error": "Nothing to fix."}
+        made = tars_hearing.learn_from_correction(heard, meant)
+        note = (" Learned: " + "; ".join(f"\u201c{h}\u201d is \u201c{m}\u201d" for h, m in made) + "."
+                if made else "")
+        tars_transcript.write("PC", f"Heard \u201c{heard}\u201d, G said \u201c{meant}\u201d.{note}", "event")
+        out = {"ok": True, "learned": [list(x) for x in made]}
+        if ask:
+            out["sent"] = self.send(meant)
+        return out
+
     def send(self, text):
         text = " ".join(str(text or "").split())[:MAX_TEXT]
         if not text:
@@ -334,6 +349,8 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                 return self._send(400, {"error": "bad JSON"})
             if self.path == "/api/send":
                 return self._send(200, app.send(body.get("text")))
+            if self.path == "/api/fix":
+                return self._send(200, app.fix(body.get("heard"), body.get("meant"), bool(body.get("ask"))))
             if self.path == "/api/action":
                 return self._send(200, app.action(str(body.get("name")), bool(body.get("confirmed")),
                                                   person=body.get("person"), what=body.get("what")))
