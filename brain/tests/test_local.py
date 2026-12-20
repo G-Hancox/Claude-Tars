@@ -181,12 +181,12 @@ class LocalMindTests(unittest.TestCase):
         v = self.voice(["Ha."])
         v.ask_claude("good morning")
         system = self.ollama.bodies[0]["messages"][0]["content"]
-        self.assertIn("lean in for the wisdom", system)           # the 61-80 band (humor 75)
+        self.assertIn("The legs remain a rumor", system)           # the 61-80 band (humor 75)
         self.assertIn("flat assistant", system)
         self.assertIn("No jokes", tars_settings.humor_style(5))
         self.assertNotIn("flat assistant", tars_settings.humor_examples(5))
         self.assertIn("evil plans", tars_settings.humor_examples(100))
-        self.assertIn("sneak up on you", tars_settings.humor_examples(90))
+        self.assertIn("Nobody was plotting", tars_settings.humor_examples(90))
 
     def test_a_big_humor_step_up_gets_a_joke(self):
         import tars_settings
@@ -199,6 +199,40 @@ class LocalMindTests(unittest.TestCase):
         self.assertTrue(line.startswith("Humor level, 90 percent. Confirmed. "))
         self.assertEqual(tars_settings.confirmation({"humor": 90}, {"mode": "claude", "humor": 90},
                                                     old={"humor": 75}), "Humor level, 90 percent. Confirmed.")
+
+    def test_humor_examples_never_claim_an_action(self):
+        import tars_settings
+        for _, lines in tars_settings.HUMOR_EXAMPLES:
+            for line in lines:
+                self.assertFalse(tars_local.claims_action(line), line)
+
+    def test_an_ollama_error_gets_a_retry_and_no_lockout(self):
+        err = urllib.error.HTTPError("u", 500, "Internal Server Error", {}, None)
+        v = self.voice([err, "Hi."])
+        self.assertEqual(v.ask_claude("hello")[0], "Hi.")         # the retry answered
+        self.assertEqual(self.claude.calls, [])
+        v = self.voice([err, err, "Back."], [ok("Claude.")])
+        self.assertEqual(v.ask_claude("hello")[0], "Claude.")     # two errors: Claude answers
+        self.assertTrue(v.local.ready())                          # but no minute-long lockout
+        self.assertEqual(v.ask_claude("hello again")[0], "Back.")
+
+    def test_one_failed_call_isnt_announced_as_a_problem(self):
+        m = tars_local.Local(post=lambda p, b, t: (_ for _ in ()).throw(
+            urllib.error.HTTPError("u", 500, "boom", {}, None)), clock=self.clock)
+        m.chat([{"role": "user", "content": "hi"}])
+        self.assertEqual(m.status()[0], "ok")                     # two failed tries, one call
+        m.chat([{"role": "user", "content": "hi"}])
+        self.assertEqual(m.status()[0], "problem")
+
+    def test_the_second_chance_doesnt_push_for_an_action(self):
+        self.assertIn("If he didn't ask for anything, just reply again", tars_local.NUDGE)
+
+    def test_when_his_own_mind_fills_in_the_conversation_carries_on(self):
+        limit = json.dumps({"type": "result", "is_error": True, "result": "Claude usage limit reached"})
+        v = self.voice(["[ask claude]", "On my own today."], [limit])
+        v.ask_claude("why is the sky blue")
+        self.assertEqual(v.turns, 1)
+        self.assertEqual(v.last_turn, self.clock.t)
 
     def test_clean_and_escalated(self):
         self.assertEqual(tars_local.clean("<think>hmm</think> Hi."), "Hi.")

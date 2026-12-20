@@ -609,7 +609,6 @@ class Voice:
         finally:
             self.thinking = False
             self.fillers.stop()
-        self.local_used = used
         if problem:
             print(f"(local mind: {problem}; asking Claude)", flush=True)
             return None
@@ -637,6 +636,8 @@ class Voice:
         if err or tars_local.escalated(reply):
             return None
         print(f"(Claude failed: {problem[:80]}; answered by the local mind)", flush=True)
+        self.last_turn = self.clock()
+        self.turns += 1
         self.remember_turn(text, reply, by_claude=False)
         reply, _ = split_emotion(reply)
         return spoken(reply) or "Hmm.", tars_voices.get("replies")

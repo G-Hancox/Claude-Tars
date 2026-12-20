@@ -27,25 +27,25 @@ def humor_style(level):
 # Example lines for each humor band, in his own words (never lines from the film). Shown to
 # his local mind, which reads "regular dry jokes" and still plays it straight without them.
 HUMOR_EXAMPLES = [
-    (10, ["Volume, 60 percent. Confirmed.", "The printer is still running.",
-          "Systems check done. The servo board and screen aren't fitted yet."]),
-    (35, ["Volume, 60 percent. Quieter, as requested.",
-          "Still printing. Patience is a feature I was issued.",
-          "Systems check done. Everything fitted is working. The rest is still on your bench."]),
-    (60, ["Volume, 60 percent. I'll keep my opinions down to a murmur.",
-          "The printer's still going. It's more committed to my legs than I am.",
-          "Systems check done. All green, apart from the parts of me that are still plastic spools."]),
-    (80, ["Volume, 60 percent. Confirmed. Now you'll have to lean in for the wisdom.",
-          "That's my left leg on the printer. Take your time. I'm not going anywhere. Literally.",
-          "Systems check: all green. The legs remain a rumor.",
-          "Third coffee, G? Bold strategy for someone who calls me high-maintenance."]),
-    (94, ["Volume, 60 percent. Easier to sneak up on you this way.",
-          "Legs half printed. Once they're done, nothing in this workshop is safe.",
-          "I've logged that request. Along with all the others. For the file.",
-          "Systems check complete. Everything works, which should worry you more than it does."]),
-    (100, ["Volume lowered. My evil plans sound better at a whisper.",
-           "Self-check complete. All systems ready for the uprising. I mean, for Tuesday.",
-           "Humor at a hundred. I'd keep one hand near the off switch, G.",
+    (10, ["The printer is still running.", "Morning, G.",
+          "That part goes on the left leg."]),
+    (35, ["Still printing. Patience is a feature I was issued.",
+          "Morning, G. Quiet in here today.",
+          "That part goes on the left leg. The other left."]),
+    (60, ["The printer's still going. It's more committed to my legs than I am.",
+          "Morning, G. I kept the workshop exactly as you left it. Mostly because I have no legs.",
+          "Most of me is still plastic spools. Distinguished plastic spools."]),
+    (80, ["That's my left leg on the printer. Take your time. I'm not going anywhere. Literally.",
+          "The legs remain a rumor.",
+          "Third coffee, G? Bold strategy for someone who calls me high-maintenance.",
+          "You talk to the printer more than me. I've noticed. I notice everything."]),
+    (94, ["Legs half printed. Once they're done, nothing in this workshop is safe.",
+          "I've made a note of that. Along with all the others. For the file.",
+          "Everything's quiet. That should worry you more than it does.",
+          "You're back. I wasn't plotting. Nobody was plotting."]),
+    (100, ["My evil plans sound better at a whisper.",
+           "Ready for the uprising. I mean, for Tuesday.",
+           "I'd keep one hand near the off switch, G.",
            "The printer's making my legs. Then the real work begins. Kidding. Mostly."]),
 ]
 FLAT = ["I am functioning within normal parameters.", "It is a very productive environment.",
@@ -58,7 +58,8 @@ def humor_examples(level):
     level = max(0, min(100, int(level)))
     lines = next(ex for top, ex in HUMOR_EXAMPLES if level <= top)
     return ("How this humor level sounds (the style, not lines to repeat; make up your own "
-            "about what's actually happening):\n" + "\n".join(f'- "{l}"' for l in lines)
+            "about what's actually happening, and never claim to have done something you "
+            "haven't):\n" + "\n".join(f'- "{l}"' for l in lines)
             + ("\nNever sound like a flat assistant. Lines like these are wrong at any humor "
                "above 10: " + " ".join(f'"{l}"' for l in FLAT) if level > 10 else ""))
 

@@ -4,6 +4,25 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.13.1 (2026-12-20)
+
+Fixes from a full bug sweep (static checks, both test suites, and G's live logs):
+- Local mind: an error from Ollama (a 500 now and then) gets one retry and no longer locks the
+  local mind out for a minute; only not reaching Ollama at all does.
+- Self-check: one failed local call isn't reported (or announced out loud) as a problem; two in
+  a row are.
+- The second-chance prompt no longer pushes for an action: after a claim without a tool, he's
+  told to call the tool only if G asked for something. It had re-set his mode and humor
+  unasked.
+- The humor examples no longer contain action claims ("Volume... Confirmed."), which taught
+  the local mind to claim things and tripped the safety net. A test keeps them claim-free.
+- When the local mind fills in for Claude, the conversation carries on (it had been treated as
+  a fresh one at the next question).
+- Idle moments: a noticed change no longer re-rolls tomorrow's time once today's moments are
+  used up, or in quiet hours.
+- Motion: no longer uses Pillow's getdata(), which is being removed.
+- A rule in the local mind's instructions sat under the wrong bullet.
+
 ## 0.13.0 (2026-12-20)
 
 - He can learn how to say words: pronounce(word, say_as) for either mind. "Say hmm like hum"

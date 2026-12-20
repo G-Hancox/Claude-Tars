@@ -19,7 +19,7 @@ def _gray(jpeg):
 
 
 def _pixels(img):
-    data = list(img.getdata())
+    data = list(img.tobytes())          # one byte a pixel ("L"); getdata() is deprecated
     return data, sum(data) / len(data)
 
 

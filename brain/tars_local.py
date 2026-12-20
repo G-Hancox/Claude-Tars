@@ -25,9 +25,12 @@ CHAT_TIMEOUT_S = 60
 NIGHT_TIMEOUT_S = 600
 RETRY_AFTER_S = 60          # Ollama not answering: try again after this long
 HISTORY_TURNS = 8           # how many recent exchanges the local mind sees
-MAX_TOOL_ROUNDS = 4
-NUDGE = ("You said that without calling a tool, so nothing actually changed or was checked. "
-         "Call the tool now, then reply. If you can't, reply with exactly " + "[ask claude]" + ".")         # tool calls in a row before giving up and asking Claude
+MAX_TOOL_ROUNDS = 4         # tool calls in a row before giving up and asking Claude
+FAILS_BEFORE_PROBLEM = 2    # failed calls in a row before the self-check calls it a problem
+NUDGE = ("Your last reply said you did, changed, checked or saw something, but you didn't "
+         "call a tool, so nothing happened. If G asked you to change or check something, call "
+         "the tool for it now, then reply. If he didn't ask for anything, just reply again "
+         "without saying you did anything. If you can't do it, reply with exactly [ask claude].")
 
 # What always goes straight to Claude, without asking the local model first: things that
 # need the web, the camera, the legs, or writing to his memory.
@@ -48,7 +51,7 @@ You are TARS's own local mind, answering on G's PC. Claude is your bigger mind.
 - When G says you misheard him ("no, I said..."), call heard_wrong(heard, meant) first.
 - When G says you're saying a word wrong ("say hmm like hum"), call pronounce(word, say_as),
   then say the word once so he can hear it.
-  When a tool gives you a confirmation line, say that line.
+- When a tool gives you a confirmation line, say that line.
 - Speeds: your overall speaking speed is levels(speed=...). A mood's own speed ("neutral
   speed", "joy speed") is voice(mood="neutral", speed=...). A part's own speed (replies,
   fillers, the "Yes?" after Hey TARS) is voice(part="replies", speed=...). speed=0 clears
@@ -147,6 +150,7 @@ class Local:
         self.clock = clock
         self.down_until = 0.0
         self.last = None            # {"ok", "model", "total_s", "problem"} for the self-check
+        self.fails = 0              # failed calls in a row
 
     def _post(self, path, body, timeout):
         req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(),
@@ -169,18 +173,12 @@ class Local:
                 "messages": ([{"role": "system", "content": system}] if system else []) + messages,
                 "options": {"num_ctx": 16384}}
         t0 = self.clock()
-        mark("local", model, True)
-        try:
-            out = self.post("/api/chat", body, timeout)
-            reply = clean((out.get("message") or {}).get("content", ""))
-            mark("local", model, False)
-        except (urllib.error.URLError, OSError, ValueError) as e:
-            mark("local", model, False)
-            self.down_until = self.clock() + RETRY_AFTER_S
-            self.last = {"ok": False, "model": model, "problem": str(e)[:200]}
-            return None, f"Ollama: {e}"
+        out = self._call_chat(body, timeout, model)
+        if isinstance(out, str):
+            return None, out
+        reply = clean((out.get("message") or {}).get("content", ""))
         total = round(self.clock() - t0, 1)
-        self.last = {"ok": True, "model": model, "total_s": total}
+        self._ok(model, total)
         print(f"[timing] local {model}: {total} s", flush=True)
         return reply, None
 
@@ -238,22 +236,47 @@ class Local:
         if tools:
             body["tools"] = tools
         t0 = self.clock()
-        mark("local", model, True)
-        try:
-            out = self.post("/api/chat", body, timeout)
-        except (urllib.error.URLError, OSError, ValueError) as e:
-            mark("local", model, False)
-            self.down_until = self.clock() + RETRY_AFTER_S
-            self.last = {"ok": False, "model": model, "problem": str(e)[:200]}
-            return None, f"Ollama: {e}"
-        mark("local", model, False)
-        if out.get("error"):
-            self.last = {"ok": False, "model": model, "problem": str(out["error"])[:200]}
-            return None, f"Ollama: {out['error']}"
+        out = self._call_chat(body, timeout, model)
+        if isinstance(out, str):
+            return None, out
         total = round(self.clock() - t0, 1)
-        self.last = {"ok": True, "model": model, "total_s": total}
+        self._ok(model, total)
         print(f"[timing] local {model}: {total} s", flush=True)
         return out.get("message") or {}, None
+
+    def _call_chat(self, body, timeout, model):
+        """POST /api/chat. The reply dict, or a string saying what went wrong. Ollama
+        answering with an error (a 500 now and then) gets one more try and no lockout; only
+        not being able to reach it at all locks it out for a minute."""
+        mark("local", model, True)
+        try:
+            for attempt in (1, 2):
+                try:
+                    out = self.post("/api/chat", body, timeout)
+                except urllib.error.HTTPError as e:
+                    out = {"error": f"HTTP Error {e.code}: {e.reason}"}
+                except (urllib.error.URLError, OSError) as e:
+                    self.down_until = self.clock() + RETRY_AFTER_S
+                    self._failed(model, str(e))
+                    return f"Ollama: {e}"
+                except ValueError as e:
+                    out = {"error": f"unreadable reply ({e})"}
+                if not out.get("error"):
+                    return out
+                print(f"(local mind: Ollama said {str(out['error'])[:120]}"
+                      f"{'; trying once more' if attempt == 1 else ''})", flush=True)
+            self._failed(model, str(out["error"]))
+            return f"Ollama: {out['error']}"
+        finally:
+            mark("local", model, False)
+
+    def _ok(self, model, total):
+        self.fails = 0
+        self.last = {"ok": True, "model": model, "total_s": total}
+
+    def _failed(self, model, problem):
+        self.fails = getattr(self, "fails", 0) + 1
+        self.last = {"ok": False, "model": model, "problem": problem[:200]}
 
     def ask(self, prompt, system="", history=(), think=False, timeout=CHAT_TIMEOUT_S):
         msgs = []
@@ -277,7 +300,9 @@ class Local:
             return "ok", f"{cfg['model']} ready, no calls yet"
         if self.last["ok"]:
             return "ok", f"{self.last['model']}, last answer {self.last['total_s']} s"
-        return "problem", f"last call failed: {self.last['problem']}"
+        if self.fails < FAILS_BEFORE_PROBLEM:          # one hiccup isn't worth announcing
+            return "ok", f"working (one call just failed: {self.last['problem'][:80]})"
+        return "problem", f"last {self.fails} calls failed: {self.last['problem']}"
 
     def _tags(self):
         with urllib.request.urlopen(self.url + "/api/tags", timeout=5) as r:

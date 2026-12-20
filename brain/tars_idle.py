@@ -257,7 +257,8 @@ class Idle:
             return None
         now = self.now()
         self.reason = None
-        if now < self.next_at and self.noticed_change(now):
+        if now < self.next_at and not in_quiet_hours(now, s) \
+                and self.done_today() < s["max_per_day"] and self.noticed_change(now):
             self.next_at, self.reason = now, "change"   # his eyes caught something: wake now
         if now < self.next_at:
             return None

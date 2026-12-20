@@ -334,6 +334,26 @@ class NoticedChangeTests(unittest.TestCase):
         self.assertFalse(idle.noticed_change(now + dt.timedelta(minutes=5)))   # too soon after a moment
 
 
+    def test_a_change_doesnt_reshuffle_tomorrow_once_todays_are_used_up(self):
+        t = FakeTars()
+        now = dt.datetime(2026, 12, 17, 14, 0)
+        idle = tars_idle.Idle(t, voice=None, now=lambda: now)
+        idle.was_enabled = True
+        idle.settings = dict(tars_idle.DEFAULTS)
+        tomorrow = dt.datetime(2026, 12, 18, 9, 30)
+        idle.next_at = tomorrow
+        idle.done_today = lambda: 99                       # today's moments all used
+        idle.noticed_change = lambda when: self.fail("shouldn't even look for changes")
+        orig = tars_idle.load_settings
+        tars_idle.load_settings = lambda: dict(tars_idle.DEFAULTS)
+        try:
+            for _ in range(3):
+                self.assertIsNone(idle.tick())
+        finally:
+            tars_idle.load_settings = orig
+        self.assertEqual(idle.next_at, tomorrow)            # left alone, not re-rolled
+
+
 class ScheduleSurvivesRestartTests(unittest.TestCase):
     def test_a_restart_doesnt_start_the_wait_over(self):
         import tempfile
