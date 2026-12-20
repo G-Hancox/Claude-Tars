@@ -4,6 +4,14 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.9.0 (2026-12-20)
+
+- watch(): TARS can take a short clip, 2 to 8 frames over up to 10 seconds, so he can tell
+  whether something is moving (a single look() is a still, and he'd assumed nothing moved).
+  He gets the frames side by side, numbered in order, plus a line on how much of the view
+  changed between each pair and where (left, middle, right). The last frame becomes his
+  last picture in the chat window. Pi: new GET /clip. Nothing is saved.
+
 ## 0.8.1 (2026-12-20)
 
 - The chat window shows which mind is answering: a MIND line in Telemetry ("OWN MIND ·

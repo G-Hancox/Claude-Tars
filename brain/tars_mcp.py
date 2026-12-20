@@ -54,12 +54,36 @@ def _legs_line(status):
 @mcp.tool()
 async def look() -> list:
     """See through TARS's camera right now (it faces forward from the front of the body).
-    To look somewhere else, turn TARS with move("turn_left") or move("turn_right")."""
+    To look somewhere else, turn TARS with move("turn_left") or move("turn_right").
+    This is one still picture: it can't show whether anything is moving. For that, watch()."""
     jpeg = await _call(tars.snapshot)
     status = await _call(tars.status)
     return [Image(data=jpeg, format="jpeg"), _legs_line(status) +
             "\n(After looking, note what you saw in one line with seen(): what's there, and "
             "anything new or moved, so next time you can tell what's changed.)"]
+
+
+@mcp.tool()
+async def watch(seconds: float = 3.0, frames: int = 6) -> list:
+    """Watch for a few seconds: a short clip from TARS's camera, `frames` pictures (2-8) spread
+    over `seconds` (0.5-10), shown side by side and numbered in order, plus a line on what
+    changed between them and where. Use it when G asks whether something is moving, to watch
+    something happen, or when one still picture can't answer the question."""
+    import tars_motion
+    got = await _call(tars.clip, max(0.5, min(10.0, seconds)), max(2, min(8, int(frames))))
+    if not got:
+        raise ToolError("the camera didn't give any frames")
+    try:
+        img = tars_motion.sheet(got)
+        motion = tars_motion.summary(got)
+    except ImportError:               # no Pillow on this PC: the frames one by one, no motion line
+        return [Image(data=j, format="jpeg") for _, j in got] + [
+            f"{len(got)} frames over {got[-1][0] - got[0][0]:.1f} s, in order. "
+            "(Install Pillow on the PC for the motion line: pip install pillow.)"]
+    return [Image(data=img, format="jpeg"),
+            f"{len(got)} frames over {got[-1][0] - got[0][0]:.1f} s, numbered left to right, "
+            f"then down. {motion}\n(The motion line compares whole frames, so a change in the "
+            "light can look like movement: check the pictures. Note anything worth keeping with seen().)"]
 
 
 @mcp.tool()

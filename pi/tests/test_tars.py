@@ -1063,6 +1063,38 @@ class WatcherTests(unittest.TestCase):
             cam.close()
 
 
+class ClipTests(unittest.TestCase):
+    def test_a_clip_is_frames_spread_over_time(self):
+        from tars.camera import OnDemandCamera
+        cam = OnDemandCamera(lambda: MockCamera(fps=20), settle_s=0.05)
+        try:
+            got = cam.clip(1.0, 4)
+            self.assertEqual(len(got), 4)
+            self.assertTrue(all(j.startswith(b"\xff\xd8") for _, j in got))
+            self.assertGreaterEqual(got[-1][0], 0.9)
+            self.assertIs(cam.last_photo()[2], got[-1][1])
+        finally:
+            cam.close()
+
+    def test_clip_endpoint(self):
+        from tars.camera import OnDemandCamera
+        cam = OnDemandCamera(lambda: MockCamera(fps=20), settle_s=0.05)
+        legs = Legs(MockPCA9685(), Config(positions_file=""))
+        server = make_server(legs, "127.0.0.1", 0, camera=cam, cfg=Config())
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            base = f"http://127.0.0.1:{server.server_address[1]}"
+            with urllib.request.urlopen(base + "/clip?seconds=0.5&frames=3", timeout=10) as r:
+                frames = json.loads(r.read())["frames"]
+            self.assertEqual(len(frames), 3)
+            with self.assertRaises(urllib.error.HTTPError):
+                urllib.request.urlopen(base + "/clip?seconds=x", timeout=10)
+        finally:
+            server.shutdown()
+            server.server_close()
+            cam.close()
+
+
 class CameraReuseTests(unittest.TestCase):
     """The real camera is set up once, then paused and resumed: setting it up from scratch
     every couple of minutes held up the rest of TARS's program."""

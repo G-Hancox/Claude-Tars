@@ -73,6 +73,13 @@ class Tars:
     def snapshot(self):
         return self._request("GET", "/snapshot.jpg", raw=True)
 
+    def clip(self, seconds=3.0, frames=6):
+        """A short clip: [(seconds in, jpeg bytes)]."""
+        import base64
+        out = self._request("GET", f"/clip?seconds={float(seconds)}&frames={int(frames)}",
+                            timeout=float(seconds) + 15)
+        return [(f["t"], base64.b64decode(f["jpeg"])) for f in out.get("frames", [])]
+
     def stop(self):
         return self._request("POST", "/stop")
 

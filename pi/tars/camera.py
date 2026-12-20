@@ -184,6 +184,39 @@ class OnDemandCamera:
                 self._last = (self._count, time.time(), got[1])
         return got[1]
 
+    def clip(self, seconds=3.0, count=6, timeout=4.0):
+        """A short clip: `count` fresh frames spread over `seconds`, as [(seconds in, jpeg)].
+        Pictures are stills, so this is how he can tell whether something is moving. The last
+        frame becomes his last picture."""
+        count = max(2, int(count))
+        try:
+            self.hold()
+        except Exception:  # noqa: BLE001 - shut down, or the camera wouldn't start
+            return []
+        try:
+            cam = self._cam
+            wait = self._opened_at + self.settle_s - self.clock()
+            if wait > 0:
+                time.sleep(wait)
+            gap = max(0.0, float(seconds)) / (count - 1)
+            out, start, last_id = [], time.monotonic(), cam.frames.latest()[0]
+            for i in range(count):
+                due = start + i * gap
+                if time.monotonic() < due:
+                    time.sleep(due - time.monotonic())
+                got = cam.frames.wait_frame(last_id, timeout)
+                if not got:
+                    break
+                last_id = got[0]
+                out.append((round(time.monotonic() - start, 2), got[1]))
+        finally:
+            self.release()
+        if out:
+            with self._lock:
+                self._count += 1
+                self._last = (self._count, time.time(), out[-1][1])
+        return out
+
     def peek(self):
         """A quick glance for noticing changes: if the camera was off, it goes straight back
         off (a second or two on, every couple of minutes), and it isn't his "last look"."""

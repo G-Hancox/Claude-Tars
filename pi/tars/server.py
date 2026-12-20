@@ -5,6 +5,7 @@
   GET  /moves         the moves TARS knows, with a line about each
   GET  /stream.mjpg   live video (MJPEG)
   GET  /snapshot.jpg  take a picture now (the camera is off until one's wanted)
+  GET  /clip          a short clip: ?seconds=3&frames=6 -> {"frames": [{"t", "jpeg" (base64)}]}
   GET  /last.jpg      the last picture taken, without taking a new one
   GET  /health        his self-check: every part, ok / problem / not fitted (?test=1 also
                       takes a test picture)
@@ -142,7 +143,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
 
         def do_GET(self):
             path = self.path.split("?")[0]
-            if path in ("/", "/snapshot.jpg", "/stream.mjpg"):
+            if path in ("/", "/snapshot.jpg", "/stream.mjpg", "/clip"):
                 self._note_use()
             if path == "/":
                 self._send(200, index, "text/html; charset=utf-8")
@@ -163,6 +164,23 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 else:
                     self._send(503, {"error": "no camera" if not camera else
                                      "TARS is asleep" if camera.closed else "no picture"})
+            elif path == "/clip":
+                from urllib.parse import parse_qs, urlparse
+                q = parse_qs(urlparse(self.path).query)
+                try:
+                    secs = min(10.0, max(0.5, float(q.get("seconds", ["3"])[0])))
+                    n = min(8, max(2, int(q.get("frames", ["6"])[0])))
+                except ValueError:
+                    return self._send(400, {"error": "seconds and frames are numbers"})
+                if not camera or camera.closed or not hasattr(camera, "clip"):
+                    return self._send(503, {"error": "no camera" if not camera else
+                                            "TARS is asleep" if camera.closed else "no clips"})
+                import base64
+                got = camera.clip(secs, n)
+                if not got:
+                    return self._send(503, {"error": "no picture"})
+                self._send(200, {"frames": [{"t": t, "jpeg": base64.b64encode(j).decode()}
+                                            for t, j in got]})
             elif path == "/health":
                 from . import health
                 test = "test=1" in self.path

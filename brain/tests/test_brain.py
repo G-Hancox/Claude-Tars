@@ -102,7 +102,7 @@ class ToolTests(unittest.TestCase):
             ("stop", {}),
             ("listen", {"seconds": 1}),
         )
-        self.assertEqual(tools, {"look", "list_moves", "shut_down", "diary", "read_diary", "sensors", "fillers", "add_filler", "drop_filler", "wonder", "wondering", "answered", "seen", "diagnose", "move", "stop", "say", "show", "listen", "personality", "levels", "voice", "sounds", "play_sound", "filler_timing", "lesson", "lessons", "drop_lesson",
+        self.assertEqual(tools, {"look", "watch", "list_moves", "shut_down", "diary", "read_diary", "sensors", "fillers", "add_filler", "drop_filler", "wonder", "wondering", "answered", "seen", "diagnose", "move", "stop", "say", "show", "listen", "personality", "levels", "voice", "sounds", "play_sound", "filler_timing", "lesson", "lessons", "drop_lesson",
                                  "remember", "recall", "forget"})
         look, moves, turn, bad, say, show, stop, listen = r
         self.assertIn("Showing on screen", show.content[0].text)
@@ -119,6 +119,13 @@ class ToolTests(unittest.TestCase):
         self.assertIn("Done: turn_left x1", turn.content[0].text)
         self.assertIn("Honesty setting", say.content[0].text)
         self.assertTrue("Heard" in listen.content[0].text or "faster-whisper" in listen.content[0].text)
+
+    def test_watch_takes_a_short_clip(self):
+        _, (res,) = self.call(("watch", {"seconds": 1, "frames": 3}))
+        self.assertFalse(is_error(res))
+        self.assertTrue(any(c.type == "image" for c in res.content))
+        text = next(c for c in res.content if c.type == "text").text
+        self.assertIn("3 frames over", text)
 
     def test_memory_tools(self):
         _, (saved, again, notes, gone, empty) = self.call(
