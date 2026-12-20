@@ -43,7 +43,7 @@ class MotionTests(unittest.TestCase):
     def test_motion_map_marks_where(self):
         clip = [(0.0, frame((20, 200, 120, 300))), (0.5, frame((60, 200, 160, 300)))]
         img = Image.open(io.BytesIO(tars_motion.motion_map(clip))).convert("RGB")
-        r, g, _ = img.getpixel((60, 250))
+        r, g, _ = img.getpixel((40, 250))
         self.assertGreater(r - g, 100)                               # red where it moved
         self.assertLess(img.getpixel((600, 100))[0], 120)            # dark elsewhere
 
