@@ -4,6 +4,12 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.17.1 (2026-12-20)
+
+- Tray People menu: a submenu per person (G always first, even before he's learned), each with
+  Relearn voice, Relearn face and Forget, then Learn someone new. Relearning anyone but G asks
+  first that they're there and OK with it.
+
 ## 0.17.0 (2026-12-20)
 
 **Knowing who's there** (opt-in, on the PC only)

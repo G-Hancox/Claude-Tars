@@ -109,6 +109,20 @@ class PeopleTests(unittest.TestCase):
 
 
 class TrayPeopleTests(unittest.TestCase):
+    def test_each_person_can_be_relearned_g_always_listed_others_need_their_ok(self):
+        import tars_tray
+        st = tars_tray.TrayState.__new__(tars_tray.TrayState)
+        st.power, st.message, sent = "awake", None, []
+        st._brain = lambda body: sent.append(body)
+        st.people_names = lambda: ["Sarah", "G"]
+        self.assertEqual(st.people_list(), ["G", "Sarah"])
+        st.people_names = lambda: []
+        self.assertEqual(st.people_list(), ["G"])                    # even before he's learned
+        st.relearn("G", "voice", agree=lambda q: self.fail("G doesn't need asking"))
+        st.relearn("Sarah", "face", agree=lambda q: False)            # not OK: nothing
+        st.relearn("Sarah", "face", agree=lambda q: True)
+        self.assertEqual([(b["person"], b["what"]) for b in sent], [("G", "voice"), ("Sarah", "face")])
+
     def test_someone_new_needs_a_name_and_their_ok(self):
         import tars_tray
         st = tars_tray.TrayState.__new__(tars_tray.TrayState)

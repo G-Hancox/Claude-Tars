@@ -269,6 +269,20 @@ class TrayState:
             return
         self._brain({"name": "learn", "person": person, "what": what})
 
+    def people_list(self):
+        """Who's in the People menu: G first (always, even before he's learned), then the rest."""
+        names = self.people_names()
+        return ["G"] + [n for n in names if n.lower() != "g"]
+
+    def relearn(self, name, what, agree=None):
+        """Relearn one person's voice or face. Anyone but G has to be there and OK with it."""
+        agree = agree or confirm
+        if name.lower() != "g" and not agree(
+                f"Only with {name}'s OK, and with {name} in front of TARS now.\n\n"
+                f"Relearn {name}'s {what}?"):
+            return
+        self.learn(what, name)
+
     def learn_someone_new(self, ask=None, agree=None):
         ask = ask or ask_text
         agree = agree or confirm
@@ -327,14 +341,15 @@ def run_tray(pystray, state, brain):
         icon.update_menu()
 
     def people_items():
-        items = [Item("Relearn my voice", act(lambda: state.learn("voice"))),
-                 Item("Relearn my face", act(lambda: state.learn("face"))),
-                 Item("Learn someone new...", act(state.learn_someone_new))]
-        names = state.people_names()
-        if names:
-            items.append(Menu.SEPARATOR)
-            items += [Item(f"Forget {n}...", act(lambda n=n: state.forget_someone(n))) for n in names]
-        return items
+        def person_menu(name):
+            return Menu(
+                Item("Relearn voice", act(lambda: state.relearn(name, "voice"))),
+                Item("Relearn face", act(lambda: state.relearn(name, "face"))),
+                Menu.SEPARATOR,
+                Item(f"Forget {name}...", act(lambda: state.forget_someone(name)),
+                     enabled=lambda item: name in state.people_names()))
+        items = [Item(n, person_menu(n)) for n in state.people_list()]
+        return items + [Menu.SEPARATOR, Item("Learn someone new...", act(state.learn_someone_new))]
 
     menu = Menu(
         Item(lambda item: state.status_text(), None, enabled=False),
