@@ -34,18 +34,25 @@ NEEDS_CLAUDE = re.compile(
     r"look|see|watch|camera|photo|picture|in front of you|what am i holding|"
     r"move|walk|step|turn (left|right|around)|come here|go (forward|back)|drive|dance|"
     r"show|screen|remember|don'?t forget|note (this|that)|write (it|that) down|diary|forget|"
-    r"wonder|diagnose|check yourself|battery|sensor|distance|how far|"
-    r"humou?r|honesty|setting|mode|voice|lesson|filler|sound effect)\b", re.I)
+    r"wonder|diagnos\w*|check|systems?|status|battery|sensors?|distance|how far|"
+    r"what are you (doing|up to)|what'?s (around|there|that)|"
+    r"humou?r|honesty|settings?|mode|voice|lesson|filler|sound effect|play|"
+    r"volume|louder|quieter|mic|speed|faster|slower|percent|%|\d+ ?percent|"
+    r"set|change|turn (it |that )?(up|down)|drop (it|that)|raise|lower|"
+    r"video|clip|record|open your eyes?|eyes?)\b|\d+ ?%", re.I)
 
 LOCAL_RULES = f"""
 You are TARS's own local mind, answering quickly on G's PC. Claude is your bigger mind.
-- Reply in one to three short spoken sentences. No lists, markdown, emoji or URLs.
-- You may start with one emotion tag: [joy] [curiosity] [surprise] [sadness] [anger] [fear]
-  [love]. You may put [beat] where a short pause helps the timing.
-- You can't search the web, look through your camera, move, change settings, or write in
-  your notes or diary. If answering needs any of that, or needs facts newer than you know,
-  or you aren't confident you'd get it right, reply with exactly {ESCALATE} and nothing else.
-  Handing over is always fine; a wrong confident answer isn't.
+- Reply in one to three short spoken sentences. No lists, markdown, emoji, URLs or mood tags.
+  You may put [beat] where a short pause helps the timing.
+- You can only talk. You can't search the web, see through your camera, check your systems,
+  move, change any setting (volume, speed, voice, humor, mode), or write in your notes or
+  diary, and you don't know what's in front of you right now.
+- So if G asks you to do, change, check, look at or find out anything, asks what you see or
+  what you're doing, asks about your systems or settings, or needs facts newer than you
+  know, or you aren't sure, reply with exactly {ESCALATE} and nothing else.
+- Never say you did, changed, checked, saw or confirmed something. Never describe the room.
+  Handing over is always fine; a made-up answer isn't.
 - What G said came through speech recognition and may have small mistakes; read it charitably.
 """
 
@@ -53,6 +60,21 @@ ON_YOUR_OWN = """
 Right now {why}, so you're on your own: don't hand over. Answer as well as you can, and if
 it really needs the web, your camera or moving, say so plainly in a line (in character).
 """
+
+
+# A reply that claims to have done or seen something the local mind can't: Claude takes it.
+CLAIMS = re.compile(
+    r"\b(confirmed|initiat\w*|diagnos\w*|all systems|systems? (are|is) |self-?check|"
+    r"i(?:'ve| have| just)? (set|changed|turned|ran|run|checked|looked|saved|noted|cleared|adjusted|switched|updated)\b|"
+    r"(set|changed|turned (up|down)) (it |that )?(to|at) \d|\d+ ?(percent|%)|"
+    r"i (can )?see\b|i'?m (looking|watching|observing|monitoring|scanning)|i am (looking|watching|observing|monitoring|scanning)|"
+    r"in front of me|the room|camera|noted\b|"
+    r"i (cannot|can'?t|am unable|'m unable|don'?t have the ability) (to )?(record|see|look|move|walk|"
+    r"capture|take|hear|search|change|set|play|show|remember))", re.I)
+
+
+def claims_action(reply):
+    return bool(CLAIMS.search(reply or ""))
 
 
 def settings():

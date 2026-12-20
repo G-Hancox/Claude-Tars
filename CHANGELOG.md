@@ -4,6 +4,16 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.9.1 (2026-12-20)
+
+- Same voice from both minds: the local mind's mood tags are dropped, so its replies use the
+  same reply voice and speed as Claude's (its frequent [joy]/[curiosity] tags were switching
+  to moods with their own speeds).
+- The local mind no longer makes things up: it had claimed self-checks, settings changes and
+  views of the room it can't do. Its rules are stricter, more requests (speeds, levels,
+  "check your systems", "what are you doing", video) go straight to Claude, and any local
+  reply that claims an action, a view or a capability goes to Claude instead of being spoken.
+
 ## 0.9.0 (2026-12-20)
 
 - watch(): TARS can take a short clip, 2 to 8 frames over up to 10 seconds, so he can tell

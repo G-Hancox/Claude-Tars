@@ -599,6 +599,9 @@ class Voice:
         if tars_local.escalated(reply):
             print("(local mind handed this to Claude)", flush=True)
             return None
+        if tars_local.claims_action(reply):
+            print(f"(local mind claimed something it can't do, so Claude answers: {reply[:80]})", flush=True)
+            return None
         return reply
 
     def local_fallback(self, text, persona, problem):
@@ -615,8 +618,8 @@ class Voice:
             return None
         print(f"(Claude failed: {problem[:80]}; answered by the local mind)", flush=True)
         self.remember_turn(text, reply, by_claude=False)
-        reply, emotion = split_emotion(reply)
-        return spoken(reply) or "Hmm.", emotion or tars_voices.get("replies")
+        reply, _ = split_emotion(reply)
+        return spoken(reply) or "Hmm.", tars_voices.get("replies")
 
     def remember_turn(self, g, reply, by_claude):
         self.recent = (self.recent + [(g, reply)])[-tars_local.HISTORY_TURNS:]
@@ -635,8 +638,8 @@ class Voice:
             self.last_turn = now
             self.turns += 1
             self.remember_turn(text, local, by_claude=False)
-            reply, emotion = split_emotion(local)
-            return spoken(reply) or "Hmm.", emotion or tars_voices.get("replies")
+            reply, _ = split_emotion(local)          # no mood tags: same voice as Claude's replies
+            return spoken(reply) or "Hmm.", tars_voices.get("replies")
         if not self.claude:
             return "I can't find Claude Code on this PC.", None
         asked = text

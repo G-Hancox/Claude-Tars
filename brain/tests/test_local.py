@@ -45,14 +45,22 @@ class LocalMindTests(unittest.TestCase):
         v = self.voice(["[joy] Morning. Systems nominal."])
         reply, emotion = v.ask_claude("good morning")
         self.assertEqual(reply, "Morning. Systems nominal.")
-        self.assertEqual(emotion, "joy")
+        self.assertIsNone(emotion)              # mood tags dropped: same voice as Claude's replies
         self.assertEqual(self.claude.calls, [])
         body = self.ollama.bodies[0]
         self.assertFalse(body["think"])
         self.assertEqual(body["model"], tars_local.DEFAULT_MODEL)
 
+    def test_made_up_actions_go_to_claude(self):
+        for made_up in ("Initiating self-diagnostic now. All systems are functional.",
+                        "I am observing the living room.", "Speed, 110 percent. Confirmed.",
+                        "I cannot record video clips myself."):
+            v = self.voice([made_up], [ok("Real answer.")])
+            self.assertEqual(v.ask_claude("tell me something")[0], "Real answer.", made_up)
+
     def test_the_web_camera_and_legs_go_to_claude(self):
-        for text in ("what's the weather tomorrow", "take a look around", "walk forward",
+        for text in ("drop that down to 110%", "can you check your systems", "what are you doing",
+                     "can you take short video clips", "what's the weather tomorrow", "take a look around", "walk forward",
                      "remember that the cat is called Pixel", "set humor to 80"):
             v = self.voice([], [ok("Done.")])
             v.ask_claude(text)
