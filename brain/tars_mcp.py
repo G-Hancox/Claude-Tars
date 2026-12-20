@@ -477,6 +477,24 @@ def _transcribe(wav_bytes):
 
 
 @mcp.tool()
+async def pronounce(word: str = "", say_as: str = "") -> str:
+    """Fix how you say a word. When G says you're saying something wrong ("say hmm like hum",
+    "it's pronounced..."), give the word and a spelling your voice will say right (sounded
+    out, like "hum" or "hmmm", or Piper phonemes in [[ ]]). From then on you say it that way.
+    say_as empty: say that word plainly again. No arguments: list the words you say
+    differently. After a change, say the word once so G can hear it."""
+    if not word:
+        table = await _call(tars.pronunciations)
+        return ("Words you say differently:\n" + "\n".join(f'- "{w}" as "{s}"' for w, s in table.items())
+                if table else "You say every word plainly.")
+    table = await _call(tars.pronounce, word, say_as)
+    w = " ".join(word.lower().split())
+    if w in table:
+        return f'Done: you now say "{w}" as "{table[w]}". Say it once so G can hear.'
+    return f'Done: you say "{w}" plainly again.'
+
+
+@mcp.tool()
 async def heard_wrong(heard: str, meant: str) -> str:
     """Fix your hearing: when G says you misheard him ("no, I said Gemma", "that's not what I
     said"), give the words you heard and the words he actually said, a few words each. From

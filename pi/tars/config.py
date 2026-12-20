@@ -121,7 +121,8 @@ class Config:
     wake_reply: list = field(default_factory=lambda: ["Yes?", "You called?"])
     wake_reply_mood: str = "joy"    # which mood voice says it (TARS can change it)
     wake_voice_file: str = "~/.claude_tars_wake_voice.json"
-    mood_speeds_file: str = "~/.claude_tars_mood_speeds.json"   # each mood voice's own speed
+    mood_speeds_file: str = "~/.claude_tars_mood_speeds.json"
+    pronounce_file: str = "~/.claude_tars_pronounce.json"     # words he's learned to say differently   # each mood voice's own speed
     wake_learn: bool = True         # keep fingerprints so the PC can teach it G's voice
     wake_samples_file: str = "~/.claude_tars_wake_samples.jsonl"
     wake_personal_file: str = "~/.claude_tars_wake_personal.json"

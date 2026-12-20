@@ -11,7 +11,7 @@ import os
 LOCAL_TOOLS = ("look", "sensors", "diagnose", "levels", "voice", "personality", "sounds",
                "play_sound", "show", "remember", "recall", "forget", "diary", "read_diary",
                "seen", "wonder", "wondering", "answered", "lesson", "lessons", "drop_lesson",
-               "fillers", "add_filler", "drop_filler", "filler_timing", "heard_wrong")
+               "fillers", "add_filler", "drop_filler", "filler_timing", "heard_wrong", "pronounce")
 
 _TYPES = {int: "integer", float: "number", bool: "boolean", str: "string"}
 _mcp = None

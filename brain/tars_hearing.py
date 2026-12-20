@@ -84,7 +84,31 @@ def _open(device):
     return WhisperModel(name, device="cpu", compute_type="int8"), f"{name} on the processor"
 
 
+def _cuda_dlls():
+    """On Windows, point Python at the CUDA libraries that `pip install nvidia-cublas-cu12
+    nvidia-cudnn-cu12` puts in site-packages, so the graphics card can be used."""
+    import sys
+    if os.name != "nt":
+        return []
+    found = []
+    import site
+    roots = list(sys.path) + site.getsitepackages() + [site.getusersitepackages()]
+    for root in roots:
+        for lib in ("cublas", "cudnn", "cuda_runtime", "cuda_nvrtc"):
+            d = os.path.join(root or "", "nvidia", lib, "bin")
+            if os.path.isdir(d) and d not in found:
+                found.append(d)
+    for d in found:
+        try:
+            os.add_dll_directory(d)
+        except (OSError, AttributeError):
+            pass
+        os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
+    return found
+
+
 def _gpu_ok():
+    _cuda_dlls()
     try:
         import ctranslate2
         return ctranslate2.get_cuda_device_count() > 0

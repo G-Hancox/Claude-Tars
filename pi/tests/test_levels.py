@@ -74,3 +74,22 @@ class LevelsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PronunciationTests(unittest.TestCase):
+    def test_learned_words_sit_on_top_of_the_config(self):
+        import tempfile
+        from tars.levels import Pronunciations
+
+        class Cfg:
+            voice_respell = {"hmm": "hmmm", "uh": "uhh"}
+            pronounce_file = os.path.join(tempfile.mkdtemp(), "p.json")
+        got = []
+        p = Pronunciations(Cfg())
+        p.on_change = got.append
+        self.assertEqual(p.set("Hmm", "hum")["hmm"], "hum")
+        self.assertNotIn("uh", p.set("uh", ""))                 # a config word said plainly again
+        self.assertEqual(Pronunciations(Cfg()).get(), {"hmm": "hum"})   # survives a restart
+        self.assertEqual(got[-1], {"hmm": "hum"})
+        with self.assertRaises(ValueError):
+            p.set("", "x")

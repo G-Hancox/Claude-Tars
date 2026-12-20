@@ -5,6 +5,7 @@
   GET  /moves         the moves TARS knows, with a line about each
   GET  /stream.mjpg   live video (MJPEG)
   GET  /snapshot.jpg  take a picture now (the camera is off until one's wanted)
+  GET  /pronounce     words he says differently; POST {"word", "say_as"} ("" = say it plainly)
   GET  /clip          a short clip: ?seconds=3&frames=6 -> {"frames": [{"t", "jpeg" (base64)}]}
   GET  /last.jpg      the last picture taken, without taking a new one
   GET  /health        his self-check: every part, ok / problem / not fitted (?test=1 also
@@ -66,7 +67,8 @@ def _number(data, key, default=0.0):
 def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=None, display=None,
                 heard=None, persona=None, listener=None, power_off=None, sleeper=None,
                 restart=None, sensors=None, transcript=None, watcher=None, vitals=None,
-                cfg=None, startup=None, levels=None, wake_voice=None, mood_speeds=None):
+                cfg=None, startup=None, levels=None, wake_voice=None, mood_speeds=None,
+                pronounce=None):
     token = token if token is not None else os.environ.get("TARS_TOKEN") or None
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
@@ -215,6 +217,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                                  "personal": personal.meta if personal else None})
             elif path == "/mood_speeds":
                 self._send(200, mood_speeds.get() if mood_speeds else {})
+            elif path == "/pronounce":
+                self._send(200, pronounce.get() if pronounce else {})
             elif path == "/wake_voice":
                 if wake_voice:
                     self._send(200, {"mood": wake_voice.get(), "speed": wake_voice.speed()})
@@ -306,6 +310,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/shutdown": self._shutdown, "/levels": self._levels,
                 "/wake_voice": self._wake_voice,
                 "/listen_again": self._listen_again, "/mood_speeds": self._mood_speeds,
+                "/pronounce": self._pronounce,
                 "/wake_personal": self._wake_personal,
                 "/sleep": self._sleep, "/wake": self._wake, "/restart": self._restart,
                 "/transcript": self._post_transcript,
@@ -497,6 +502,15 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             data = self._json()
             try:
                 self._send(200, mood_speeds.set(str(data.get("mood", "")), data.get("speed")))
+            except ValueError as e:
+                raise BadRequest(str(e))
+
+        def _pronounce(self):
+            if not pronounce:
+                return self._send(503, {"error": "no voice"})
+            data = self._json()
+            try:
+                self._send(200, pronounce.set(data.get("word", ""), data.get("say_as", "")))
             except ValueError as e:
                 raise BadRequest(str(e))
 

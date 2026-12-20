@@ -274,3 +274,59 @@ class MoodSpeeds:
         if self.on_change:
             self.on_change(data)
         return data
+
+
+class Pronunciations:
+    """How he says words his voice gets wrong: word -> spelling to say instead ("hmm" ->
+    "hum"). Starts from voice_respell in the config; what he learns is saved on top of it and
+    survives restarts. A [[ phonemes ]] spelling works too, with piper-tts 1.3 or later."""
+
+    def __init__(self, cfg):
+        path = getattr(cfg, "pronounce_file", "") or ""
+        self._file = os.path.expanduser(path) if path else None
+        self._base = {str(k).lower(): str(v) for k, v in (getattr(cfg, "voice_respell", {}) or {}).items()}
+        self._mem = {}
+        self.on_change = None
+
+    def learned(self):
+        data = self._mem
+        if self._file:
+            try:
+                with open(self._file) as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                data = {}
+        return {str(k).lower(): str(v) for k, v in (data or {}).items() if str(k).strip()}
+
+    def get(self):
+        """Everything in use: the config's, with what he's learned on top ("" = config one dropped)."""
+        out = dict(self._base)
+        for word, say in self.learned().items():
+            if say:
+                out[word] = say
+            else:
+                out.pop(word, None)
+        return out
+
+    def set(self, word, say_as):
+        word = " ".join(str(word or "").lower().split())
+        say_as = " ".join(str(say_as or "").split())
+        if not word or len(word) > 40 or len(say_as) > 80:
+            raise ValueError("give a word or short phrase (and how to say it, a few words)")
+        data = self.learned()
+        if say_as and say_as.lower() != word:
+            data[word] = say_as
+        elif word in self._base:
+            data[word] = ""                       # back to saying it plainly
+        else:
+            data.pop(word, None)
+        if self._file:
+            tmp = self._file + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(data, f)
+            os.replace(tmp, self._file)
+        else:
+            self._mem = data
+        if self.on_change:
+            self.on_change(self.get())
+        return self.get()

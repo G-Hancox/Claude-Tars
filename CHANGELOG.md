@@ -4,6 +4,16 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.13.0 (2026-12-20)
+
+- He can learn how to say words: pronounce(word, say_as) for either mind. "Say hmm like hum"
+  and he says it that way from then on (sounded-out spellings, or Piper [[ phonemes ]]).
+  Saved on the Pi on top of the config's list (`~/.claude_tars_pronounce.json`); say_as
+  empty puts a word back to plain. Pi: GET/POST /pronounce.
+- Speech-to-text on the graphics card: the PC now finds the CUDA libraries installed with
+  `pip install nvidia-cublas-cu12 nvidia-cudnn-cu12` (it was missing cublas64_12.dll and
+  falling back to the processor). Still falls back by itself if anything's missing.
+
 ## 0.12.2 (2026-12-20)
 
 - Turning his humor up to 80% or more (in TARS mode) gets a joke straight after the

@@ -73,6 +73,12 @@ class Tars:
     def snapshot(self):
         return self._request("GET", "/snapshot.jpg", raw=True)
 
+    def pronunciations(self):
+        return self._request("GET", "/pronounce")
+
+    def pronounce(self, word, say_as=""):
+        return self._request("POST", "/pronounce", {"word": word, "say_as": say_as})
+
     def clip(self, seconds=3.0, frames=6):
         """A short clip: [(seconds in, jpeg bytes)]."""
         import base64

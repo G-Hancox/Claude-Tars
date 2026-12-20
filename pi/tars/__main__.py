@@ -97,6 +97,15 @@ def main():
             speaker._piper.mood_speeds = speeds
             speaker._piper.__dict__.get("_cache", {}).clear()   # remade at the new speeds
         mood_speeds.on_change = new_mood_speeds
+    from .levels import Pronunciations
+    pronounce = Pronunciations(cfg)
+    if speaker and getattr(speaker, "_piper", None):
+        speaker._piper.respell = pronounce.get()
+
+        def new_words(table):
+            speaker._piper.respell = table
+            speaker._piper.__dict__.get("_cache", {}).clear()   # lines remade with the new words
+        pronounce.on_change = new_words
     heard = listener = None
     if cfg.wake_enabled:
         from .wake import ArecordStream, Detector, Heard, WakeListener, beep_wav
@@ -206,7 +215,7 @@ def main():
                          power_off=power_off, sleeper=sleeper, restart=None if mock else restart,
                          sensors=sensors, transcript=transcript, watcher=watcher,
                          vitals=None if mock else Vitals(cfg), cfg=cfg, startup=STARTUP,
-                         levels=levels, wake_voice=wake_voice, mood_speeds=mood_speeds)
+                         levels=levels, wake_voice=wake_voice, mood_speeds=mood_speeds, pronounce=pronounce)
     booted = time.monotonic()
     # The 30 minutes count from boot, not from "never used": otherwise he'd doze off right away.
     sleeper.unused_for = lambda: min(server.unused_for(), time.monotonic() - booted)
