@@ -4,6 +4,10 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.6.1 (2026-12-20)
+- Screens moved down to the film's placement (glass top 59 mm below the lid top, measured
+  from a film still); still clears the camera.
+
 ## 0.6.0 (2026-12-20)
 - New upper lid for two 2.4" screens side by side, glass flush with the face, in place of
   the 5" portrait screen (`cad/screens`). Software for the two screens comes when they arrive.

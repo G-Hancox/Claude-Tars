@@ -34,7 +34,8 @@ GLASS_FROM_TOP = 5.5          # board top (far end) to glass
 GLASS_T = 3.75                # glass + panel thickness: the plate in front of the boards
 FIT = 0.3                     # clearance around glass and boards, each side
 BOARD_GAP = 0.3               # between the two boards
-TOP = 12.0                    # lid top edge to the top of the glass
+TOP = 59.0                    # lid top edge to the top of the glass: the film puts its screens
+                              # 0.54 slab-widths below the top (measured from a film still)
 FACE_Y = 54.8                 # middle of the face across (the centre panel line)
 GROOVES_Y = (26.2, 54.6, 83.0)      # the lid's panel lines, to carry through the filled area
 GROOVES_X = (38.5, 96.0, 129.5)
