@@ -1,0 +1,69 @@
+"""The tools his own (local) mind may use: the same ones Claude has, minus the ones that need
+care or the web. Moving, video clips, shutting down and web search stay with Claude.
+
+Each tool is the very same function Claude calls through tars_mcp, so they behave identically.
+"""
+import asyncio
+import base64
+import inspect
+import os
+
+LOCAL_TOOLS = ("look", "sensors", "diagnose", "levels", "voice", "personality", "sounds",
+               "play_sound", "show", "remember", "recall", "forget", "diary", "read_diary",
+               "seen", "wonder", "wondering", "answered", "lesson", "lessons", "drop_lesson",
+               "fillers", "add_filler", "drop_filler", "filler_timing")
+
+_TYPES = {int: "integer", float: "number", bool: "boolean", str: "string"}
+_mcp = None
+
+
+def _module(url=None):
+    """tars_mcp, pointed at this TARS (it reads TARS_URL when first imported)."""
+    global _mcp
+    if _mcp is None:
+        if url:
+            os.environ.setdefault("TARS_URL", url)
+        import tars_mcp
+        _mcp = tars_mcp
+    return _mcp
+
+
+def schema(fn):
+    """An Ollama tool description from the function's signature and docstring."""
+    props, required = {}, []
+    for name, p in inspect.signature(fn).parameters.items():
+        props[name] = {"type": _TYPES.get(p.annotation, "string")}
+        if p.default is inspect.Parameter.empty:
+            required.append(name)
+    doc = " ".join((inspect.getdoc(fn) or "").split())
+    return {"type": "function", "function": {
+        "name": fn.__name__, "description": doc[:900],
+        "parameters": {"type": "object", "properties": props, "required": required}}}
+
+
+def schemas(url=None):
+    m = _module(url)
+    return [schema(getattr(m, n)) for n in LOCAL_TOOLS if hasattr(m, n)]
+
+
+def run(name, args, url=None):
+    """Run one tool. Returns (text, [base64 jpeg, ...])."""
+    m = _module(url)
+    if name not in LOCAL_TOOLS or not hasattr(m, name):
+        return f"error: {name} isn't one of your tools here (ask Claude for that).", []
+    fn = getattr(m, name)
+    allowed = inspect.signature(fn).parameters
+    args = {k: v for k, v in (args or {}).items() if k in allowed}
+    try:
+        out = asyncio.run(fn(**args))
+    except Exception as e:  # noqa: BLE001 - ToolError and friends: the model hears the error
+        return f"error: {e}", []
+    parts = out if isinstance(out, list) else [out]
+    texts, images = [], []
+    for p in parts:
+        data = getattr(p, "data", None)
+        if isinstance(data, (bytes, bytearray)):
+            images.append(base64.b64encode(data).decode())
+        else:
+            texts.append(str(p))
+    return "\n".join(texts) or ("(picture attached)" if images else "done"), images

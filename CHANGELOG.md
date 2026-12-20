@@ -4,6 +4,15 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.11.0 (2026-12-20)
+
+- His own mind first: the local model now uses his tools itself (look, sensors, diagnose,
+  levels, voice, personality, sounds, show, notebook, diary, lessons, wondering, fillers),
+  the very same ones Claude calls. A look's picture goes to the local model, which can see.
+  Only the web, walking and moving, video clips and shutting down go straight to Claude,
+  plus anything the local mind hands over or makes up (claims without a real tool call).
+- Larger context for the local model (16K) to fit the tool list and his memory.
+
 ## 0.10.1 (2026-12-20)
 
 - Better clips: the camera waits 2.5 s after switching on before a clip, so exposure has

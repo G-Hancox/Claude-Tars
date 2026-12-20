@@ -25,34 +25,30 @@ CHAT_TIMEOUT_S = 60
 NIGHT_TIMEOUT_S = 600
 RETRY_AFTER_S = 60          # Ollama not answering: try again after this long
 HISTORY_TURNS = 8           # how many recent exchanges the local mind sees
+MAX_TOOL_ROUNDS = 4         # tool calls in a row before giving up and asking Claude
 
 # What always goes straight to Claude, without asking the local model first: things that
 # need the web, the camera, the legs, or writing to his memory.
 NEEDS_CLAUDE = re.compile(
     r"\b(search|look (it )?up|google|news|headlines?|weather|forecast|temperature outside|"
-    r"price|cost|stock|score|scores|latest|current(ly)?|today'?s|tonight'?s|this week|"
-    r"look|see|watch|camera|photo|picture|in front of you|what am i holding|"
-    r"move|walk|step|turn (left|right|around)|come here|go (forward|back)|drive|dance|"
-    r"show|screen|remember|don'?t forget|note (this|that)|write (it|that) down|diary|forget|"
-    r"wonder|diagnos\w*|check|systems?|status|battery|sensors?|distance|how far|"
-    r"what are you (doing|up to)|what'?s (around|there|that)|"
-    r"humou?r|honesty|settings?|mode|voice|lesson|filler|sound effect|play|"
-    r"volume|louder|quieter|mic|speed|faster|slower|percent|%|\d+ ?percent|"
-    r"set|change|turn (it |that )?(up|down)|drop (it|that)|raise|lower|"
-    r"video|clip|record|open your eyes?|eyes?)\b|\d+ ?%", re.I)
+    r"price|cost|stock|scores?|latest|current(ly)?|today'?s|tonight'?s|this week|"
+    r"move|walk|step|turn (left|right|around)|come here|go (forward|back)|drive|dance|bow|"
+    r"watch|video|clip|record|moving|is it (going|running|printing|working)|"
+    r"shut ?down|power off)\b", re.I)
 
 LOCAL_RULES = f"""
-You are TARS's own local mind, answering quickly on G's PC. Claude is your bigger mind.
+You are TARS's own local mind, answering on G's PC. Claude is your bigger mind.
 - Reply in one to three short spoken sentences. No lists, markdown, emoji, URLs or mood tags.
   You may put [beat] where a short pause helps the timing.
-- You can only talk. You can't search the web, see through your camera, check your systems,
-  move, change any setting (volume, speed, voice, humor, mode), or write in your notes or
-  diary, and you don't know what's in front of you right now.
-- So if G asks you to do, change, check, look at or find out anything, asks what you see or
-  what you're doing, asks about your systems or settings, or needs facts newer than you
-  know, or you aren't sure, reply with exactly {ESCALATE} and nothing else.
-- Never say you did, changed, checked, saw or confirmed something. Never describe the room.
-  Handing over is always fine; a made-up answer isn't.
+- You have tools for your body and memory: look (one still picture), sensors, diagnose,
+  levels (volume, mic, speed), voice, personality (humor, honesty, mode), sounds, play_sound,
+  show, and your notebook, diary, lessons, wondering list and fillers. Use them yourself.
+  When a tool gives you a confirmation line, say that line.
+- You can't search the web, walk or move, take video clips or watch for movement, or shut
+  down. For those, or facts newer than you know, or if you aren't sure, reply with exactly
+  {ESCALATE} and nothing else.
+- Never say you did, changed, checked or saw something without using the tool for it first.
+  A still picture can't show movement. Handing over is always fine; a made-up answer isn't.
 - What G said came through speech recognition and may have small mistakes; read it charitably.
 """
 
@@ -161,7 +157,7 @@ class Local:
         model = model or cfg["model"]
         body = {"model": model, "stream": False, "think": think, "keep_alive": "30m",
                 "messages": ([{"role": "system", "content": system}] if system else []) + messages,
-                "options": {"num_ctx": 8192}}
+                "options": {"num_ctx": 16384}}
         t0 = self.clock()
         mark("local", model, True)
         try:
@@ -177,6 +173,76 @@ class Local:
         self.last = {"ok": True, "model": model, "total_s": total}
         print(f"[timing] local {model}: {total} s", flush=True)
         return reply, None
+
+    def ask_with_tools(self, prompt, system, history=(), tools=(), run_tool=None, on_tool=None,
+                       rounds=MAX_TOOL_ROUNDS, timeout=CHAT_TIMEOUT_S):
+        """Like ask(), but the model may call tools: run_tool(name, args) -> (text, images).
+        Returns (reply, problem, [tool names used])."""
+        msgs = []
+        for g, t in list(history)[-HISTORY_TURNS:]:
+            msgs += [{"role": "user", "content": g}, {"role": "assistant", "content": t}]
+        msgs.append({"role": "user", "content": prompt})
+        used = []
+        for _ in range(rounds + 1):
+            msg, problem = self._send(msgs, system, tools=list(tools) if len(used) < rounds else None,
+                                      timeout=timeout)
+            if problem:
+                return None, problem, used
+            calls = msg.get("tool_calls") or []
+            if not calls:
+                return clean(msg.get("content", "")), None, used
+            msgs.append({"role": "assistant", "content": msg.get("content", ""), "tool_calls": calls})
+            pictures = []
+            for c in calls:
+                fn = c.get("function") or {}
+                name, args = fn.get("name", ""), fn.get("arguments") or {}
+                if isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except ValueError:
+                        args = {}
+                used.append(name)
+                if on_tool:
+                    on_tool(name)
+                text, images = run_tool(name, args)
+                print(f"(local mind used {name})", flush=True)
+                msgs.append({"role": "tool", "content": text, "tool_name": name})
+                pictures += images
+            if pictures:                       # pictures go in as a message the model can see
+                msgs.append({"role": "user", "content": "(Here is what your camera saw.)",
+                             "images": pictures})
+        return None, "too many tool calls", used
+
+    def _send(self, messages, system, tools=None, think=False, timeout=CHAT_TIMEOUT_S):
+        """One /api/chat call. Returns (message dict, None) or (None, problem)."""
+        cfg = settings()
+        if not cfg["on"]:
+            return None, "local brain switched off"
+        if self.clock() < self.down_until:
+            return None, "Ollama wasn't answering a moment ago"
+        model = cfg["model"]
+        body = {"model": model, "stream": False, "think": think, "keep_alive": "30m",
+                "messages": ([{"role": "system", "content": system}] if system else []) + messages,
+                "options": {"num_ctx": 16384}}
+        if tools:
+            body["tools"] = tools
+        t0 = self.clock()
+        mark("local", model, True)
+        try:
+            out = self.post("/api/chat", body, timeout)
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            mark("local", model, False)
+            self.down_until = self.clock() + RETRY_AFTER_S
+            self.last = {"ok": False, "model": model, "problem": str(e)[:200]}
+            return None, f"Ollama: {e}"
+        mark("local", model, False)
+        if out.get("error"):
+            self.last = {"ok": False, "model": model, "problem": str(out["error"])[:200]}
+            return None, f"Ollama: {out['error']}"
+        total = round(self.clock() - t0, 1)
+        self.last = {"ok": True, "model": model, "total_s": total}
+        print(f"[timing] local {model}: {total} s", flush=True)
+        return out.get("message") or {}, None
 
     def ask(self, prompt, system="", history=(), think=False, timeout=CHAT_TIMEOUT_S):
         msgs = []

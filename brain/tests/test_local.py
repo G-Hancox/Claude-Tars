@@ -23,6 +23,8 @@ class FakeOllama:
         r = self.replies.pop(0)
         if isinstance(r, Exception):
             raise r
+        if isinstance(r, dict):
+            return {"message": {"role": "assistant", "content": "", **r}}
         return {"message": {"role": "assistant", "content": r}}
 
 
@@ -58,14 +60,46 @@ class LocalMindTests(unittest.TestCase):
             v = self.voice([made_up], [ok("Real answer.")])
             self.assertEqual(v.ask_claude("tell me something")[0], "Real answer.", made_up)
 
-    def test_the_web_camera_and_legs_go_to_claude(self):
-        for text in ("drop that down to 110%", "can you check your systems", "what are you doing",
-                     "can you take short video clips", "what's the weather tomorrow", "take a look around", "walk forward",
-                     "remember that the cat is called Pixel", "set humor to 80"):
+    def test_the_web_legs_and_clips_go_to_claude(self):
+        for text in ("what's the weather tomorrow", "walk forward", "take a short video clip",
+                     "is the printer moving", "search for servo prices"):
             v = self.voice([], [ok("Done.")])
             v.ask_claude(text)
             self.assertEqual(self.ollama.bodies, [], text)
             self.assertEqual(len(self.claude.calls), 1, text)
+
+    def test_his_own_mind_uses_his_tools(self):
+        import tars_local_tools
+        ran = []
+        real = tars_local_tools.run
+        tars_local_tools.run = lambda n, a, url=None: (ran.append((n, a)) or
+                                                       ("Volume, 50 percent. Confirmed.", []))
+        try:
+            v = self.voice([{"tool_calls": [{"function": {"name": "levels", "arguments": {"volume": 50}}}]},
+                            "Volume, 50 percent. Confirmed."])
+            reply, _ = v.ask_claude("turn your volume down to fifty")
+        finally:
+            tars_local_tools.run = real
+        self.assertEqual(reply, "Volume, 50 percent. Confirmed.")      # a real change may say so
+        self.assertEqual(ran, [("levels", {"volume": 50})])
+        self.assertEqual(self.claude.calls, [])
+        tools = {t["function"]["name"] for t in self.ollama.bodies[0]["tools"]}
+        self.assertIn("look", tools)
+        self.assertNotIn("move", tools)
+        self.assertEqual(self.ollama.bodies[1]["messages"][-1]["role"], "tool")
+
+    def test_a_look_sends_the_picture_to_his_own_mind(self):
+        import tars_local_tools
+        real = tars_local_tools.run
+        tars_local_tools.run = lambda n, a, url=None: ("Standing.", ["UElD"])
+        try:
+            v = self.voice([{"tool_calls": [{"function": {"name": "look", "arguments": {}}}]},
+                            "I see the printer."])
+            reply, _ = v.ask_claude("what's in front of you")
+        finally:
+            tars_local_tools.run = real
+        self.assertEqual(reply, "I see the printer.")
+        self.assertEqual(self.ollama.bodies[1]["messages"][-1]["images"], ["UElD"])
 
     def test_handing_over_catches_claude_up(self):
         v = self.voice(["Hi G.", "[ask claude]"], [ok("Here's the answer.")])

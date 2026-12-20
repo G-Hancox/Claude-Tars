@@ -34,6 +34,7 @@ import time
 
 import tars_dream
 import tars_local
+import tars_local_tools
 import tars_training
 import tars_fillers
 import tars_voices
@@ -595,10 +596,18 @@ class Voice:
         self.fillers.start(persona, tars_voices.filler_wait())
         self.thinking = True
         try:
-            reply, problem = self.local.ask(text, system, history=self.recent)
+            if getattr(self, "local_tools", True):
+                url = self.tars.url
+                reply, problem, used = self.local.ask_with_tools(
+                    text, system, history=self.recent, tools=tars_local_tools.schemas(url),
+                    run_tool=lambda n, a: tars_local_tools.run(n, a, url),
+                    on_tool=lambda n: self.fillers.tool("mcp__tars__" + n))
+            else:
+                (reply, problem), used = self.local.ask(text, system, history=self.recent), []
         finally:
             self.thinking = False
             self.fillers.stop()
+        self.local_used = used
         if problem:
             print(f"(local mind: {problem}; asking Claude)", flush=True)
             return None
@@ -606,7 +615,7 @@ class Voice:
             print("(local mind handed this to Claude)", flush=True)
             self.local_outcome = ("handed_over", None)
             return None
-        if tars_local.claims_action(reply):
+        if tars_local.claims_action(reply) and not used:      # claims are fine after a real tool call
             self.local_outcome = ("claimed", reply)
             print(f"(local mind claimed something it can't do, so Claude answers: {reply[:80]})", flush=True)
             return None
