@@ -283,7 +283,8 @@ def run_tray(pystray, state, brain):
         Menu.SEPARATOR,
         Item("Quit until next login", lambda icon, item: (brain.stop(), icon.stop())),
     )
-    icon = pystray.Icon("TARS", icon_image("starting"), "TARS", menu)
+    import tars_start
+    icon = pystray.Icon("TARS", icon_image("starting"), f"TARS {tars_start.version_name() or ''}".strip(), menu)
 
     def poll():
         last = None

@@ -47,6 +47,24 @@ def _version_file():
     return os.path.join(DATA, "version.txt")
 
 
+def version_name(root=None):
+    """The release number from VERSION ("0.5.0"), or None."""
+    try:
+        with open(os.path.join(root or ROOT, "VERSION"), encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+def version_label(sha=None, root=None):
+    """ "0.5.0 (abc1234)": the release number and exactly which code it is."""
+    sha = (sha or installed_version() or "")[:7]
+    name = version_name(root)
+    if name and sha:
+        return f"{name} ({sha})"
+    return name or sha or "unknown"
+
+
 def installed_version():
     try:
         with open(_version_file(), encoding="utf-8") as f:
@@ -118,7 +136,7 @@ def update(force=False, fetch=None, root=ROOT, progress=None):
         report("failed", None, "Couldn't reach GitHub. TARS keeps the code he has.")
         return False
     if sha == installed_version() and not force:
-        report("current", 1.0, f"TARS is already up to date (version {sha[:7]}).")
+        report("current", 1.0, f"TARS is already up to date (version {version_label(sha, root)}).")
         return False
 
     def got(done, total):
@@ -138,7 +156,7 @@ def update(force=False, fetch=None, root=ROOT, progress=None):
     os.makedirs(DATA, exist_ok=True)
     with open(_version_file(), "w", encoding="utf-8") as f:
         f.write(sha + "\n")
-    report("done", 1.0, f"TARS is up to date (version {sha[:7]}).")
+    report("done", 1.0, f"TARS is up to date (version {version_label(sha, root)}).")
     return True
 
 

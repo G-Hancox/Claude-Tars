@@ -44,3 +44,10 @@ from the film *Interstellar*. This is a fan-made, non-commercial project.
 Code in this repo: GPL-3.0, see [LICENSE](LICENSE). Two exceptions, both CC-BY-NC 4.0
 (non-commercial only, with credit): the print files in `cad/tars/` and the move keyframes
 in `pi/tars/moves.py`.
+
+## Versions
+
+The release number is in [`VERSION`](VERSION), and [`CHANGELOG.md`](CHANGELOG.md) says what
+changed in each one, in plain words. The tray icon, the "Starting TARS" window and his
+self-check all show it, e.g. `0.5.0 (abc1234)`: the release, then exactly which code.
+

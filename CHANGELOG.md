@@ -1,0 +1,59 @@
+# Changelog
+
+What changed in TARS, newest first. Versions: the middle number goes up for new features, the
+last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
+window and his self-check.
+
+## 0.5.0 (2026-12-19)
+
+**Voice**
+- After "Hey TARS" he answers "Yes?" / "You called?" in turn, instead of a beep.
+- Sounds like the original TARS-AI build: the same speaker numbering, 16 kHz speaker grit
+  (drive, adjustable), little breaks at commas, and optional reverb.
+- Respellings for words the voice says wrong (fillers like "hmm").
+- He picks his own voices: a mood voice for fillers, for replies and for his wake reply.
+- Speeds: an overall speaking speed, plus separate speeds for fillers, replies and the wake
+  reply, and for each mood ("excited at 115 percent").
+- Timed pauses: [beat] and [long beat] for comic timing.
+- He sets his own volume, mic level and speed by voice ("set your volume to 50 percent").
+
+**Listening**
+- Wake word tuned on real readings: hears normal talking volume, one clear hit wakes, and the
+  hissy "s" in TARS no longer counts against it. The meter says why a try didn't wake him.
+- Follow-up listening: after a spoken answer he keeps listening 8 seconds, so a conversation
+  doesn't need "Hey TARS" every line.
+- He's told whether a message was spoken or typed.
+
+**New**
+- Sound effects: drop WAV or MP3 files in `.claude_tars\sounds`, then "play the drumroll".
+- Fillers only on real waits (4 s, his choice), always for looks, searches and moves.
+
+**Fixes**
+- Speech-to-text no longer crashes on a PyAV version clash.
+- Diary entries no longer cut off mid-sentence (up to 700 characters).
+- Sensor lid: cradles turned to match the fitted lid, floor sensor looking down.
+
+## 0.4.0 (2026-12-18)
+- Self-check of every part, body and PC, with a Systems panel in the chat window; he speaks
+  up in character when something breaks or the battery runs low.
+- Power, Wi-Fi and battery readings (battery once the INA260 is fitted).
+- USB sound card found by itself, including when plugged in later.
+- "Starting TARS" window shows whether he's updating or already up to date.
+- Longer chat messages; the idle schedule survives restarts.
+- Fix: the camera no longer rebuilds every 2 minutes (it looked like Wi-Fi dropouts).
+- Sensor lid: smaller windows, sliding board fit, tapered floor slot.
+
+## 0.3.0 (2026-12-17)
+- His own chat window, a transcript of everything, and a tray icon.
+- Always running in the background, sleep mode, nightly dreaming, automatic updates for the
+  PC and the Pi.
+- Camera only on demand; he notices changes with tiny glances; wondering list rated 1-10.
+- Filler lines that are his to change; date and time in every reply.
+- Distance and tilt sensors, and the sensor lid design.
+
+## 0.2.0 (2026-12-16)
+- Idle moments: now and then he wakes on his own and chooses what to do, or nothing.
+- A diary alongside his notebook.
+
+## 0.1.0 (2026-12-13)
+- First working brain: Claude on the PC, the body on the Pi, "Hey TARS", shutting down.

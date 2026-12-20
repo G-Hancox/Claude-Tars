@@ -37,6 +37,20 @@ def mem_available_mb():
 
 
 def code_version(repo):
+    """ "0.5.0 (abc1234 Dec 19 17:20)": the release number and exactly which code."""
+    name = None
+    try:
+        with open(os.path.join(repo, "VERSION")) as f:
+            name = f.read().strip() or None
+    except OSError:
+        pass
+    sha = _git_version(repo)
+    if name and sha:
+        return f"{name} ({sha})"
+    return name or sha
+
+
+def _git_version(repo):
     try:
         out = subprocess.run(["git", "-C", repo, "log", "-1", "--format=%h %cd", "--date=format:%b %d %H:%M"],
                              capture_output=True, text=True, timeout=5)

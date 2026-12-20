@@ -71,7 +71,7 @@ def pc_checks():
     try:
         import tars_start
         have = tars_start.installed_version()
-        out.append(_c("PC brain version", OK, (have or "unknown")[:7]))
+        out.append(_c("PC brain version", OK, tars_start.version_label(have)))
     except Exception:  # noqa: BLE001
         pass
     # the chat window
