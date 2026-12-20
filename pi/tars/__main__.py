@@ -117,8 +117,12 @@ def main():
                         speaker.play_wav(beep_wav())     # no TARS voice: fall back to the beep
 
                 from .config import refresh_audio
-                lst = WakeListener(ArecordStream(lambda: refresh_audio(cfg)), Detector(cfg.wake_threshold, min_level=cfg.wake_min_level),
-                                   heard, busy=busy, beep=beep)
+                det = Detector(cfg.wake_threshold, min_level=cfg.wake_min_level)
+                from . import wake_learn
+                det.personal = wake_learn.load_model(cfg.wake_personal_file)   # G's own voice, if trained
+                lst = WakeListener(ArecordStream(lambda: refresh_audio(cfg)), det, heard, busy=busy, beep=beep)
+                if cfg.wake_learn:
+                    lst.learn = wake_learn.SampleLog(cfg.wake_samples_file)
                 mic.before_record, mic.after_record = lst.pause, lst.resume
                 lst.start()
                 if speaker and getattr(speaker, "_piper", None) and replies:

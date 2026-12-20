@@ -74,6 +74,11 @@ def pc_checks():
         out.append(_c("PC brain version", OK, tars_start.version_label(have)))
     except Exception:  # noqa: BLE001
         pass
+    try:
+        import tars_wake_learn
+        out.append(_c("learning G's voice", OK, tars_wake_learn.status()))
+    except Exception as e:  # noqa: BLE001
+        out.append(_c("learning G's voice", PROBLEM, repr(e)))
     # the chat window
     try:
         import tars_chat_app

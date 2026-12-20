@@ -138,6 +138,8 @@ class Detector:
         self.min_level = min_level
         self.last_reason = ""
         self.cooldown = 1.5
+        self.personal = None         # G's own-voice model (wake_learn), once the PC has trained one
+        self.last_x = None           # the last scored second's fingerprint, for learning
         self.reset()
 
     def reset(self):
@@ -149,6 +151,7 @@ class Detector:
     def check(self, window, now):
         """window: the last 1 s of audio, float32 in -1..1. Returns (hit, score)."""
         np = self.np
+        self.last_x, self.last_base = None, 0.0
         if now - self.last_hit < self.cooldown:
             return False, 0.0
         rms = float(np.sqrt(np.mean(window ** 2)))
@@ -173,6 +176,8 @@ class Detector:
         feat = self.features.fixed(window)
         if feat is None:
             return False, 0.0
+        from .wake_learn import summary
+        self.last_x = summary(feat, np)
         score = self.model(feat)
         if self.threshold * 0.6 < score < self.threshold:  # near miss: try a bit faster/slower
             for rate in (0.9, 1.1):
@@ -185,6 +190,12 @@ class Detector:
                     score = max(score, self.model(f))
                     if score >= self.threshold:
                         break
+        self.last_base = score              # the stock model's own score, for learning
+        if self.personal is not None:
+            try:
+                score = self.personal.adjust(score, self.last_x)
+            except Exception:  # noqa: BLE001 - a bad personal model never stops the wake word
+                self.personal = None
         self.recent.append(score)
         if score >= self.threshold:
             self.last_reason = "one hit just under the bar"
@@ -355,6 +366,7 @@ class WakeListener:
         self._running = False
         self._thread = None
         self._again = None           # (seconds, asked at): listen for a follow-up, no wake word
+        self.learn = None            # wake_learn.SampleLog: fingerprints for learning G's voice
         self.following_up = False
 
     def listen_again(self, seconds):
@@ -429,6 +441,10 @@ class WakeListener:
                         continue
                     window = self._floats(b"".join(self._buf))
                     hit, self.last_score = self._detector.check(window, now)
+                    x = getattr(self._detector, "last_x", None)
+                    base = getattr(self._detector, "last_base", self.last_score)
+                    if self.learn and not hit:
+                        self.learn.seen(x, base, self._detector.threshold)
                     if hit:
                         self._buf.clear()
                         if self.on_wake:
@@ -436,7 +452,12 @@ class WakeListener:
                                 self.on_wake()
                             except Exception:  # noqa: BLE001 - still listen to what's said
                                 pass
-                        self._capture()
+                        spoke = self._capture() is not None
+                        if self.learn:
+                            try:
+                                self.learn.woke(x, base, spoke)
+                            except OSError:
+                                pass
             except EOFError as e:
                 if self._resume.is_set() and self._running:
                     self.error = str(e) or "microphone stream ended"

@@ -1338,3 +1338,42 @@ class MoodSpeedTests(unittest.TestCase):
         self.assertEqual(MoodSpeeds(SimpleNamespace(mood_speeds_file=f)).get(), {"sadness": 85})
         with self.assertRaises(ValueError):
             ms.set("sleepy", 100)
+
+
+class WakeLearnTests(unittest.TestCase):
+    def test_labels(self):
+        import os, tempfile, json
+        from tars.wake_learn import SampleLog
+        f = os.path.join(tempfile.mkdtemp(), "s.jsonl")
+        log = SampleLog(f)
+        x = [0.1] * 78
+        log.seen(x, 0.5, 0.6, now=100.0)          # near miss...
+        log.woke(x, 0.8, spoke=True, now=103.0)   # ...then a real wake: both his
+        log.seen(x, 0.45, 0.6, now=200.0)         # near miss, nothing after
+        log.seen(x, 0.1, 0.6, now=210.0)          # settles it as a "no"; ordinary talk too
+        log.woke(x, 0.7, spoke=False, now=300.0)  # false wake
+        kinds = [(s["kind"], s["y"]) for s in log.all()]
+        self.assertEqual(kinds, [("missed", 1), ("wake", 1), ("near", 0), ("talk", 0), ("false_wake", 0)])
+        self.assertEqual(log.counts(), {"yes": 2, "no": 3})
+
+    def test_personal_model_nudges_within_k(self):
+        from tars.wake_learn import PersonalModel
+        m = PersonalModel({"mean": [0] * 3, "std": [1] * 3, "w": [10, 0, 0], "b": 0, "k": 0.15})
+        self.assertAlmostEqual(m.adjust(0.5, [5, 0, 0]), 0.65, places=2)
+        self.assertAlmostEqual(m.adjust(0.5, [-5, 0, 0]), 0.35, places=2)
+        with self.assertRaises(ValueError):
+            PersonalModel({"mean": [0], "std": [1, 1], "w": [1], "b": 0})
+
+    def test_detector_uses_it_and_keeps_fingerprints(self):
+        from tars.wake_learn import PersonalModel
+        det = Detector(threshold=0.7, model=lambda f: 0.6)
+        w = speechy()
+        hit, score = det.check(w, 10.0)
+        self.assertFalse(hit)
+        self.assertEqual(len(det.last_x), 78)
+        n = len(det.last_x)
+        det.personal = PersonalModel({"mean": [0] * n, "std": [1] * n, "w": [0] * n, "b": 30, "k": 0.2})
+        det.reset()
+        hit, score = det.check(w, 20.0)
+        self.assertAlmostEqual(score, 0.8, places=2)   # his voice: pushed over the line
+        self.assertTrue(hit)

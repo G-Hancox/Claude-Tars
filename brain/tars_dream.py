@@ -126,9 +126,16 @@ class Dreamer:
 
     def tick(self, busy=False):
         """Called often by the always-running brain."""
-        if busy or not self.due():
+        if busy:
             return None
-        return self.dream()
+        result = self.dream() if self.due() else None
+        if self.now().hour < 6:               # then look back at how the day's talk went
+            import tars_lessons
+            try:
+                tars_lessons.review(self.ask, self.now(), log=self.log)
+            except Exception as e:  # noqa: BLE001 - a failed review mustn't stop the brain
+                self.log(f"Lessons: review failed ({e!r})")
+        return result
 
     def archive(self):
         """Keep every raw diary line forever, by month, and a copy of the notebook."""

@@ -4,6 +4,19 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.7.0 (2026-12-20)
+
+**Learning**
+- Lessons: short things he's learned about talking with G, read before every reply. He adds
+  them himself when something lands or flops (lesson(), drop_lesson()), and every night he
+  reads the day's transcript for the signs (laughs, corrections, "too long", repeats, ignored
+  questions) and rewrites the list. Kept in `.claude_tars\lessons.md`, editable.
+- "Hey TARS" learns G's voice: the Pi keeps fingerprints (78 numbers a second, no audio) of
+  wakes, false wakes, near misses and ordinary talk, labelled by what happened next. Each night
+  the PC trains a small personal model and only sends it if it beats the stock model on
+  samples it never saw, in nearly every check. It can only nudge the score, never take over.
+  Shown in the self-check as "learning G's voice".
+
 ## 0.6.2 (2026-12-20)
 - Screen lid: panel size and position measured off Waveshare's full-size drawing (61.0 mm
   long, 5.0 mm from the far end), so the glass sits flush where it should.

@@ -122,9 +122,9 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 raise BadRequest("body too large")
             return self.rfile.read(length)
 
-        def _json(self):
+        def _json(self, limit=MAX_JSON):
             try:
-                data = json.loads(self._body(MAX_JSON) or b"{}")
+                data = json.loads(self._body(limit) or b"{}")
             except ValueError:
                 raise BadRequest("body is not valid JSON") from None
             if not isinstance(data, dict):
@@ -188,6 +188,13 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 self._get_heard()
             elif path == "/transcript":
                 self._get_transcript()
+            elif path == "/wake_samples":
+                learn = getattr(listener, "learn", None) if listener else None
+                det = getattr(listener, "_detector", None) if listener else None
+                personal = getattr(det, "personal", None) if det else None
+                self._send(200, {"threshold": getattr(det, "threshold", None),
+                                 "samples": learn.all() if learn else [],
+                                 "personal": personal.meta if personal else None})
             elif path == "/mood_speeds":
                 self._send(200, mood_speeds.get() if mood_speeds else {})
             elif path == "/wake_voice":
@@ -281,6 +288,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/shutdown": self._shutdown, "/levels": self._levels,
                 "/wake_voice": self._wake_voice,
                 "/listen_again": self._listen_again, "/mood_speeds": self._mood_speeds,
+                "/wake_personal": self._wake_personal,
                 "/sleep": self._sleep, "/wake": self._wake, "/restart": self._restart,
                 "/transcript": self._post_transcript,
             }.get(path)
@@ -443,6 +451,27 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             if unknown:
                 raise BadRequest(f"unknown setting: {', '.join(sorted(unknown))}")
             self._send(200, persona.update(**data))
+
+        def _wake_personal(self):
+            """The PC sends G's personal wake model ({} or {"off": true} switches it off)."""
+            det = getattr(listener, "_detector", None) if listener else None
+            if not det or not cfg:
+                return self._send(503, {"error": "no wake word listener"})
+            data = self._json(limit=262144)
+            from . import wake_learn
+            if data.get("off"):
+                det.personal = None
+                try:
+                    os.remove(os.path.expanduser(cfg.wake_personal_file))
+                except OSError:
+                    pass
+                return self._send(200, {"personal": None})
+            try:
+                wake_learn.save_model(cfg.wake_personal_file, data)
+            except (ValueError, KeyError, TypeError) as e:
+                raise BadRequest(f"not a usable model: {e}")
+            det.personal = wake_learn.load_model(cfg.wake_personal_file)
+            self._send(200, {"personal": det.personal.meta if det.personal else None})
 
         def _mood_speeds(self):
             if not mood_speeds:

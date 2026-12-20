@@ -13,6 +13,7 @@ import tempfile
 import tars_fillers
 import tars_voices
 import tars_sounds
+import tars_lessons
 import tars_memory
 import tars_wonder
 import tars_settings
@@ -323,6 +324,28 @@ async def add_filler(line: str, kind: str = "wait", mode: str = "tars") -> str:
         return tars_fillers.add(line, kind, mode)
     except ValueError as e:
         raise ToolError(str(e)) from None
+
+
+@mcp.tool()
+async def lesson(note: str) -> str:
+    """Note something you've learned about talking with G, so you do better next time: what
+    landed, what flopped, how he likes things ("short answers when he's in the shop", "he
+    laughs at the deadpan ones", "he says 'the shop' for the garage"). One short practical line.
+    Your lessons are given to you before every reply, and you review them every night."""
+    return tars_lessons.add(note)
+
+
+@mcp.tool()
+async def lessons() -> str:
+    """Read your lessons about talking with G."""
+    items = tars_lessons.lessons()
+    return "\n".join(f"- {x}" for x in items) or "No lessons yet."
+
+
+@mcp.tool()
+async def drop_lesson(text: str) -> str:
+    """Drop a lesson that turned out wrong, or that G asks you to forget (any part of it)."""
+    return tars_lessons.drop(text)
 
 
 @mcp.tool()

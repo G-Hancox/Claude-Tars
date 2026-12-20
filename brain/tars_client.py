@@ -123,6 +123,14 @@ class Tars:
         from urllib.parse import quote
         return self._request("POST", "/play?name=" + quote(str(name)[:80]), wav_bytes, timeout=20)
 
+    def wake_samples(self):
+        """The wake word's fingerprints for learning G's voice, and its threshold."""
+        return self._request("GET", "/wake_samples", timeout=30)
+
+    def wake_personal(self, model):
+        """Send a personal wake model (or {"off": True} to go back to the stock one)."""
+        return self._request("POST", "/wake_personal", model, timeout=30)
+
     def listen_again(self, seconds=8):
         """Keep the mic open for a follow-up once he's finished speaking, no wake word needed."""
         return self._request("POST", "/listen_again", {"seconds": seconds})

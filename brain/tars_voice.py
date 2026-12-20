@@ -49,7 +49,7 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,mcp__tars__levels,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
+           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
            "WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
             "yourself: take a look() around first if you're curious (your call), then greet G with "
@@ -814,6 +814,8 @@ def main(argv=None):
         print(message, flush=True)
         tars_transcript.write("TARS", message, "dream")
     voice.dream = tars_dream.Dreamer(voice.dream_ask, log=dream_log)
+    import tars_wake_learn
+    voice.wake_trainer = tars_wake_learn.Trainer(tars, log=dream_log)
     if "--idle-now" in argv:
         # Test mode: one idle moment right now, whatever the timer, quiet hours, daily cap or
         # on/off switch say. It still won't interrupt him if he's listening, talking or moving.
@@ -912,6 +914,11 @@ def run_session(tars, voice, after, stop_when_off=False):
                 voice.idle.tick(last_voice_turn_s_ago=voice.clock() - voice.last_handled)
                 if voice.dream:
                     voice.dream.tick(busy=bool(voice.session))
+                if getattr(voice, "wake_trainer", None):
+                    try:
+                        voice.wake_trainer.tick(busy=bool(voice.session))   # learn G's "Hey TARS"
+                    except Exception as e:  # noqa: BLE001
+                        print(f"(wake word learning failed: {e!r})", flush=True)
                 continue
             after = num
             if kind == "wav":
