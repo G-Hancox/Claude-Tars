@@ -67,8 +67,9 @@ PROMPT = """\
 Nobody has asked you anything. This is an idle moment: you've woken up on your own for a
 minute, in G's home, in the TARS body he's building. It's {when}.
 
-If you're curious what's around you, take a look through your camera with look() (it's
-off until you do; one look is plenty). That's your call too. Then choose one thing, or nothing:
+{senses}
+Decide from what you sense now, not from what earlier moments were: each moment is new.
+Then choose one thing, or nothing:
 {options}
 
 There's no task here. You don't have to be funny, useful or interesting, and you don't have
@@ -387,16 +388,37 @@ class Idle:
                        "  know you asked),\n- or do nothing at all.\n"
                        "(Your screen isn't fitted yet, so showing something isn't an option today.)")
             choices = "say, ask or nothing"
-        return PROMPT.format(when=f"{when} ({part})", recent=recent_text,
+        senses = ("Use your senses first, every time: look() through your camera before you choose "
+                  "(it's quick, and nothing is saved), and check sensors() if they're fitted.")
+        return PROMPT.format(when=f"{when} ({part})", recent=recent_text, senses=senses,
                              options=options, choices=choices), system
 
-    def ask_local(self, local, prompt, system):
+    def senses(self):
+        """What he can sense right now, gathered for him so every moment starts from it: a
+        fresh picture (base64 jpeg, as a list) and a line of text (sensors, or why no picture)."""
+        import base64
+        pictures, lines = [], []
+        try:
+            pictures = [base64.b64encode(self.tars.snapshot()).decode()]
+            lines.append("A picture from your camera, taken just now, is attached: that's what's in "
+                         "front of you right now. (You don't need to call look() for it.)")
+        except Exception as e:  # noqa: BLE001 - asleep, no camera...: go on without it
+            lines.append(f"(Your camera didn't give a picture just now: {one_line(str(e), 80)}.)")
+        try:
+            se = self.tars.status().get("sensors")
+            if se:
+                lines.append(f"Your sensors right now: {json.dumps(se)}")
+        except Exception:  # noqa: BLE001
+            pass
+        return pictures, "\n".join(lines) + "\n\n"
+
+    def ask_local(self, local, prompt, system, pictures=()):
         """One idle moment on his own mind, with looking and memory tools. (reply, problem, used)"""
         import tars_local_tools
         url = self.tars.url
         tools = [t for t in tars_local_tools.schemas(url) if t["function"]["name"] in IDLE_LOCAL_TOOLS]
         return local.ask_with_tools(
-            prompt, system, tools=tools, timeout=180,
+            prompt, system, tools=tools, timeout=180, images=list(pictures),
             run_tool=lambda n, a: (tars_local_tools.run(n, a, url, idle=True) if n in IDLE_LOCAL_TOOLS
                                    else (f"error: {n} isn't for idle moments", [])))
 
@@ -418,15 +440,16 @@ class Idle:
         if reason == "change":
             pct = int(round(100 * float(getattr(self, "change_score", 0) or 0)))
             prompt = ("What woke you: your eyes caught a change in front of you just now (about "
-                      f"{pct}% of the view looked different). Have a look if you're curious what "
-                      "it was.\n\n" + prompt)
+                      f"{pct}% of the view looked different).\n\n" + prompt)
         if reason == "change":
-            prompt = ("Looking is free in this moment, so look() before you decide what it was.\n"
-                      + prompt)
+            prompt = ("Look at what changed before you decide what it was.\n" + prompt)
         reply, problem, used = None, "not tried", []
         local = self.local_mind()
         if local is not None:
-            reply, problem, used = self.ask_local(local, LOCAL_NOTE + prompt, system)
+            pictures, sensed = self.senses()
+            reply, problem, used = self.ask_local(local, LOCAL_NOTE + sensed + prompt, system, pictures)
+            if pictures:
+                used = used + ["look"]                 # he saw the picture taken for him
             if not problem and not re.search(r"^\s*[*_]*CHOICE", reply or "", re.M | re.I):
                 problem = "no CHOICE line"
             if problem:

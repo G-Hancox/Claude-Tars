@@ -388,8 +388,18 @@ class OwnMindTests(Base):
         tools = {t["function"]["name"] for t in self.bodies[0]["tools"]}
         self.assertIn("look", tools)
         self.assertFalse(tools & {"show", "levels", "personality", "play_sound"})
-        self.assertIn("look() before you decide", self.bodies[0]["messages"][-1]["content"])
+        self.assertIn("Look at what changed", self.bodies[0]["messages"][-1]["content"])
         self.assertNotIn("| claude", self.log()[-1])
+
+    def test_every_moment_starts_with_a_fresh_picture(self):
+        idle = self.own_mind("CHOICE: say\nTEXT: I see the printer's still at it.\nWHY: saw it")
+        self.tars.snapshot = lambda: b"JPEGDATA"
+        self.assertEqual(idle.run_once(), "say")                 # he saw it, so he may say so
+        first = self.bodies[0]["messages"][1]
+        self.assertEqual(first["images"], ["SlBFR0RBVEE="])
+        self.assertIn("taken just now, is attached", first["content"])
+        self.assertIn("Decide from what you sense now", first["content"])
+        self.assertEqual(self.tars.said, ["I see the printer's still at it."])
 
     def test_describing_a_view_without_looking_does_nothing(self):
         idle = self.own_mind("CHOICE: say\nTEXT: I see G at his desk.\nWHY: hello")

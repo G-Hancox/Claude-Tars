@@ -4,6 +4,16 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.15.1 (2026-12-20)
+
+- Senses first, always: every idle moment on his own mind starts with a fresh picture taken
+  for him (and his sensor readings, once fitted), and he's told to decide from what he senses
+  now, not from earlier moments. On Claude, the moment's instructions say to look() first every
+  time. ("Have a look if you're curious... one look is plenty" had let him choose nothing
+  without looking, copying his own earlier "probably light".)
+- In conversation, both minds are told to look before answering anything about what's around
+  them or what's going on, instead of guessing.
+
 ## 0.15.0 (2026-12-20)
 
 **Idle moments on his own mind**

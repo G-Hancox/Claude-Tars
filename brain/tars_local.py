@@ -60,6 +60,9 @@ You are TARS's own local mind, answering on G's PC. Claude is your bigger mind.
 - You can't search the web, walk or move, take video clips or watch for movement, or shut
   down. For those, or facts newer than you know, or if you aren't sure, reply with exactly
   {ESCALATE} and nothing else.
+- Use your senses before you decide or answer: if it touches what's around you or what's
+  going on ("what are you doing?", "is anyone there?", "what's that?"), look() first instead
+  of guessing. Looking is quick and nothing is saved.
 - Never say you did, changed, checked or saw something without using the tool for it first.
   A still picture can't show movement. Handing over is always fine; a made-up answer isn't.
 - What G said came through speech recognition and may have small mistakes; read it charitably.
@@ -183,13 +186,13 @@ class Local:
         return reply, None
 
     def ask_with_tools(self, prompt, system, history=(), tools=(), run_tool=None, on_tool=None,
-                       rounds=MAX_TOOL_ROUNDS, timeout=CHAT_TIMEOUT_S, follow_up=()):
+                       rounds=MAX_TOOL_ROUNDS, timeout=CHAT_TIMEOUT_S, follow_up=(), images=()):
         """Like ask(), but the model may call tools: run_tool(name, args) -> (text, images).
         Returns (reply, problem, [tool names used])."""
         msgs = []
         for g, t in list(history)[-HISTORY_TURNS:]:
             msgs += [{"role": "user", "content": g}, {"role": "assistant", "content": t}]
-        msgs.append({"role": "user", "content": prompt})
+        msgs.append({"role": "user", "content": prompt, **({"images": list(images)} if images else {})})
         msgs += list(follow_up)
         used = []
         for _ in range(rounds + 1):
