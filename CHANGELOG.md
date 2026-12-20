@@ -4,6 +4,13 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.12.2 (2026-12-20)
+
+- Turning his humor up to 80% or more (in TARS mode) gets a joke straight after the
+  confirmation, darker the higher it goes: "Humor level, 85 percent. Confirmed. Airlock
+  opening in five. Four. Three. Kidding. Mostly." Picked at random from a few per band, with
+  timed pauses. Not when the humor goes down, or in Claude mode.
+
 ## 0.12.1 (2026-12-20)
 
 - His own mind is shown how his humor level sounds: a few example lines for each band (dry,

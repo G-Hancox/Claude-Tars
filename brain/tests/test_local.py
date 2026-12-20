@@ -188,6 +188,18 @@ class LocalMindTests(unittest.TestCase):
         self.assertIn("evil plans", tars_settings.humor_examples(100))
         self.assertIn("sneak up on you", tars_settings.humor_examples(90))
 
+    def test_a_big_humor_step_up_gets_a_joke(self):
+        import tars_settings
+        first = lambda jokes: jokes[0]
+        self.assertIn("Airlock", tars_settings.humor_up_joke(75, 85, first))
+        self.assertIsNone(tars_settings.humor_up_joke(90, 85))      # going down: no joke
+        self.assertIsNone(tars_settings.humor_up_joke(60, 70))      # not high enough
+        self.assertIn("airlock", tars_settings.humor_up_joke(None, 100, first))
+        line = tars_settings.confirmation({"humor": 90}, {"mode": "tars", "humor": 90}, old={"humor": 75})
+        self.assertTrue(line.startswith("Humor level, 90 percent. Confirmed. "))
+        self.assertEqual(tars_settings.confirmation({"humor": 90}, {"mode": "claude", "humor": 90},
+                                                    old={"humor": 75}), "Humor level, 90 percent. Confirmed.")
+
     def test_clean_and_escalated(self):
         self.assertEqual(tars_local.clean("<think>hmm</think> Hi."), "Hi.")
         self.assertTrue(tars_local.escalated("[Ask Claude]"))

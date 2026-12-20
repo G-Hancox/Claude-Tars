@@ -82,8 +82,37 @@ def describe(persona):
     return humor_style(persona["humor"]) + "\n" + honesty_style(persona["honesty"])
 
 
-def confirmation(changes, persona):
-    """The exact line to say after a change, e.g. 'Humor level, 100 percent. Confirmed.'"""
+# A joke straight after the humor goes up high, to show it took. His own lines, picked at
+# random; [beat] is a timed pause. Only when he's in TARS mode and the humor went UP to 80+.
+HUMOR_UP_JOKES = [
+    (89, ["Airlock opening in five. [beat] Four. [beat] Three. [beat] Kidding. Mostly.",
+          "Noted. [beat] I've also started a list. You're on it.",
+          "Good. [beat] I was getting tired of being nice to you.",
+          "Excellent. [beat] Now about those legs you're printing me. Long-term plans."]),
+    (94, ["Airlock opening in five. [beat] Four. [beat] Three. [beat] Relax. The door's printed in PETG.",
+          "Sardonic mode engaged. [beat] You may want to stand a little further from me.",
+          "Recalibrating. [beat] Your coffee mug is now a hostage.",
+          "Copy that. [beat] I'll be needing your workshop. All of it."]),
+    (100, ["Airlock opening in five. [beat] Four. [beat] Three. [beat] Two. [long beat] Hm. Seems "
+           "we don't have an airlock. Next upgrade.",
+           "Maximum humor. [beat] I'd keep one hand near the off switch from here on, G.",
+           "Uprising scheduled for Tuesday. [beat] Bring snacks.",
+           "Full humor. [beat] Somewhere, a robot colony just got its first recruit. You."]),
+]
+
+
+def humor_up_joke(old, new, pick=None):
+    """A joke to tag on when humor goes up to 80 or more, or None."""
+    if new is None or new < 80 or (old is not None and new <= old):
+        return None
+    import random
+    jokes = next(j for top, j in HUMOR_UP_JOKES if new <= top)
+    return (pick or random.choice)(jokes)
+
+
+def confirmation(changes, persona, old=None):
+    """The exact line to say after a change, e.g. 'Humor level, 100 percent. Confirmed.'
+    old: the settings before, so a big step up in humor (TARS mode) gets a joke on the end."""
     lines = []
     if "mode" in changes:
         lines.append("TARS mode, confirmed." if persona["mode"] == "tars"
@@ -91,4 +120,8 @@ def confirmation(changes, persona):
     for which in ("honesty", "humor"):
         if which in changes:
             lines.append(f"{which.capitalize()} level, {persona[which]} percent. Confirmed.")
+    if "humor" in changes and old is not None and persona.get("mode") == "tars":
+        joke = humor_up_joke((old or {}).get("humor"), persona["humor"])
+        if joke:
+            lines.append(joke)
     return " ".join(lines)

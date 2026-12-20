@@ -192,10 +192,11 @@ async def personality(mode: str = "", honesty: int = -1, humor: int = -1) -> str
         changes["honesty"] = int(honesty)
     if humor >= 0:
         changes["humor"] = int(humor)
+    before = await _call(tars.persona) if changes else None
     p = await _call(tars.persona, **changes) if changes else await _call(tars.persona)
     report = f"Mode: {p['mode']}.\n" + tars_settings.describe(p)
     if changes:
-        line = tars_settings.confirmation(changes, p)
+        line = tars_settings.confirmation(changes, p, old=before)
         return (f"CHANGED. Always confirm to G with exactly this line (say it out loud "
                 f"if you're talking through TARS): \"{line}\"\n\n{report}")
     return report

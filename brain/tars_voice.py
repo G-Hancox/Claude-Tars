@@ -316,8 +316,12 @@ class Voice:
             value = int(m.group(2))
             if value > 100:
                 return f"{which.capitalize()} only goes up to 100 percent.", None
+            try:
+                before = self.tars.persona()
+            except TarsError:
+                before = None
             p = self.tars.persona(**{which: value})
-            return tars_settings.confirmation({which: value}, p), None
+            return tars_settings.confirmation({which: value}, p, old=before), None
         m = re.fullmatch(r"(?:can you |could you |please )?play (?:me )?(.+?)(?: please| for me)?", t)
         if m and tars_sounds.find(m.group(1)):
             return self.play_sound(tars_sounds.find(m.group(1))), None
