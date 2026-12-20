@@ -75,15 +75,20 @@ async def watch(seconds: float = 3.0, frames: int = 6) -> list:
         raise ToolError("the camera didn't give any frames")
     try:
         img = tars_motion.sheet(got)
+        heat = tars_motion.motion_map(got)
         motion = tars_motion.summary(got)
     except ImportError:               # no Pillow on this PC: the frames one by one, no motion line
         return [Image(data=j, format="jpeg") for _, j in got] + [
             f"{len(got)} frames over {got[-1][0] - got[0][0]:.1f} s, in order. "
             "(Install Pillow on the PC for the motion line: pip install pillow.)"]
-    return [Image(data=img, format="jpeg"),
-            f"{len(got)} frames over {got[-1][0] - got[0][0]:.1f} s, numbered left to right, "
-            f"then down. {motion}\n(The motion line compares whole frames, so a change in the "
-            "light can look like movement: check the pictures. Note anything worth keeping with seen().)"]
+    return [Image(data=img, format="jpeg"), Image(data=heat, format="jpeg"),
+            f"First picture: {len(got)} frames over {got[-1][0] - got[0][0]:.1f} s, numbered left "
+            "to right, then down. Second picture: the last frame darkened, with everything that "
+            f"changed anywhere in the clip in red; that's where to look for movement. {motion}\n"
+            "(Light changes are evened out. Red specks scattered all over are camera noise; a "
+            "red patch in one place is something moving. Small or slow things, like a print "
+            "head making small moves, may need a longer clip: watch(8, 8). Note anything worth "
+            "keeping with seen().)"]
 
 
 @mcp.tool()

@@ -7,8 +7,9 @@ import io
 COLS = 3
 TILE = (320, 240)
 GAP = 4                   # dark line between frames
-SMALL = (64, 48)          # the size frames are compared at
-PIXEL_STEP = 28           # how much a pixel must change (0-255) to count
+SMALL = (128, 96)         # the size frames are compared at
+PIXEL_STEP = 24           # how much a pixel must change (0-255), after evening out the light
+LIGHT_STEP = 6            # average brightness change (0-255) worth calling a light change
 MOVING = 1.5              # percent of the view changed between frames to call it movement
 
 
@@ -17,24 +18,54 @@ def _gray(jpeg):
     return Image.open(io.BytesIO(jpeg)).convert("L").resize(SMALL)
 
 
+def _pixels(img):
+    data = list(img.getdata())
+    return data, sum(data) / len(data)
+
+
 def changes(frames):
-    """[(percent changed, where)] for each pair of frames in a row. where: e.g. "left, top"."""
+    """[(percent changed, where, light change)] for each pair of frames in a row. The light is
+    evened out first (each frame's average brightness taken off), so a camera adjusting its
+    exposure or a lamp going on isn't counted as movement. where: e.g. "left, top"."""
     out = []
-    grays = [_gray(j) for _, j in frames]
     w, h = SMALL
-    for a, b in zip(grays, grays[1:]):
-        pa, pb = a.load(), b.load()
-        moved = [(x, y) for y in range(h) for x in range(w) if abs(pa[x, y] - pb[x, y]) > PIXEL_STEP]
+    grays = [_pixels(_gray(j)) for _, j in frames]
+    for (pa, ma), (pb, mb) in zip(grays, grays[1:]):
+        shift = mb - ma
+        moved = [i for i, (a, b) in enumerate(zip(pa, pb)) if abs((b - mb) - (a - ma)) > PIXEL_STEP]
         pct = 100.0 * len(moved) / (w * h)
         where = ""
         if moved:
-            cx = sum(x for x, _ in moved) / len(moved) / w
-            cy = sum(y for _, y in moved) / len(moved) / h
+            cx = sum(i % w for i in moved) / len(moved) / w
+            cy = sum(i // w for i in moved) / len(moved) / h
             side = "left" if cx < 0.36 else "right" if cx > 0.64 else "middle"
             height = "top" if cy < 0.36 else "bottom" if cy > 0.64 else "centre"
             where = side if height == "centre" else f"{side}, {height}"
-        out.append((round(pct, 1), where))
+        out.append((round(pct, 1), where, round(shift)))
     return out
+
+
+def motion_map(frames):
+    """The last frame, darkened, with everything that moved anywhere in the clip in red, so
+    a small moving thing (a print head) is easy to find."""
+    from PIL import Image
+    w, h = SMALL
+    grays = [_pixels(_gray(j)) for _, j in frames]
+    hit = [0] * (w * h)
+    for (pa, ma), (pb, mb) in zip(grays, grays[1:]):
+        for i, (a, b) in enumerate(zip(pa, pb)):
+            if abs((b - mb) - (a - ma)) > PIXEL_STEP:
+                hit[i] = 255
+    mask = Image.new("L", SMALL)
+    mask.putdata(hit)
+    base = Image.open(io.BytesIO(frames[-1][1])).convert("RGB").resize((TILE[0] * 2, TILE[1] * 2))
+    mask = mask.resize(base.size)
+    dark = base.point(lambda v: v * 6 // 10)
+    red = Image.new("RGB", base.size, (255, 40, 40))
+    out = Image.composite(red, dark, mask)
+    buf = io.BytesIO()
+    out.save(buf, "JPEG", quality=80)
+    return buf.getvalue()
 
 
 def summary(frames):
@@ -44,15 +75,18 @@ def summary(frames):
     steps = changes(frames)
     span = frames[-1][0] - frames[0][0]
     lines = []
-    for i, (pct, where) in enumerate(steps, 1):
+    for i, (pct, where, light) in enumerate(steps, 1):
         word = "still" if pct < MOVING else f"{pct}% changed" + (f", mostly {where}" if where else "")
+        if abs(light) >= LIGHT_STEP:
+            word += f" (light {'brighter' if light > 0 else 'darker'}, not counted as movement)"
         lines.append(f"{i}->{i + 1}: {word}")
     moving = [s for s in steps if s[0] >= MOVING]
     if not moving:
-        verdict = f"Nothing moved over {span:.1f} s (at most {max(p for p, _ in steps)}% of the view changed)."
+        verdict = (f"Nothing big moved over {span:.1f} s (at most {max(s[0] for s in steps)}% of "
+                   "the view changed). Small things can still move under that: check the red map.")
     else:
         verdict = (f"Movement in {len(moving)} of {len(steps)} gaps over {span:.1f} s, "
-                   f"up to {max(p for p, _ in moving)}% of the view.")
+                   f"up to {max(s[0] for s in moving)}% of the view.")
     return verdict + " Frame to frame: " + "; ".join(lines) + "."
 
 

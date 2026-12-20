@@ -102,6 +102,9 @@ class MockCamera:
         self.closed = True
 
 
+CLIP_SETTLE_S = 2.5
+
+
 class OnDemandCamera:
     """The camera, switched on only when a picture is wanted.
 
@@ -195,7 +198,9 @@ class OnDemandCamera:
             return []
         try:
             cam = self._cam
-            wait = self._opened_at + self.settle_s - self.clock()
+            # A clip compares frames, so exposure has to have settled properly first (a freshly
+            # woken camera brightens for a second or two, which reads as movement).
+            wait = self._opened_at + max(self.settle_s, CLIP_SETTLE_S) - self.clock()
             if wait > 0:
                 time.sleep(wait)
             gap = max(0.0, float(seconds)) / (count - 1)

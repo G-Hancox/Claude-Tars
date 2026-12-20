@@ -4,6 +4,15 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.10.1 (2026-12-20)
+
+- Better clips: the camera waits 2.5 s after switching on before a clip, so exposure has
+  settled (a fresh camera brightening read as 41% "movement"). Light changes are evened out
+  and named separately, never counted as movement. Frames are compared at twice the detail.
+- watch() also gives a motion map: the last frame darkened, with everything that changed in
+  the clip in red, so a small moving thing like a print head is easy to find. He's told that
+  small or slow movement may need a longer clip.
+
 ## 0.10.0 (2026-12-20)
 
 - Collecting examples to teach his own mind: each question Claude answers instead of the
