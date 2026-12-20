@@ -4,6 +4,18 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.12.0 (2026-12-20)
+
+**Hearing G better**
+- A bigger speech-to-text model, "small.en" instead of "base.en", on the graphics card when it
+  can be (it falls back to the processor by itself). "whisper_model" in settings.json picks
+  another: "medium.en" is more accurate again. The first start downloads it (about 500 MB).
+- He's handed a word list (TARS, Claude, Gemma, PETG, Cura, servo...) so he expects them.
+- He learns from corrections: when G says "no, I said...", heard_wrong(heard, meant) records
+  the fix (either mind can). It's applied to everything heard after, and the meant words join
+  the word list. Kept in `.claude_tars\hearing.json`, text only. The self-check shows the
+  model, where it runs and how many fixes he's learned.
+
 ## 0.11.1 (2026-12-20)
 
 - His own mind keeps speed changes: its instructions now say which tool sets which speed

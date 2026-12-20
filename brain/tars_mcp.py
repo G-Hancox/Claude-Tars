@@ -470,22 +470,22 @@ async def drop_filler(line: str) -> str:
 
 
 def _transcribe(wav_bytes):
-    global _whisper
+    import tars_hearing
+    import tars_voice
+    return tars_hearing.transcribe(tars_voice.wav_to_floats(wav_bytes))
+
+
+@mcp.tool()
+async def heard_wrong(heard: str, meant: str) -> str:
+    """Fix your hearing: when G says you misheard him ("no, I said Gemma", "that's not what I
+    said"), give the words you heard and the words he actually said, a few words each. From
+    then on, those words are corrected whenever they're heard, and your speech-to-text is told
+    to expect what he meant. Then answer what he actually said."""
+    import tars_hearing
     try:
-        from faster_whisper import WhisperModel
-    except ImportError:
-        return None
-    if _whisper is None:
-        _whisper = WhisperModel(os.environ.get("TARS_WHISPER_MODEL", "base.en"),
-                                device="cpu", compute_type="int8")
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
-        f.write(wav_bytes)
-        path = f.name
-    try:
-        segments, _info = _whisper.transcribe(path)
-        return " ".join(seg.text.strip() for seg in segments).strip()
-    finally:
-        os.unlink(path)
+        return tars_hearing.add_fix(heard, meant)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
 
 
 @mcp.tool()

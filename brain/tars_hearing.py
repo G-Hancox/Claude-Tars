@@ -1,0 +1,132 @@
+"""Turning G's speech into text, and getting better at it.
+
+- A bigger speech model than before ("small.en" instead of "base.en"), on the graphics card
+  when it can be, otherwise the processor. "whisper_model" in settings.json picks another
+  ("medium.en" is more accurate again, a little slower).
+- A word list handed to the model so it expects TARS's own words (names, printer words...).
+- Fixes TARS has learned: when G says "no, I said X", heard_wrong() records what was heard
+  and what was meant. The fix is applied to everything heard after, and the meant words join
+  the word list. Kept in .claude_tars\\hearing.json (text only, no audio).
+"""
+import json
+import os
+import re
+
+FILE = os.environ.get("TARS_HEARING_FILE",
+                      os.path.join(os.path.expanduser("~"), ".claude_tars", "hearing.json"))
+DEFAULT_MODEL = "small.en"
+BASE_WORDS = ["Hey TARS", "TARS", "G", "Claude", "Gemma", "humor", "honesty", "percent",
+              "PETG", "Cura", "3D printer", "servo", "Raspberry Pi", "diagnose"]
+MAX_FIXES = 200
+_model = None
+_where = None
+
+
+def _load():
+    try:
+        with open(FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {}
+    return {"fixes": dict(data.get("fixes") or {}), "words": list(data.get("words") or [])}
+
+
+def _save(data):
+    os.makedirs(os.path.dirname(FILE), exist_ok=True)
+    with open(FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1, ensure_ascii=False)
+
+
+def add_fix(heard, meant):
+    heard, meant = " ".join((heard or "").split()), " ".join((meant or "").split())
+    if not heard or not meant or heard.lower() == meant.lower():
+        raise ValueError("give what you heard and what G actually said, and they must differ")
+    if len(heard) > 80 or len(meant) > 80:
+        raise ValueError("keep each to a few words")
+    data = _load()
+    data["fixes"] = {k: v for k, v in data["fixes"].items() if k.lower() != heard.lower()}
+    data["fixes"][heard] = meant
+    data["fixes"] = dict(list(data["fixes"].items())[-MAX_FIXES:])
+    if meant not in data["words"]:
+        data["words"] = (data["words"] + [meant])[-MAX_FIXES:]
+    _save(data)
+    return f'Got it: "{heard}" means "{meant}". I\'ll hear it right from now on.'
+
+
+def fixes():
+    return _load()["fixes"]
+
+
+def apply_fixes(text):
+    for heard, meant in sorted(fixes().items(), key=lambda kv: -len(kv[0])):
+        text = re.sub(r"(?<!\w)" + re.escape(heard) + r"(?!\w)", meant, text, flags=re.I)
+    return text
+
+
+def vocabulary():
+    words = BASE_WORDS + [w for w in _load()["words"] if w not in BASE_WORDS]
+    return ", ".join(words)[-600:]
+
+
+def _settings_model():
+    try:
+        import tars_start
+        return (tars_start.load_settings().get("whisper_model") or "").strip() or DEFAULT_MODEL
+    except Exception:  # noqa: BLE001
+        return DEFAULT_MODEL
+
+
+def _open(device):
+    from faster_whisper import WhisperModel
+    name = os.environ.get("TARS_WHISPER_MODEL") or _settings_model()
+    if device == "cuda":
+        return WhisperModel(name, device="cuda", compute_type="float16"), f"{name} on the graphics card"
+    return WhisperModel(name, device="cpu", compute_type="int8"), f"{name} on the processor"
+
+
+def _gpu_ok():
+    try:
+        import ctranslate2
+        return ctranslate2.get_cuda_device_count() > 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def model():
+    global _model, _where
+    if _model is None:
+        print("Loading speech-to-text (first time can take a minute)...", flush=True)
+        if _gpu_ok():
+            try:
+                _model, _where = _open("cuda")
+            except Exception as e:  # noqa: BLE001 - missing CUDA libraries: use the processor
+                print(f"(speech-to-text: graphics card not usable, {e}; using the processor)", flush=True)
+        if _model is None:
+            _model, _where = _open("cpu")
+        print(f"Speech-to-text: {_where}.", flush=True)
+    return _model
+
+
+def where():
+    return _where or "not loaded yet"
+
+
+def transcribe(audio):
+    """Text from 16 kHz float samples, with learned fixes applied. None without faster-whisper."""
+    global _model, _where
+    try:
+        import faster_whisper  # noqa: F401
+    except ImportError:
+        return None
+    kw = dict(vad_filter=True, beam_size=5, initial_prompt=vocabulary())
+    try:
+        segments, _ = model().transcribe(audio, **kw)
+        text = " ".join(s.text.strip() for s in segments).strip()
+    except RuntimeError as e:
+        if "cuda" not in str(e).lower() and "cublas" not in str(e).lower() and "cudnn" not in str(e).lower():
+            raise
+        print(f"(speech-to-text: graphics card failed, {e}; switching to the processor)", flush=True)
+        _model, _where = _open("cpu")
+        segments, _ = _model.transcribe(audio, **kw)
+        text = " ".join(s.text.strip() for s in segments).strip()
+    return apply_fixes(text)

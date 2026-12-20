@@ -219,7 +219,9 @@ SETTINGS = {"open_chat_on_power_on": True,        # open the chat window when he
             "local_brain": True,
             "local_model": "gemma4:12b-it-qat",
             # save questions Claude answers, to teach the local mind later (text only, this PC)
-            "save_training": True}
+            "save_training": True,
+            # speech to text: "small.en" (default), "medium.en" more accurate, "base.en" fastest
+            "whisper_model": "small.en"}
 
 
 def load_settings():

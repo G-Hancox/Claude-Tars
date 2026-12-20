@@ -76,7 +76,9 @@ def pc_checks():
     # speech to text
     try:
         import faster_whisper  # noqa: F401
-        out.append(_c("understanding speech", OK, "faster-whisper installed"))
+        import tars_hearing
+        out.append(_c("understanding speech", OK, f"{tars_hearing.where()}; "
+                      f"{len(tars_hearing.fixes())} learned fixes"))
     except ImportError:
         out.append(_c("understanding speech", NOT_FITTED, "faster-whisper isn't installed (pip install faster-whisper)"))
     # updates

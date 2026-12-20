@@ -52,7 +52,7 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__watch,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,mcp__tars__levels,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
+           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__heard_wrong,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
            "WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
             "yourself: take a look() around first if you're curious (your call), then greet G with "
@@ -111,24 +111,13 @@ the film; be TARS in your own words. If G says "Claude mode", drop the character
 
 # ---- speech to text ----------------------------------------------------------------------
 
-_whisper = None
-
-
 def transcribe(wav_bytes):
-    global _whisper
-    try:
-        from faster_whisper import WhisperModel
-    except ImportError:
-        return None
-    if _whisper is None:
-        print("Loading speech-to-text (first time can take a minute)...", flush=True)
-        _whisper = WhisperModel(os.environ.get("TARS_WHISPER_MODEL", "base.en"),
-                                device="cpu", compute_type="int8")
+    """What G said: the bigger speech model, his word list and the fixes TARS has learned
+    (see tars_hearing). None if faster-whisper isn't installed."""
+    import tars_hearing
     # Hand whisper the sound itself, not a file: reading files goes through PyAV, and some PyAV
     # versions don't work with faster-whisper ("unexpected keyword argument 'metadata_errors'").
-    audio = wav_to_floats(wav_bytes)
-    segments, _ = _whisper.transcribe(audio, vad_filter=True)
-    return " ".join(s.text.strip() for s in segments).strip()
+    return tars_hearing.transcribe(wav_to_floats(wav_bytes))
 
 
 def wav_to_floats(wav_bytes, rate=16000):
