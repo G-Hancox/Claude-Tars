@@ -159,6 +159,24 @@ def _model(spec):
     raise RuntimeError(f"couldn't download {name} ({last})")
 
 
+def say_and_wait(tars, text, sleep=time.sleep, clock=time.monotonic, limit=30.0):
+    """Say something and wait until he's finished speaking (the Pi queues speech and answers at
+    once, so listening straight after a say() would record his own voice)."""
+    tars.say(text)
+    sleep(0.4)                                   # let the line reach the speaker
+    end = clock() + limit
+    while clock() < end:
+        try:
+            speaking = bool((tars.status().get("speaker") or {}).get("speaking"))
+        except Exception:  # noqa: BLE001 - can't tell: allow a little time per word instead
+            sleep(min(8.0, 0.4 * len(text.split())))
+            break
+        if not speaking:
+            break
+        sleep(0.2)
+    sleep(0.5)                                   # the room's echo dies away; their turn
+
+
 # ---- voices ---------------------------------------------------------------------------------
 def fbank(audio, rate=16000, n_mels=80):
     """Kaldi-style log mel filterbank (25 ms windows, 10 ms apart), mean taken off each band.
@@ -277,15 +295,14 @@ def learn_voice(tars, name, lines=VOICE_LINES, seconds=6, sleep=time.sleep, to_f
     if to_floats is None:
         import tars_voice
         to_floats = tars_voice.wav_to_floats
-    tars.say(f"Learning {name}'s voice. After each line I say, repeat it back to me. "
-             f"Five lines. Here's the first.")
+    say_and_wait(tars, f"Learning {name}'s voice. After each line I say, repeat it back to me. "
+                       f"Five lines. Here's the first.", sleep=sleep)
     embs = []
     for line in lines:
-        tars.say(line)
-        sleep(0.3)
+        say_and_wait(tars, line, sleep=sleep)
         audio = to_floats(tars.listen(seconds))
         if speech_seconds(audio) < MIN_SPEECH_S:
-            tars.say("I didn't hear that one. Moving on.")
+            say_and_wait(tars, "I didn't hear that one. Moving on.", sleep=sleep)
             continue
         embs.append(voice_embed(audio))
     if len(embs) < 3:
@@ -361,8 +378,8 @@ def learn_face(tars, name, looks=6, gap=0.8, sleep=time.sleep):
     """Guided: a few looks while the person faces the camera. Returns what to tell them."""
     import numpy as np
     name = clean_name(name)
-    tars.say(f"Learning {name}'s face. Look at my camera, and turn your head a little side to "
-             f"side. Starting now.")
+    say_and_wait(tars, f"Learning {name}'s face. Look at my camera, and turn your head a little "
+                       f"side to side. Starting now.", sleep=sleep)
     feats, crowded = [], 0
     for _ in range(looks):
         sleep(gap)

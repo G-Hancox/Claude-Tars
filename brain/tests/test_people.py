@@ -23,13 +23,22 @@ def silence(seconds=2.0):
 
 
 class FakeTars:
+    """Speech takes a few status checks to finish; listening while he's still talking is a bug."""
+
     def __init__(self, clips=(), pictures=()):
         self.said, self.clips, self.pictures = [], list(clips), list(pictures)
+        self.talking = 0
 
     def say(self, text, emotion=None):
         self.said.append(text)
+        self.talking = 3
+
+    def status(self):
+        self.talking = max(0, self.talking - 1)
+        return {"speaker": {"speaking": self.talking > 0}}
 
     def listen(self, seconds):
+        assert self.talking == 0, "listened while TARS was still speaking"
         return self.clips.pop(0)
 
     def snapshot(self):

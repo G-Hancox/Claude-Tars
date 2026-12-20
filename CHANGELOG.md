@@ -4,6 +4,13 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.17.2 (2026-12-20)
+
+- Learning a voice now waits until he's finished saying each line (and the echo's died away)
+  before it listens. The Pi queues speech and answers at once, so it had been recording his
+  own voice: the first voiceprint learned was his, not G's (cleared). Same wait before a face
+  is learned. The tests now fail if he ever listens while still speaking.
+
 ## 0.17.1 (2026-12-20)
 
 - Tray People menu: a submenu per person (G always first, even before he's learned), each with
