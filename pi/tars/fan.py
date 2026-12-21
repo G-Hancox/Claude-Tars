@@ -46,14 +46,21 @@ class SysfsPWM:
         self.ch = os.path.join(self.dir, f"pwm{channel}")
         if not os.path.isdir(self.ch):
             self._write(os.path.join(self.dir, "export"), channel)
-            for _ in range(20):                      # the kernel takes a moment to make the files
-                if os.path.isdir(self.ch):
-                    break
-                time.sleep(settle / 20)
         self.period = int(1e9 / freq_hz)
-        self._write(os.path.join(self.ch, "duty_cycle"), 0)   # duty must stay <= period
-        self._write(os.path.join(self.ch, "period"), self.period)
-        self._write(os.path.join(self.ch, "enable"), 1)
+        # A freshly exported channel's files belong to root for a moment, until the Pi's own
+        # udev rule hands them to the gpio group. Keep trying for a couple of seconds.
+        last = None
+        for _ in range(40):
+            try:
+                self._write(os.path.join(self.ch, "duty_cycle"), 0)   # duty must stay <= period
+                self._write(os.path.join(self.ch, "period"), self.period)
+                self._write(os.path.join(self.ch, "enable"), 1)
+                return
+            except (FileNotFoundError, PermissionError) as e:
+                last = e
+                time.sleep(settle / 4)
+        raise RuntimeError(f"couldn't take over the fan's PWM pin ({last!r}); is the pi user in "
+                           "the gpio group? (groups pi)")
 
     @staticmethod
     def _write(path, value):

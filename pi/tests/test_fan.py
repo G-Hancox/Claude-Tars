@@ -69,6 +69,26 @@ class SysfsTests(unittest.TestCase):
         pwm.set(50)
         self.assertEqual(read("duty_cycle"), "20000")
 
+    def test_waits_for_the_files_to_be_handed_over(self):
+        base = tempfile.mkdtemp()
+        chip = os.path.join(base, "pwmchip0")
+        os.makedirs(os.path.join(chip, "pwm1"))
+        tries = []
+        real = SysfsPWM._write
+
+        def flaky(path, value):
+            if path.endswith("duty_cycle") and len(tries) < 3:
+                tries.append(path)
+                raise PermissionError(13, "Permission denied")
+            real(path, value)
+        SysfsPWM._write = staticmethod(flaky)
+        try:
+            SysfsPWM(0, 1, base=base, settle=0.01)
+        finally:
+            SysfsPWM._write = staticmethod(real)
+        self.assertEqual(len(tries), 3)
+        self.assertEqual(open(os.path.join(chip, "pwm1", "enable")).read(), "1")
+
     def test_says_how_to_set_it_up(self):
         with self.assertRaises(RuntimeError) as e:
             SysfsPWM(0, 1, base=tempfile.mkdtemp())

@@ -5,6 +5,9 @@ last for fixes. The version is in `VERSION`, and shows in the tray icon, the "St
 window and his self-check.
 
 
+
+## 0.22.1 (2026-12-21)
+- Fan: fixed "Permission denied" at start-up. A newly switched-on PWM channel belongs to root for a moment until the Pi hands it to the gpio group; the fan now waits for that instead of giving up.
 ## 0.22.0 (2026-12-21)
 - Pi: **fan control.** The fan on GPIO 13 (pin 33) follows the Pi's temperature: off under 45 °C, ramping to full at 70 °C, never below 30 % while on so it doesn't stall, a one-second kick to spin up, half speed at most while he's asleep unless he's hot. Status shows `fan`; the self-check has a "cooling fan" line.
 - `install-service.sh` adds the hardware PWM line (`dtoverlay=pwm-2chan,...`) to `config.txt`: GPIO 13 for the fan, GPIO 18 for the screens' backlight later. Reboot once after.
