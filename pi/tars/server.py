@@ -326,6 +326,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/wake_personal": self._wake_personal,
                 "/sleep": self._sleep, "/wake": self._wake, "/restart": self._restart,
                 "/transcript": self._post_transcript,
+                "/calibrate_sensors": self._calibrate_sensors,
             }.get(path)
             if not route:
                 return self._send(404, {"error": "not found"})
@@ -356,6 +357,17 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 return self._send(503, {"error": "restarting isn't set up here"})
             self._send(202, {"restarting": True})
             threading.Thread(target=restart, daemon=True).start()
+
+        def _calibrate_sensors(self):
+            """Re-record "upright" and the normal floor distance. He must be standing still,
+            upright, on a flat floor with nothing just in front of him."""
+            if not sensors:
+                return self._send(503, {"error": "the distance and tilt sensors aren't switched on "
+                                                 "(sensors_enabled is false in tars.json)"})
+            if legs.status().get("moving"):
+                raise Busy("he's moving; wait until he's standing still")
+            cal = sensors.calibrate()
+            self._send(200, {"calibrated": cal})
 
         def _sleep(self):
             if not sleeper:

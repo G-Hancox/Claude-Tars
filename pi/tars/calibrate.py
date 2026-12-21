@@ -40,7 +40,8 @@ def calibrate_sensors(cfg):
     s = Sensors(RangeSensors(cfg.vl53_xshut_gpio), MPU6050(cfg.i2c_bus))
     cal = s.calibrate()
     print(f"Saved: floor at {cal.get('floor_mm')} mm, upright = {cal.get('up')}. "
-          "Restart TARS to use it: sudo systemctl restart claude-tars")
+          "Restart TARS to use it: sudo systemctl restart claude-tars "
+          "(or next time, use Recalibrate sensors in the PC tray: no restart needed)")
     return 0
 
 

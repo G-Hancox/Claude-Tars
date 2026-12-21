@@ -113,6 +113,11 @@ class Tars:
     def wake(self):
         return self._request("POST", "/wake", {})
 
+    def calibrate_sensors(self):
+        """Re-record "upright" and the normal floor distance (he must be standing upright, still,
+        on a flat floor). Takes effect at once."""
+        return self._request("POST", "/calibrate_sensors", {}, timeout=15.0)
+
     def shutdown(self):
         """Say goodbye, go limp and power the Pi off. It needs switching back on by hand."""
         return self._request("POST", "/shutdown", {"confirm": True})

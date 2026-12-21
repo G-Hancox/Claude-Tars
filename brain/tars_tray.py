@@ -216,6 +216,13 @@ class TrayState:
         if ask("Shut TARS down? Someone will have to switch him back on by hand."):
             self._try("shutting down", self.tars.shutdown)
 
+    def recalibrate_sensors(self, ask=confirm):
+        """After the tilt or floor sensor is moved or remounted, or if he thinks he's fallen
+        over when he hasn't."""
+        if ask("Recalibrate TARS's sensors?\n\nFirst stand him upright on a flat floor, standing "
+               "still, with nothing just in front of him. Then press Yes."):
+            self._try("sensors recalibrated", self.tars.calibrate_sensors)
+
     def idle_enabled(self):
         import tars_idle
         return bool(tars_idle.load_settings()["enabled"])
@@ -374,6 +381,7 @@ def run_tray(pystray, state, brain):
         Item("Wake up", act(state.wake), enabled=lambda item: state.power == "asleep"),
         Item("Update TARS's body (restarts him)", act(state.restart_tars), enabled=lambda item: state.on),
         Item("Shut TARS down...", act(state.shut_down), enabled=lambda item: state.on),
+        Item("Recalibrate sensors...", act(state.recalibrate_sensors), enabled=lambda item: state.on),
         Menu.SEPARATOR,
         Item("Idle moments", act(state.toggle_idle), checked=lambda item: state.idle_enabled()),
         Item("Open the chat when he's switched on", act(state.toggle_chat_on_power_on),

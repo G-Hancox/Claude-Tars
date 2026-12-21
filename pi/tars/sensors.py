@@ -120,6 +120,7 @@ class Sensors:
         self.stopped_for = None         # the last reason a move was stopped
         self.error = None
         self._running = False
+        self._lock = threading.Lock()   # one reader of the sensors at a time (watch loop vs calibrate)
 
     # -- calibration -------------------------------------------------------------------------------
     def _load(self):
@@ -132,7 +133,16 @@ class Sensors:
             pass
 
     def calibrate(self, samples=20):
-        """Standing upright on a flat floor: remember the floor distance and which way is up."""
+        """Standing upright on a flat floor: remember the floor distance and which way is up.
+
+        Safe to call while he's running (the tray's "Recalibrate sensors"): it takes effect at
+        once, no restart needed."""
+        with self._lock:
+            cal = self._calibrate(samples)
+        self.fallen, self._lean_since, self.stopped_for = False, None, None
+        return cal
+
+    def _calibrate(self, samples):
         floors, ups = [], []
         for _ in range(samples):
             if self.ranges:
@@ -222,7 +232,8 @@ class Sensors:
         def loop():
             while self._running:
                 try:
-                    self.update()
+                    with self._lock:
+                        self.update()
                     self.error = None
                 except Exception as e:  # noqa: BLE001 - keep watching after a bad read
                     self.error = repr(e)

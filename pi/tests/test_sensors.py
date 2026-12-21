@@ -146,6 +146,47 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class RecalibrateTests(unittest.TestCase):
+    def _server(self, sensors, legs=None):
+        cfg = Config()
+        cfg.positions_file = ""
+        legs = legs or Legs(MockPCA9685(), cfg)
+        server = make_server(legs, "127.0.0.1", 0, sensors=sensors)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_address[1]}", legs
+
+    def _post(self, url):
+        req = urllib.request.Request(url + "/calibrate_sensors", data=b"{}", method="POST")
+        return urllib.request.urlopen(req)
+
+    def test_recalibrate_while_running_takes_effect_and_clears_a_fall(self):
+        fake = MockSensors()
+        s = Sensors(fake, fake, calibration=os.path.join(tempfile.mkdtemp(), "c.json"))
+        s.fallen = True
+        fake.floor_mm = 95
+        url, _ = self._server(s)
+        with self._post(url) as r:
+            cal = json.loads(r.read())["calibrated"]
+        self.assertEqual(cal["floor_mm"], 95)
+        self.assertEqual(s.floor_ref, 95)
+        self.assertFalse(s.fallen)
+
+    def test_refused_without_sensors_or_while_moving(self):
+        url, legs = self._server(None)
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self._post(url)
+        self.assertEqual(e.exception.code, 503)
+        fake = MockSensors()
+        s = Sensors(fake, fake, calibration=os.path.join(tempfile.mkdtemp(), "c.json"))
+        url, legs = self._server(s)
+        legs.status = lambda: {"moving": True, "move": "step_forward"}
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self._post(url)
+        self.assertEqual(e.exception.code, 409)
+
+
 class TranscriptTests(unittest.TestCase):
     def test_everything_said_and_shown_is_recorded(self):
         from tars.transcript import Transcript, record_speech
