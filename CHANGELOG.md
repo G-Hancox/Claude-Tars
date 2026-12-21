@@ -4,7 +4,7 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
-## 0.21.0 — 2026-12-21
+## 0.21.0 (2026-12-21)
 - Tray: **Recalibrate sensors...** re-records "upright" and the normal floor distance while he's running. Stand him upright on a flat floor first; it asks before it starts. No restart needed, and it clears a stuck "tipped over".
 - Pi: `POST /calibrate_sensors` (refused while he's moving, or if the sensors aren't switched on). The sensor watch loop and calibration no longer read the sensors at the same time.
 
