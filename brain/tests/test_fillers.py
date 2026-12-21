@@ -190,6 +190,26 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(v.greet(), "Morning. Bench looks busy.")
         self.assertEqual(tars.said[-1], "Morning. Bench looks busy.")
 
+    def test_long_prompts_go_in_through_stdin(self):
+        # Windows caps a command line near 32,000 characters: the nightly review was failing
+        tars = FakeTars()
+        seen = {}
+
+        def run(cmd, **kw):
+            import subprocess
+            seen["cmd"], seen["input"] = cmd, kw.get("input")
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(
+                {"type": "result", "is_error": False, "result": "ok"}))
+        v = Voice(tars, claude_cmd="claude", run=run)
+        long = "x" * 40000
+        self.assertEqual(v.claude_once(long, "sys"), ("ok", None))
+        self.assertEqual(seen["input"], long)
+        self.assertNotIn(long, seen["cmd"])
+        self.assertLess(sum(len(c) for c in seen["cmd"]), 20000)
+        v.claude_once("short question", "sys")
+        self.assertIsNone(seen["input"])
+        self.assertIn("short question", seen["cmd"])
+
     def test_local_commands_get_no_filler(self):
         FakeTimer.made = []
         tars = FakeTars()

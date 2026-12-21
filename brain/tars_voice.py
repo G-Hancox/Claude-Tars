@@ -206,10 +206,17 @@ def spoken(text):
     return text
 
 
-def stream_lines(cmd, cwd, env, timeout):
-    """Run a command and hand back its output line by line as it comes."""
+LONG_PROMPT = 8000   # characters: longer prompts go to Claude Code through stdin
+
+
+def stream_lines(cmd, cwd, env, timeout, input=None):
+    """Run a command and hand back its output line by line as it comes. input: text for its stdin."""
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            stdin=subprocess.PIPE if input is not None else None,
                             text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+    if input is not None:
+        proc.stdin.write(input)
+        proc.stdin.close()
     killer = __import__("threading").Timer(timeout, proc.kill)
     killer.daemon = True
     killer.start()
@@ -543,7 +550,10 @@ class Voice:
         on_tool(name) is called as Claude reaches for each tool, when streaming is available."""
         if not self.claude:
             return None, "can't find Claude Code on this PC"
-        cmd = [self.claude, "-p", prompt, "--output-format", "json",
+        # Windows caps a command line at about 32,000 characters, and the nightly review sends a
+        # whole day's transcript: long prompts go in through stdin instead
+        stdin_text = prompt if len(prompt) > LONG_PROMPT else None
+        cmd = [self.claude, "-p"] + ([] if stdin_text else [prompt]) + ["--output-format", "json",
                "--append-system-prompt", system,
                "--strict-mcp-config", "--mcp-config", os.path.join(HERE, ".mcp.json"),
                "--allowedTools", allowed, "--disallowedTools", denied]
@@ -557,18 +567,19 @@ class Voice:
         self.last_timing = None
         tars_local.mark("claude", model or voice_model() or None, True)
         try:
-            return self._claude_run(cmd, env, timeout, on_tool)
+            return self._claude_run(cmd, env, timeout, on_tool, stdin_text)
         finally:
             tars_local.mark("claude", None, False)
 
-    def _claude_run(self, cmd, env, timeout, on_tool):
+    def _claude_run(self, cmd, env, timeout, on_tool, stdin_text=None):
         if on_tool and self.stream:
             i = cmd.index("--output-format")
             cmd[i + 1:i + 2] = ["stream-json", "--verbose"]
             out, extra = None, []
             t0, ready, model, tools = time.monotonic(), None, None, []
             try:
-                for line in self.stream(cmd, cwd=HERE, env=env, timeout=timeout):
+                more = {"input": stdin_text} if stdin_text is not None else {}
+                for line in self.stream(cmd, cwd=HERE, env=env, timeout=timeout, **more):
                     try:
                         event = json.loads(line)
                     except ValueError:
@@ -605,6 +616,8 @@ class Voice:
         else:
             try:
                 extra_kw = {"creationflags": NO_WINDOW} if NO_WINDOW and self.run is subprocess.run else {}
+                if stdin_text is not None:
+                    extra_kw["input"] = stdin_text
                 r = self.run(cmd, cwd=HERE, capture_output=True, text=True, encoding="utf-8",
                              timeout=timeout, env=env, **extra_kw)
             except subprocess.TimeoutExpired:

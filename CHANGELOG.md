@@ -8,6 +8,9 @@ window and his self-check.
 
 
 
+
+## 0.22.4 (2026-12-21)
+- PC: the nightly lessons review failed with "The filename or extension is too long": a whole day's transcript went on the command line, past Windows' limit. Long prompts now go to Claude Code through stdin.
 ## 0.22.3 (2026-12-21)
 - CAD, upper lid: a closed hood behind the floor sensor's slanted window, so you can't see into the body through it (checked with the boards in: no line of sight gets through). The two windows now sit as a centred pair; the tilt sensor moved off to the side.
 ## 0.22.2 (2026-12-21)
