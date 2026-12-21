@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TARS wiring: power and sensors</title>
+<title>TARS wiring: power, sensors and screens</title>
 <meta name="claude:search" content="Wiring diagrams for a small walking TARS robot: the battery, switch and two converters that power the servo board and Raspberry Pi, and the I2C sensors (two laser distance sensors, a tilt sensor, an optional battery monitor) with every pin listed. A datasheet-style reference page with two schematics, pictures of each part and connection tables.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e9ecf5);--soft:light-dark(#4a5163,#a7aec2);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--cobalt:#1240e0;--pos:light-dark(#d1202f,#ff5a66);--opt:light-dark(#7a8199,#8c93ab)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e9ecf5);--soft:light-dark(#4a5163,#a7aec2);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--cobalt:#1240e0;--spi:light-dark(#7a2fc0,#c39bff);--ctl:light-dark(#b45f00,#ffb14d);--pos:light-dark(#d1202f,#ff5a66);--opt:light-dark(#7a8199,#8c93ab)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -43,10 +43,10 @@ nav a{color:var(--cobalt);text-decoration:none}
 :root[data-theme=dark] nav a,:root:not([data-theme=light]) nav a{color:light-dark(#1240e0,#8fa8ff)}
 </style>
 <header><div class="wrap">
-  <h1>TARS wiring: power and sensors</h1>
+  <h1>TARS wiring: power, sensors and screens</h1>
   <p>One battery feeds two converters: 6.2&nbsp;V for the servos, 5&nbsp;V for the Pi. Every sensor shares the servo board's four I2C wires; the floor sensor adds one more.</p>
 </div></header>
-<nav><div class="wrap scroll"><a href="#power">Power</a><a href="#sensors">Sensors</a><a href="#checks">Before switching on</a></div></nav>
+<nav><div class="wrap scroll"><a href="#power">Power</a><a href="#sensors">Sensors</a><a href="#screens">Screens</a><a href="#header">Every Pi pin</a><a href="#checks">Before switching on</a></div></nav>
 
 <style>
 section{padding-block:36px 8px}
@@ -242,6 +242,55 @@ td b{font-weight:600}
   </table></div>
 </div></section>
 
+<section id="screens"><div class="wrap">
+  <h2>Screens: two on one SPI bus</h2>
+  <p class="lead">The two Waveshare 2.4" screens share every wire except CS (chip select): the Pi talks to one at a time by pulling that screen's CS low. This is Waveshare's own wiring for one screen, plus pin 26 for the second.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Screen pin</th><th>Left screen</th><th>Right screen</th><th>What it is</th></tr></thead>
+    <tbody>
+      <tr><td><b>VCC</b></td><td>pin 2 (5 V)</td><td>pin 4 (5 V)</td><td>Power. The module takes 3.3 V or 5 V; 5 V keeps the load off the sensors' 3.3 V.</td></tr>
+      <tr><td><b>GND</b></td><td>pin 9</td><td>pin 14</td><td>Ground</td></tr>
+      <tr><td><b>DIN</b></td><td>pin 19 (GPIO 10, MOSI)</td><td>pin 19 (GPIO 10, MOSI)</td><td>The picture data</td></tr>
+      <tr><td><b>CLK</b></td><td>pin 23 (GPIO 11, SCLK)</td><td>pin 23 (GPIO 11, SCLK)</td><td>SPI clock</td></tr>
+      <tr><td><b>CS</b></td><td>pin 24 (GPIO 8, CE0)</td><td>pin 26 (GPIO 7, CE1)</td><td>Picks which screen is listening. <b>The only wire that differs.</b></td></tr>
+      <tr><td><b>DC</b></td><td>pin 22 (GPIO 25)</td><td>pin 22 (GPIO 25)</td><td>Data or command</td></tr>
+      <tr><td><b>RST</b></td><td>pin 13 (GPIO 27)</td><td>pin 13 (GPIO 27)</td><td>Reset: both reset together at start-up</td></tr>
+      <tr><td><b>BL</b></td><td>pin 12 (GPIO 18)</td><td>pin 12 (GPIO 18)</td><td>Backlight: lets him dim or blank both screens (sleep mode)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid">
+    <div class="note"><h3>Joining the shared wires</h3><ul>
+      <li>Each screen comes with an 8-wire PH2.0 lead. Splice DIN, CLK, DC, RST and BL from the two leads together, then one wire each to the Pi.</li>
+      <li>Keep these leads short (under about 20 cm). SPI is fast and long wires give a speckled picture.</li>
+    </ul></div>
+    <div class="note"><h3>Then on the Pi</h3><ul>
+      <li><code>sudo raspi-config</code> → Interface Options → <b>SPI</b> → enable, then reboot.</li>
+      <li>The screen driver for the pair is still to write; it waits until the screens are here to test on.</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section id="header"><div class="wrap">
+  <h2>Every Pi pin, in one place</h2>
+  <p class="lead">The Pi's 40-pin header seen from above, pin 1 at the top left (the square pad, nearest the SD card end). Coloured pins are in use; grey ones are free. Nothing clashes: the sensors, the screens and the floor sensor's XSHUT each have their own pins.</p>
+  <figure>
+    <div class="scroll"><svg id="hdr" style="min-width:720px" viewBox="0 0 960 760" role="img" aria-label="Raspberry Pi 40-pin header with every connection: pins 1, 3, 5, 6 the I2C sensor bus; pin 11 the floor sensor XSHUT; pins 2, 4, 9, 14 screen power and ground; pins 19, 23, 24, 26 the screens' SPI; pins 12, 13, 22 the screens' backlight, reset and data/command."></svg></div>
+    <figcaption>Key: <span style="color:var(--pos)">■ power</span> · <b>■ ground</b> · <span style="color:var(--cobalt)">■ I2C (sensors, servo board)</span> · <span style="color:var(--spi)">■ SPI (screens)</span> · <span style="color:var(--ctl)">■ control wires</span> · <span style="color:var(--opt)">■ free</span></figcaption>
+  </figure>
+
+  <h3 style="margin-top:26px;font-size:20px">Not on the pins</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Part</th><th>Plugs into</th></tr></thead>
+    <tbody>
+      <tr><td><b>Power</b></td><td>USB-C port, from the 12 V → 5 V regulator</td></tr>
+      <tr><td><b>Camera (OV5647)</b></td><td>CAMERA ribbon socket (CSI)</td></tr>
+      <tr><td><b>USB sound card</b></td><td>Any USB port</td></tr>
+      <tr><td><b>Servos</b></td><td>The PCA9685, channels 0–3, not the Pi</td></tr>
+      <tr><td><b>DISPLAY socket (DSI)</b></td><td>Now empty: the twin screens replace V3's 5" screen</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
 <section id="checks"><div class="wrap">
   <h2>Before switching on</h2>
   <div class="grid">
@@ -294,6 +343,46 @@ td b{font-weight:600}
   const dot = document.createElementNS(ns, "circle");
   dot.setAttribute("cx", 930); dot.setAttribute("cy", 330); dot.setAttribute("r", 4.5); dot.setAttribute("fill", "currentColor");
   g.appendChild(dot);
+}
+
+{
+  // the 40-pin header: [pin, name, use, kind]
+  const P = [
+    [1,"3.3 V","sensors bus power","pwr"],[2,"5 V","left screen VCC","pwr"],
+    [3,"GPIO 2 · SDA","I2C data (bus)","i2c"],[4,"5 V","right screen VCC","pwr"],
+    [5,"GPIO 3 · SCL","I2C clock (bus)","i2c"],[6,"GND","sensors bus GND","gnd"],
+    [7,"GPIO 4","",""],[8,"GPIO 14","",""],
+    [9,"GND","left screen GND","gnd"],[10,"GPIO 15","",""],
+    [11,"GPIO 17","floor sensor XSHUT","ctl"],[12,"GPIO 18","screens BL (both)","ctl"],
+    [13,"GPIO 27","screens RST (both)","ctl"],[14,"GND","right screen GND","gnd"],
+    [15,"GPIO 22","",""],[16,"GPIO 23","",""],
+    [17,"3.3 V","spare 3.3 V",""],[18,"GPIO 24","",""],
+    [19,"GPIO 10 · MOSI","screens DIN (both)","spi"],[20,"GND","",""],
+    [21,"GPIO 9 · MISO","not needed",""],[22,"GPIO 25","screens DC (both)","ctl"],
+    [23,"GPIO 11 · SCLK","screens CLK (both)","spi"],[24,"GPIO 8 · CE0","left screen CS","spi"],
+    [25,"GND","",""],[26,"GPIO 7 · CE1","right screen CS","spi"],
+    [27,"ID_SD","leave free",""],[28,"ID_SC","leave free",""],
+    [29,"GPIO 5","",""],[30,"GND","",""],[31,"GPIO 6","",""],[32,"GPIO 12","",""],
+    [33,"GPIO 13","",""],[34,"GND","",""],[35,"GPIO 19","",""],[36,"GPIO 16","",""],
+    [37,"GPIO 26","",""],[38,"GPIO 20","",""],[39,"GND","",""],[40,"GPIO 21","",""],
+  ];
+  const col = {pwr:"var(--pos)", gnd:"currentColor", i2c:"light-dark(#1240e0,#8fa8ff)", spi:"var(--spi)", ctl:"var(--ctl)", "":"var(--opt)"};
+  const ns = "http://www.w3.org/2000/svg", svg = document.getElementById("hdr");
+  const el = (t, a, txt) => { const e = document.createElementNS(ns, t);
+    for (const k in a) e.setAttribute(k, a[k]); if (txt) e.textContent = txt; svg.appendChild(e); return e; };
+  el("rect", {x: 440, y: 22, width: 80, height: 716, rx: 8, fill: "var(--bg)", stroke: "currentColor", "stroke-width": 1.6});
+  for (const [n, name, use, kind] of P) {
+    const odd = n % 2 === 1, r = (n - 1) >> 1, y = 44 + r * 35.5, x = odd ? 462 : 498;
+    const c = col[kind], used = !!kind;
+    if (n === 1) el("rect", {x: x - 9, y: y - 9, width: 18, height: 18, fill: c});
+    else el("circle", {cx: x, cy: y, r: 9, fill: used ? c : "none", stroke: c, "stroke-width": 2});
+    el("text", {x: odd ? 432 : 528, y: y + 5, "text-anchor": odd ? "end" : "start", "font-size": 13,
+                fill: "currentColor", "font-weight": 600, opacity: used ? 1 : .55}, String(n));
+    el("text", {x: odd ? 405 : 555, y: y + 5, "text-anchor": odd ? "end" : "start", "font-size": 14,
+                fill: used ? c : "var(--opt)", "font-weight": used ? 600 : 400}, name);
+    if (use) el("text", {x: odd ? 285 : 675, y: y + 5, "text-anchor": odd ? "end" : "start", "font-size": 14,
+                         fill: "currentColor", opacity: used ? 1 : .6}, use);
+  }
 }
 </script>
 </body>

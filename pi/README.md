@@ -20,7 +20,7 @@ Before connecting any servo, **set the XL4015 buck converter to 6.2V** (guide: e
 
 ## Wiring
 
-Diagrams for the power side and the sensors, with every pin: [`docs/wiring.html`](../docs/wiring.html).
+Diagrams for the power side, the sensors, the screens and every Pi pin: [`docs/wiring.html`](../docs/wiring.html).
 
 | Part | Connects to |
 |---|---|
@@ -32,7 +32,7 @@ Diagrams for the power side and the sensors, with every pin: [`docs/wiring.html`
 | Channel 3 | Right leg swing servo |
 | USB sound card | Any Pi USB port |
 | OV5647 camera | Pi **camera** connector (CSI, 15-pin ribbon) |
-| Waveshare 5" screen | Pi **display** connector (DSI, 15-pin ribbon) |
+| 2 x Waveshare 2.4" screens (SPI) | VCC pins 2 / 4 (5V), GND pins 9 / 14, DIN pin 19, CLK pin 23, CS pin 24 (left) / pin 26 (right), DC pin 22, RST pin 13, BL pin 12. Shared except VCC, GND and CS |
 | Pi power | 5V USB regulator → Pi USB-C |
 
 Channels match the V3 guide's servo numbers (torso step 4 photo).
