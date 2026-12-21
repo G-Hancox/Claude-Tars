@@ -1,4 +1,9 @@
-# Sensor lid
+# Sensor lid (replaced: the sensors moved to the upper lid)
+
+> **Don't print this one.** The battery straps onto the inside of the lower lid, right where
+> these cradles sit. The sensors now live in the twin-screen upper lid, above the screens:
+> see `cad/screens/README.md`. Use the original `lower_lid.stl` for the lower lid.
+> `make_sensor_lid.py` stays because the upper lid reuses its cradles.
 
 `lower_lid_sensors.stl` is a reprint of TARS's **lower lid** with all three sensors built in
 behind it. From the front you only see two small openings: a 7 x 4.4 mm window for the ahead

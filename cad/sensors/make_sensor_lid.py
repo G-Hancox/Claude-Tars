@@ -57,21 +57,26 @@ def lid_in_frame():
     return m, shift
 
 
-def ahead_cradle(cy=72.0):
-    """Board flat against the plate, chip facing out through a window."""
+def ahead_cradle(cy=72.0, tp=None):
+    """Board flat against the plate, chip facing out through a window. tp: plate thickness
+    in front of it (defaults to this lid's TP)."""
+    TP_ = TP if tp is None else tp
     ix, iy = VL53[0] / 2 + 0.8, VL53[1] / 2 + FIT           # loose along, a sliding fit across
-    top = TP + STANDOFF + 1.6 + 1.2
-    walls = box((CX - ix - WALL, cy - iy - WALL, TP - 0.2), (CX + ix + WALL, cy + iy + WALL, top))
-    walls -= box((CX - ix, cy - iy, TP), (CX + ix, cy + iy, top + 1))
-    ribs = (box((CX - ix, cy - iy, TP - 0.2), (CX - 11.8, cy + iy, TP + STANDOFF))
-            + box((CX + 11.8, cy - iy, TP - 0.2), (CX + ix, cy + iy, TP + STANDOFF)))
-    window = box((CX - WIN[0] / 2, cy - WIN[1] / 2, -1), (CX + WIN[0] / 2, cy + WIN[1] / 2, TP + 0.5))
+    top = TP_ + STANDOFF + 1.6 + 1.2
+    walls = box((CX - ix - WALL, cy - iy - WALL, TP_ - 0.2), (CX + ix + WALL, cy + iy + WALL, top))
+    walls -= box((CX - ix, cy - iy, TP_), (CX + ix, cy + iy, top + 1))
+    ribs = (box((CX - ix, cy - iy, TP_ - 0.2), (CX - 11.8, cy + iy, TP_ + STANDOFF))
+            + box((CX + 11.8, cy - iy, TP_ - 0.2), (CX + ix, cy + iy, TP_ + STANDOFF)))
+    window = box((CX - WIN[0] / 2, cy - WIN[1] / 2, -1), (CX + WIN[0] / 2, cy + WIN[1] / 2, TP_ + 0.5))
     return walls + ribs, window
 
 
-def floor_cradle(oy=54.0, oz=TP + 4.5):
-    """Board tilted 45 degrees: its face points out of the lid and down at the floor.
-    Built in the board's own frame (x across, v up the board, w out of its face), then turned."""
+def floor_cradle(oy=54.0, oz=None, tp=None, down_deg=45.0, depth=14.5, start=WIN, flare_deg=14.0):
+    """Board tilted down_deg below straight ahead: its face points out of the lid and down at
+    the floor. Built in the board's own frame (x across, v up the board, w out of its face),
+    then turned. tp: plate thickness in front; depth: how deep behind the face it may go."""
+    TP = globals()["TP"] if tp is None else tp  # noqa: N806
+    oz = TP + 4.5 if oz is None else oz
     ix, iv = VL53[0] / 2 + 0.8, VL53[1] / 2 + FIT
     # in board frame: w = 0 is the board's front face; the window wall is in front of it
     block = box((-ix - WALL, -iv - WALL, -6), (ix + WALL, iv + WALL, STANDOFF + 8))
@@ -79,21 +84,23 @@ def floor_cradle(oy=54.0, oz=TP + 4.5):
     gap = box((-11.8, -iv, -0.1), (11.8, iv, STANDOFF))               # room for the chip
     # line of sight: flared to follow the sensor's 25-degree view (it widens as it goes out)
     import math
-    g = math.tan(math.radians(14)) * 30
-    corners = [(sx * (WIN[0] / 2 + d), sy * (WIN[1] / 2 + d), w)
+    g = math.tan(math.radians(flare_deg)) * 30
+    corners = [(sx * (start[0] / 2 + d), sy * (start[1] / 2 + d), w)
                for w, d in ((0.0, 0.0), (30.0, g)) for sx in (-1, 1) for sy in (-1, 1)]
     chan = mf.Manifold.hull_points(corners)                 # a smooth taper
-    # turn: w -> (0,-1,-1)/sqrt2 (out and down), v -> (0,1,-1)/sqrt2 (up and out)
+    # turn about the across axis by 180 - down_deg: w (out of the board's face) -> out of the
+    # lid and down_deg below straight ahead (at 45: w -> (0,-1,-1)/sqrt2)
     def place(m):
-        return m.rotate([135, 0, 0]).translate([CX, oy, oz])
+        return m.rotate([180 - down_deg, 0, 0]).translate([CX, oy, oz])
     solid = place(block - slot - gap)
     cut = place(chan)
     # keep the block behind the plate only (nothing sticks out the front)
-    solid = solid ^ box((CX - 20, oy - 14, TP - 0.2), (CX + 20, oy + 16, 14.5))   # no deeper than the lid's own clips
+    solid = solid ^ box((CX - 20, oy - 14, TP - 0.2), (CX + 20, oy + 16, depth))   # no deeper than the lid's own clips
     return solid, cut
 
 
-def mpu_cradle(cy=91.0):
+def mpu_cradle(cy=91.0, tp=None):
+    TP = globals()["TP"] if tp is None else tp  # noqa: N806
     ix, iy = MPU[0] / 2 + 0.6, MPU[1] / 2 + 0.6
     top = TP + 2.0 + 1.6 + 1.0
     walls = box((CX - ix - WALL, cy - iy - WALL, TP - 0.2), (CX + ix + WALL, cy + iy + WALL, top))

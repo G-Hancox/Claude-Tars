@@ -209,7 +209,7 @@ td b{font-weight:600}
       <g fill="currentColor" font-size="12" text-anchor="middle">
         <text x="280" y="420">0x40</text><text x="425" y="420" fill="var(--opt)">0x41 (A0 bridged)</text>
         <text x="570" y="420">0x68</text><text x="715" y="420">0x29 → 0x30</text><text x="875" y="420">0x29</text>
-        <text x="728" y="444" fill="var(--opt)">inside the sensor lid: join wires here, 5 run to the Pi</text>
+        <text x="728" y="444" fill="var(--opt)">inside the upper lid: join wires here, 5 run to the Pi</text>
       </g>
     </svg>
     <figcaption>Dots mark where a board taps a wire; crossings without a dot don't connect. Addresses are what <code>i2cdetect -y 1</code> shows once everything's running.</figcaption>
@@ -222,7 +222,7 @@ td b{font-weight:600}
   <div class="grid">
     <div class="note"><h3>Joining the bus</h3><ul>
       <li>The Pi has one SDA and one SCL pin. The PCA9685 has the same pins on both ends: Pi → one end, and the other end carries on to the sensors and the INA260.</li>
-      <li>Inside the sensor lid, join the three boards' matching wires (solder and heat-shrink), so just five wires run up to the Pi side.</li>
+      <li>Inside the upper lid, above the screens, join the three boards' matching wires (solder and heat-shrink), so just five wires run up to the Pi side.</li>
       <li>A second 3.3&nbsp;V is on pin 17 and more GND on pins 9 and 14, if that's easier than joining.</li>
     </ul></div>
     <div class="note warn"><h3>3.3 V only</h3><ul>

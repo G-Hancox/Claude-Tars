@@ -13,6 +13,17 @@ Board numbers from Waveshare's drawing (measured at 8.79 px/mm): board 70.50 x 4
 5.0 mm from the other. Check the glass thickness with calipers when they arrive: it sets
 how flush the glass sits (GLASS_T below).
 
+It also carries the distance and tilt sensors, in the free plate above the screens (they
+were on the lower lid at first, but that's where the battery straps on). Two small windows
+side by side show above the glass: the "ahead" VL53L0X looking straight out, and the "floor"
+one looking down at the floor in front of him. The MPU-6050 cradle sits beside them with no
+window. The cradles are the same ones as cad/sensors/make_sensor_lid.py; the plate is thinned
+from behind to 1.2 mm around the two windows so the holes stay small.
+
+Floor sensor angle: with him standing, the top of the screens is about 185 mm off the floor
+(Gabe's estimate), so the windows are about 210 mm up. At FLOOR_DOWN_DEG = 60 it hits the
+floor about 12 cm ahead, centred across the body so its view misses his legs.
+
 Lid frame: x up the lid (top = the screw-hole end), y across, z into the body (0 = face).
 """
 import os
@@ -42,6 +53,17 @@ GROOVES_X = (38.5, 96.0, 129.5)
 GROOVE_W, GROOVE_D = 0.4, 0.32
 HOLE_IN = (2.5, 3.0)          # board corner holes: from the ends, from the long edges
 DIMPLE = (1.8, 0.8)           # drill guide: diameter, depth
+
+SENSORS = True                # build the sensor cradles in (False: screens only)
+WIN_X = 118.0                 # height of the two sensor windows on the lid (between the glass
+                              # top, ~102, and the panel line at 129.5)
+FLOOR_Y = FACE_Y              # floor sensor centred across the body: its view misses the legs
+AHEAD_Y = FACE_Y + 32.0       # ahead sensor beside it
+MPU_Y = FACE_Y - 32.0         # tilt sensor on the other side
+MPU_X = 120.0
+SENSOR_TP = 1.2               # plate left in front of the two distance sensors
+FLOOR_DOWN_DEG = 60.0         # floor sensor: degrees below straight ahead
+FLOOR_LIFT = 6.0              # lines the floor window up with the ahead one
 
 
 def lid_in_frame():
@@ -92,10 +114,39 @@ def build():
                 d = trimesh.creation.cylinder(radius=DIMPLE[0] / 2, height=DIMPLE[1] * 2, sections=24)
                 d.apply_translation([x, y, GLASS_T])
                 lid = lid - s.to_manifold(d)
+    if SENSORS:
+        lid = add_sensors(lid)
     mesh = lid.to_mesh()
     return trimesh.Trimesh(mesh.vert_properties[:, :3], mesh.tri_verts), dict(
         L=L, g_top=g_top, g_bot=g_bot, b_top=b_top, b_bot=b_bot, boards=boards,
         opening=(g_bot - FIT, g_span[0], g_top + FIT, g_span[1]))
+
+
+def add_sensors(lid):
+    """The ahead and floor VL53L0X side by side above the glass, the MPU-6050 beside them."""
+    import math
+    tp = SENSOR_TP
+
+    def at(m, x, y):
+        # cradle frame (a across, b up, built at b = 0) -> lid frame (x up, y across)
+        return m.rotate([0, 0, -90]).translate([x, y, 0])
+
+    # thin the 5 mm plate from behind around the two windows (stays clear of the boss at
+    # x 128-146, y > 95 and of the screen pocket below x 106.6)
+    lid = lid - s.box((108.5, AHEAD_Y - 15.5, tp), (126.5, AHEAD_Y + 15.5, 5.1))
+    lid = lid - s.box((108.5, FLOOR_Y - 15.5, tp), (148.0, FLOOR_Y + 15.5, 5.1))
+    a_solid, a_cut = s.ahead_cradle(cy=0.0, tp=tp)
+    # the floor board sits behind and above its window: its line of sight drops this far
+    # between the board's face and the front of the lid
+    oz = tp + 4.5
+    drop = oz * math.tan(math.radians(FLOOR_DOWN_DEG))
+    f_solid, f_cut = s.floor_cradle(oy=0.0, oz=oz, tp=tp, down_deg=FLOOR_DOWN_DEG, depth=14.8,
+                                    start=(4.0, 3.0), flare_deg=13.0)   # just the chip's view
+    # its window comes out lower on the face than the board: lift it so both windows line up
+    lift = FLOOR_LIFT
+    m_solid = s.mpu_cradle(cy=0.0, tp=5.0)
+    lid = lid + at(a_solid, WIN_X, AHEAD_Y) + at(f_solid, WIN_X + drop + lift, FLOOR_Y) + at(m_solid, MPU_X, MPU_Y)
+    return lid - at(a_cut, WIN_X, AHEAD_Y) - at(f_cut, WIN_X + drop + lift, FLOOR_Y)
 
 
 if __name__ == "__main__":

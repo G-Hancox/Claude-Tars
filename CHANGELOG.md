@@ -6,6 +6,9 @@ window and his self-check.
 
 
 
+
+## 0.22.2 (2026-12-21)
+- CAD: the distance and tilt sensors moved from the lower lid to the twin-screen upper lid, above the screens. The lower lid is where the battery straps on. Two small windows side by side; the floor sensor now aims 60° down from about 210 mm up, centred so it misses the legs. The lower lid goes back to the original. `make_sensor_lid.py` cradles take the plate thickness, angle and window size as settings.
 ## 0.22.1 (2026-12-21)
 - Fan: fixed "Permission denied" at start-up. A newly switched-on PWM channel belongs to root for a moment until the Pi hands it to the gpio group; the fan now waits for that instead of giving up.
 ## 0.22.0 (2026-12-21)

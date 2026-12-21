@@ -14,9 +14,29 @@ the glass height: the black PETG then runs edge to edge like the film's screens.
 
 ![compared with the film](front_vs_film.png)
 
+## Sensors, above the screens
+
+The distance and tilt sensors are built into this lid too, in the free plate above the
+glass (the lower lid is where the battery straps on, so they moved up here). From the
+front, two small windows sit side by side above the screens:
+
+| Cradle | Board | What it does |
+|---|---|---|
+| Middle, tilted 60° down | VL53L0X "floor" | looks at the floor about 12 cm in front of him, for table edges and stairs. Centred across the body so it doesn't see his legs. |
+| Beside it, flat | VL53L0X "ahead" | looks straight out, for obstacles |
+| Other side, no window | MPU-6050 (GY-521) | tilt: knows when he's tipped over |
+
+The floor angle is set for windows about 210 mm off the floor (the top of the screens is
+about 185 mm up, Gabe's estimate). If he ends up much taller or shorter, change
+`FLOOR_DOWN_DEG` and regenerate. Boards drop in from behind; a dab of hot glue holds each.
+Run **Recalibrate sensors** in the tray once it's all in place.
+
+![inside and front](upper_lid_sensors.png)
+
 ## Parts
 - 2 x Waveshare 2.4inch LCD Module (240x320, ILI9341, SPI), board 70.5 x 43.3 mm
 - 8 x M2.5 x 5 screws (self-tapping, or regular M2.5 into a drilled 2.0 mm hole)
+- 2 x VL53L0X (GY-VL53L0XV2, 25 x 10.7 mm) and 1 x MPU-6050 (GY-521): measure yours, the sizes are at the top of `cad/sensors/make_sensor_lid.py`
 
 ## Print
 Face down, as it comes, like the original lid. PETG, no supports.
