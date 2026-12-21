@@ -16,13 +16,13 @@ how flush the glass sits (GLASS_T below).
 It also carries the distance and tilt sensors, in the free plate above the screens (they
 were on the lower lid at first, but that's where the battery straps on). Two small windows
 side by side show above the glass: the "ahead" VL53L0X looking straight out, and the "floor"
-one looking down at the floor in front of him. The MPU-6050 cradle sits beside them with no
-window. The cradles are the same ones as cad/sensors/make_sensor_lid.py; the plate is thinned
+one looking down at the floor in front of him, as a pair centred across the body. The
+MPU-6050 cradle sits off to the side above them, with no window. The cradles are the same ones as cad/sensors/make_sensor_lid.py; the plate is thinned
 from behind to 1.2 mm around the two windows so the holes stay small.
 
 Floor sensor angle: with him standing, the top of the screens is about 185 mm off the floor
 (Gabe's estimate), so the windows are about 210 mm up. At FLOOR_DOWN_DEG = 60 it hits the
-floor about 12 cm ahead, centred across the body so its view misses his legs.
+floor about 12 cm ahead, 16 mm off centre, so its view still misses his legs.
 
 Lid frame: x up the lid (top = the screw-hole end), y across, z into the body (0 = face).
 """
@@ -57,10 +57,10 @@ DIMPLE = (1.8, 0.8)           # drill guide: diameter, depth
 SENSORS = True                # build the sensor cradles in (False: screens only)
 WIN_X = 118.0                 # height of the two sensor windows on the lid (between the glass
                               # top, ~102, and the panel line at 129.5)
-FLOOR_Y = FACE_Y              # floor sensor centred across the body: its view misses the legs
-AHEAD_Y = FACE_Y + 32.0       # ahead sensor beside it
-MPU_Y = FACE_Y - 32.0         # tilt sensor on the other side
-MPU_X = 120.0
+FLOOR_Y = FACE_Y - 16.0       # the two windows as a pair, centred across the body
+AHEAD_Y = FACE_Y + 16.0
+MPU_Y = FACE_Y + 25.0         # tilt sensor off to the side, above the ahead sensor
+MPU_X = 138.0
 SENSOR_TP = 1.2               # plate left in front of the two distance sensors
 FLOOR_DOWN_DEG = 60.0         # floor sensor: degrees below straight ahead
 FLOOR_LIFT = 6.0              # lines the floor window up with the ahead one
@@ -140,8 +140,13 @@ def add_sensors(lid):
     # between the board's face and the front of the lid
     oz = tp + 4.5
     drop = oz * math.tan(math.radians(FLOOR_DOWN_DEG))
-    f_solid, f_cut = s.floor_cradle(oy=0.0, oz=oz, tp=tp, down_deg=FLOOR_DOWN_DEG, depth=14.8,
-                                    start=(4.0, 3.0), flare_deg=13.0)   # just the chip's view
+    f_solid, f_cut, f_void = s.floor_cradle(oy=0.0, oz=oz, tp=tp, down_deg=FLOOR_DOWN_DEG, depth=14.8,
+                                            start=(4.0, 3.0), flare_deg=13.0, voids=True)
+    # a solid hood from the plate back to the board, so through the window you only ever see
+    # the sensor and dark plastic, never the inside of the body
+    hw = s.VL53[0] / 2 + 0.8 + s.WALL
+    hood = s.box((-hw, -20.0, tp - 0.2), (hw, 4.0, oz + 2.0)) - f_void
+    f_solid = f_solid + hood
     # its window comes out lower on the face than the board: lift it so both windows line up
     lift = FLOOR_LIFT
     m_solid = s.mpu_cradle(cy=0.0, tp=5.0)

@@ -71,7 +71,8 @@ def ahead_cradle(cy=72.0, tp=None):
     return walls + ribs, window
 
 
-def floor_cradle(oy=54.0, oz=None, tp=None, down_deg=45.0, depth=14.5, start=WIN, flare_deg=14.0):
+def floor_cradle(oy=54.0, oz=None, tp=None, down_deg=45.0, depth=14.5, start=WIN, flare_deg=14.0,
+                 voids=False):
     """Board tilted down_deg below straight ahead: its face points out of the lid and down at
     the floor. Built in the board's own frame (x across, v up the board, w out of its face),
     then turned. tp: plate thickness in front; depth: how deep behind the face it may go."""
@@ -96,6 +97,8 @@ def floor_cradle(oy=54.0, oz=None, tp=None, down_deg=45.0, depth=14.5, start=WIN
     cut = place(chan)
     # keep the block behind the plate only (nothing sticks out the front)
     solid = solid ^ box((CX - 20, oy - 14, TP - 0.2), (CX + 20, oy + 16, depth))   # no deeper than the lid's own clips
+    if voids:                                   # the board's space, for callers that add a hood
+        return solid, cut, place(slot + gap)
     return solid, cut
 
 

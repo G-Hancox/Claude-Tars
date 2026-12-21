@@ -18,13 +18,13 @@ the glass height: the black PETG then runs edge to edge like the film's screens.
 
 The distance and tilt sensors are built into this lid too, in the free plate above the
 glass (the lower lid is where the battery straps on, so they moved up here). From the
-front, two small windows sit side by side above the screens:
+front, two small windows sit side by side above the screens, centred as a pair:
 
 | Cradle | Board | What it does |
 |---|---|---|
-| Middle, tilted 60° down | VL53L0X "floor" | looks at the floor about 12 cm in front of him, for table edges and stairs. Centred across the body so it doesn't see his legs. |
-| Beside it, flat | VL53L0X "ahead" | looks straight out, for obstacles |
-| Other side, no window | MPU-6050 (GY-521) | tilt: knows when he's tipped over |
+| Window pair, left (from the front, right) | VL53L0X "floor", tilted 60° down | looks at the floor about 12 cm in front of him, for table edges and stairs. Near the middle so it doesn't see his legs. A closed hood behind its window means you never see into the body through it. |
+| Window pair, right | VL53L0X "ahead", flat | looks straight out, for obstacles |
+| Off to the side, above them, no window | MPU-6050 (GY-521) | tilt: knows when he's tipped over |
 
 The floor angle is set for windows about 210 mm off the floor (the top of the screens is
 about 185 mm up, Gabe's estimate). If he ends up much taller or shorter, change

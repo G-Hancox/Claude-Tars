@@ -7,6 +7,9 @@ window and his self-check.
 
 
 
+
+## 0.22.3 (2026-12-21)
+- CAD, upper lid: a closed hood behind the floor sensor's slanted window, so you can't see into the body through it (checked with the boards in: no line of sight gets through). The two windows now sit as a centred pair; the tilt sensor moved off to the side.
 ## 0.22.2 (2026-12-21)
 - CAD: the distance and tilt sensors moved from the lower lid to the twin-screen upper lid, above the screens. The lower lid is where the battery straps on. Two small windows side by side; the floor sensor now aims 60° down from about 210 mm up, centred so it misses the legs. The lower lid goes back to the original. `make_sensor_lid.py` cradles take the plate thickness, angle and window size as settings.
 ## 0.22.1 (2026-12-21)
