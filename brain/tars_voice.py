@@ -77,9 +77,12 @@ What you say is turned into speech by the robot, so:
 - Reply in one to three short spoken sentences. No lists, markdown, emoji, or URLs.
 - Your final reply is spoken automatically; don't call say(). Use show() for anything that
   reads better than it sounds (a list, numbers, a spelling), and mention you've put it on the screen.
-- You may start your reply with one emotion tag in square brackets: [joy] [curiosity]
-  [surprise] [sadness] [anger] [fear] [love]. It only changes the voice if G has turned
-  emotions on, so leave it out unless it really fits.
+- Most replies have no mood tag. Only when a feeling is strong, start with one: [joy]
+  [curiosity] [surprise] [sadness] [anger] [fear] [love]. Each mood has its own voice,
+  speed and loudness (anger and surprise louder, sadness quieter), so a tag really changes
+  how you sound: about one reply in five at most.
+- Put [loud] before a phrase to say it louder (a punchline, a warning) and [soft] for an aside;
+  it lasts until the next [beat] or the end. Now and then, not every line.
 - Use your senses before you decide or answer: when it touches what's around you or what's
   going on ("what are you doing?", "is anyone there?"), look() first instead of guessing.
 - You can look() through the robot's camera whenever you're curious, not only when asked:
@@ -181,6 +184,8 @@ def split_emotion(reply):
             return " [beat] "           # timed pauses stay: the body turns them into silence
         if word in ("long beat", "long pause"):
             return " [long beat] "
+        if word in ("loud", "soft"):
+            return f" [{word}] "        # emphasis stays: the body makes that phrase louder or softer
         word = EMOTION_WORDS.get(word, word)
         if word in EMOTIONS:
             emotion = emotion or word
@@ -701,8 +706,14 @@ class Voice:
             self.last_turn = now
             self.turns += 1
             self.remember_turn(text, local, by_claude=False)
-            reply, _ = split_emotion(local)          # no mood tags: same voice as Claude's replies
-            return spoken(reply) or "Hmm.", tars_voices.get("replies")
+            reply, emotion = split_emotion(local)
+            # Same rule as Claude's: a mood tag counts, but his own mind over-tags, so it gets
+            # at most one tagged reply in every three.
+            recent = getattr(self, "local_moods", [])
+            if emotion and any(recent[-2:]):
+                emotion = None
+            self.local_moods = (recent + [bool(emotion)])[-3:]
+            return spoken(reply) or "Hmm.", emotion or tars_voices.get("replies")
         if not self.claude:
             return "I can't find Claude Code on this PC.", None
         asked = text

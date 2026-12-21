@@ -8,6 +8,7 @@ brain collects them here, with what happens only on the PC (his nightly tidy, po
 """
 import datetime as dt
 import os
+import re
 import threading
 import time
 
@@ -23,10 +24,14 @@ def path_for(day=None):
     return os.path.join(FOLDER, f"{(day or dt.date.today()).isoformat()}.txt")
 
 
+MARKS = re.compile(r"\s*\[\s*(?:long\s+)?(?:beat|pause)\s*\]\s*|\s*\[\s*(?:loud|soft)\s*\]\s*", re.I)
+
+
 def write(who, text, kind="said", when=None):
-    """Add one line to the day's transcript."""
+    """Add one line to the day's transcript. Timing and emphasis marks ([beat], [loud]...) are
+    for his voice only, so they're left out."""
     when = when or dt.datetime.now()
-    text = " ".join(str(text).split())
+    text = " ".join(MARKS.sub(" ", str(text)).split())
     if not text:
         return None
     line = f"{when:%H:%M:%S}  {who}{LABELS.get(kind, f' ({kind})')}: {text}"

@@ -127,6 +127,18 @@ class ToolTests(unittest.TestCase):
         text = next(c for c in res.content if c.type == "text").text
         self.assertIn("3 frames over", text)
 
+    def test_mood_loudness_through_the_voice_tool(self):
+        _, (res,) = self.call(("voice", {"mood": "angry", "loudness": 6}))
+        text = res.content[0].text
+        if "Unknown voice" in text:                      # "angry" isn't a word it maps: use anger
+            _, (res,) = self.call(("voice", {"mood": "anger", "loudness": 6}))
+            text = res.content[0].text
+        self.assertIn("+6 dB", text)
+        _, (res,) = self.call(("voice", {"mood": "anger", "loudness": -50}))
+        self.assertIn("+4 dB", res.content[0].text)        # back to the default
+        _, (res,) = self.call(("voice", {}))
+        self.assertIn("Mood loudness:", res.content[0].text)
+
     def test_memory_tools(self):
         _, (saved, again, notes, gone, empty) = self.call(
             ("remember", {"note": "Hallway still to explore"}),

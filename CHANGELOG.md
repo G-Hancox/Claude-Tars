@@ -4,6 +4,23 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+## 0.20.0 (2026-12-21)
+
+**Loudness carries feeling**
+- Each mood has its own loudness against his everyday level: anger +4 dB, surprise and fear
+  +3, joy +2, curiosity +1, love -1, sadness -3. Either mind can change one with
+  voice(mood=..., loudness=...), saved on the Pi. Pi: GET/POST /mood_loudness.
+- [loud] and [soft] in a spoken line make just the next phrase louder (+4 dB) or quieter
+  (-6 dB), until the next [beat]: "Humor setting, [beat] [loud] seventy five percent." Like
+  [beat], they're never said, shown or written to the transcript.
+- To leave room above, everyday speech now plays 4 dB below full (voice_base_db), after the
+  grit, so the drive sounds the same. Raise the speaker volume a little to match.
+- Both minds sound the same: his own mind's mood tags count again, under the same rule as
+  Claude's (only for strong feelings), and it gets at most one tagged reply in three. Since
+  0.9.1 only Claude's tags counted, so Claude's replies often came out in another mood's voice
+  and speed.
+- Lines the PC writes to the transcript no longer show [beat] or other marks.
+
 ## 0.19.0 (2026-12-20)
 
 - Fix misheard lines in the chat window: everything G said by voice has a FIX button. Correct

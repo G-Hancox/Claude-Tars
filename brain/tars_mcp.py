@@ -410,7 +410,7 @@ async def play_sound(name: str) -> str:
 
 
 @mcp.tool()
-async def voice(part: str = "", mood: str = "", speed: int = -1) -> str:
+async def voice(part: str = "", mood: str = "", speed: int = -1, loudness: int = -99) -> str:
     """Choose which of your voices you use for what. Your voice file has one per mood: neutral,
     joy, curiosity, surprise, fear, sadness, anger, love ("excited" or "happy" mean joy).
     part is "fillers" (your lines while you think), "replies" (any reply that doesn't tag its
@@ -420,7 +420,18 @@ async def voice(part: str = "", mood: str = "", speed: int = -1) -> str:
     speed gives a part its own speaking speed, 50-200 percent (100 is your natural pace);
     speed=0 puts it back on your overall speed (set with levels()).
     A mood can have its own speed too: voice(mood="excited", speed=115) with no part, e.g.
-    excited a bit quicker, sad a bit slower. A part's own speed wins over its mood's."""
+    excited a bit quicker, sad a bit slower. A part's own speed wins over its mood's.
+    A mood has its own loudness too, in dB against your everyday level (-12 to +6; by default
+    anger +4, surprise and fear +3, joy +2, curiosity +1, love -1, sadness -3):
+    voice(mood="anger", loudness=6). loudness=0 puts it level with everyday speech, and
+    loudness=-50 puts it back to its default. Confirm in a few words: "Angry voice, louder."."""
+    if mood and not part and loudness != -99:
+        m = tars_voices.mood_of(mood)
+        if not m:
+            return f"Unknown voice '{mood}'. Choose one of: {', '.join(tars_voices.MOODS)}."
+        db = None if loudness <= -50 else max(-12, min(6, loudness))
+        table = await _call(tars.mood_loudness, m, db)
+        return f"Done: your {m} voice is now {table.get(m, 0):+g} dB against your everyday level."
     if not part and not mood and speed < 0:
         try:
             w = await _call(tars.wake_voice)
@@ -432,7 +443,13 @@ async def voice(part: str = "", mood: str = "", speed: int = -1) -> str:
         except Exception:  # noqa: BLE001
             ms = {}
         moods = ", ".join(f"{m} {s}%" for m, s in sorted(ms.items())) or "none (all follow your overall speed)"
-        return "Your voices:\n" + tars_voices.describe(wake, wake_speed) + f"\nMood speeds: {moods}"
+        try:
+            ml = await _call(tars.mood_loudness)
+        except Exception:  # noqa: BLE001
+            ml = {}
+        louds = ", ".join(f"{m} {v:+g} dB" for m, v in sorted(ml.items())) or "unknown (body off)"
+        return ("Your voices:\n" + tars_voices.describe(wake, wake_speed) + f"\nMood speeds: {moods}"
+                + f"\nMood loudness: {louds}")
     if mood and not part and speed >= 0:
         m = tars_voices.mood_of(mood)
         if not m:

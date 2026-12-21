@@ -276,6 +276,54 @@ class MoodSpeeds:
         return data
 
 
+class MoodLoudness:
+    """Each mood's own loudness, in dB against his everyday level (-12 to +6): louder for anger
+    or surprise, quieter for sadness. Built-in defaults until he changes one; saved."""
+
+    def __init__(self, cfg):
+        path = getattr(cfg, "mood_loudness_file", "") or ""
+        self._file = os.path.expanduser(path) if path else None
+        self._mem = {}
+        self.on_change = None
+
+    def learned(self):
+        data = self._mem
+        if self._file:
+            try:
+                with open(self._file) as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                data = {}
+        return {m: float(v) for m, v in (data or {}).items()
+                if m in MOODS and isinstance(v, (int, float)) and -12 <= v <= 6}
+
+    def get(self):
+        from .audio import DEFAULT_MOOD_LOUDNESS
+        return {**DEFAULT_MOOD_LOUDNESS, **self.learned()}
+
+    def set(self, mood, db):
+        """db None puts the mood back to its default."""
+        if mood not in MOODS:
+            raise ValueError(f"mood must be one of: {', '.join(MOODS)}")
+        if db is not None and (isinstance(db, bool) or not isinstance(db, (int, float)) or not -12 <= db <= 6):
+            raise ValueError("loudness must be -12 to +6 dB (or null for the default)")
+        data = self.learned()
+        if db is None:
+            data.pop(mood, None)
+        else:
+            data[mood] = round(float(db), 1)
+        if self._file:
+            tmp = self._file + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(data, f)
+            os.replace(tmp, self._file)
+        else:
+            self._mem = data
+        if self.on_change:
+            self.on_change(self.get())
+        return self.get()
+
+
 class Pronunciations:
     """How he says words his voice gets wrong: word -> spelling to say instead ("hmm" ->
     "hum"). Starts from voice_respell in the config; what he learns is saved on top of it and

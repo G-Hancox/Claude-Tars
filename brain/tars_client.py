@@ -154,6 +154,13 @@ class Tars:
             return self._request("POST", "/mood_speeds", {"mood": mood, "speed": speed or None})
         return self._request("GET", "/mood_speeds")
 
+    def mood_loudness(self, mood=None, db=False):
+        """Each mood's loudness in dB against his everyday level. With mood and db (-12 to +6,
+        or None for the default), sets one."""
+        if mood:
+            return self._request("POST", "/mood_loudness", {"mood": mood, "db": None if db is None else db})
+        return self._request("GET", "/mood_loudness")
+
     def wake_voice(self, mood=None, speed=False):
         """The mood voice (and own speed) for his reply to "Hey TARS". With mood and/or speed
         (50-200, or None for his overall speed), sets them."""

@@ -1347,6 +1347,71 @@ class BeatTests(unittest.TestCase):
         self.assertEqual(without_beats("Wait [beat] for it [Pause] now"), "Wait for it now")
 
 
+class LoudnessTests(unittest.TestCase):
+    def engine(self):
+        import io, wave
+        from tars.audio import PiperVoiceEngine
+        e = PiperVoiceEngine.__new__(PiperVoiceEngine)
+
+        def fake(text, emotion=None):
+            b = io.BytesIO()
+            with wave.open(b, "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+                w.writeframes((10000).to_bytes(2, "little", signed=True) * 1600)   # steady level
+            return b.getvalue()
+        e._wav_uncached = fake
+        e.respell, e.reverb, e.length_scale = {}, 0, 1.0
+        e.base_db, e.loud_db, e.soft_db = -4.0, 4.0, -6.0
+        return e
+
+    @staticmethod
+    def peaks(wav_bytes, pieces):
+        import io, wave
+        import numpy as np
+        with wave.open(io.BytesIO(wav_bytes)) as w:
+            a = np.abs(np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(float))
+        loud = a[a > 0]
+        out, i = [], 0
+        for _ in range(pieces):                    # each piece is 1600 samples of one level
+            out.append(round(float(loud[i]))); i += 1600
+        return out
+
+    def test_moods_have_their_own_level_below_full(self):
+        e = self.engine()
+        self.assertEqual(e.level(), -4.0)
+        self.assertEqual(e.level("anger"), 0.0)                 # never past full
+        self.assertEqual(e.level("sadness"), -7.0)
+        e.mood_loudness = {"joy": 3.0}
+        self.assertEqual(e.level("joy"), -1.0)
+
+    def test_loud_and_soft_tags_and_the_written_line(self):
+        from tars.audio import without_beats
+        e = self.engine()
+        out = e.wav("Humor setting, [beat] [loud] seventy five percent. [soft] Kidding.")
+        quiet, punch, aside = self.peaks(out, 3)
+        self.assertGreater(punch, quiet * 1.5)                  # about +4 dB
+        self.assertLess(aside, quiet * 0.6)                     # about -6 dB
+        self.assertEqual(without_beats("Wait [beat] for [LOUD] it [soft] now"), "Wait for it now")
+        # in an angry line there's no room above, so [loud] adds nothing past full
+        angry = e.wav("Stop [loud] right now.", "anger")
+        a, b = self.peaks(angry, 2)
+        self.assertEqual(a, b)
+
+    def test_mood_loudness_is_saved_and_checked(self):
+        import tempfile
+        from tars.levels import MoodLoudness
+
+        class Cfg:
+            mood_loudness_file = os.path.join(tempfile.mkdtemp(), "m.json")
+        m = MoodLoudness(Cfg())
+        self.assertEqual(m.get()["anger"], 4)                   # built-in default
+        self.assertEqual(m.set("anger", 6)["anger"], 6)
+        self.assertEqual(MoodLoudness(Cfg()).get()["anger"], 6)
+        self.assertEqual(m.set("anger", None)["anger"], 4)
+        with self.assertRaises(ValueError):
+            m.set("anger", 20)
+
+
 class LineSpeedTests(unittest.TestCase):
     def test_a_line_can_carry_its_own_speed(self):
         from tars.audio import PiperVoiceEngine

@@ -47,7 +47,7 @@ class LocalMindTests(unittest.TestCase):
         v = self.voice(["[joy] Morning. Systems nominal."])
         reply, emotion = v.ask_claude("good morning")
         self.assertEqual(reply, "Morning. Systems nominal.")
-        self.assertIsNone(emotion)              # mood tags dropped: same voice as Claude's replies
+        self.assertEqual(emotion, "joy")         # the same rule as Claude's: a tag counts
         self.assertEqual(self.claude.calls, [])
         body = self.ollama.bodies[0]
         self.assertFalse(body["think"])
@@ -294,6 +294,24 @@ class LocalMindTests(unittest.TestCase):
         v.speaker = ("Sarah", "sure")
         self.assertEqual(v.local_command("Hey TARS, call me Sam")[0], "From now on I'll call Sarah Sam.")
         self.assertIn("Sam", tars_people.known())
+
+    def test_his_own_mind_gets_one_mood_in_three(self):
+        v = self.voice(["[joy] One.", "[anger] Two.", "[surprise] Three.", "Four.", "[fear] Five."])
+        moods = [v.ask_claude(f"line {i}")[1] for i in range(5)]
+        self.assertEqual(moods[0], "joy")
+        self.assertNotIn(moods[1], ("anger",))            # too soon after the last tag
+        self.assertNotIn(moods[2], ("surprise",))
+        self.assertEqual(moods[4], "fear")                # two untagged since: allowed again
+
+    def test_loud_and_soft_reach_the_voice_but_not_the_chat(self):
+        import tars_transcript
+        from tars_voice import split_emotion
+        text, mood = split_emotion("[joy] Humor setting, [beat] [LOUD] seventy five. [soft] Kidding.")
+        self.assertEqual(mood, "joy")
+        self.assertEqual(text, "Humor setting, [beat] [loud] seventy five. [soft] Kidding.")
+        tars_transcript.FOLDER = tempfile.mkdtemp()
+        line = tars_transcript.write("TARS", text, "said")
+        self.assertTrue(line.endswith("TARS: Humor setting, seventy five. Kidding."))
 
     def test_clean_and_escalated(self):
         self.assertEqual(tars_local.clean("<think>hmm</think> Hi."), "Hi.")

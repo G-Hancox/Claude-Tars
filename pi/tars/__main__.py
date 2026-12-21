@@ -99,6 +99,16 @@ def main():
             speaker._piper.mood_speeds = speeds
             speaker._piper.__dict__.get("_cache", {}).clear()   # remade at the new speeds
         mood_speeds.on_change = new_mood_speeds
+    from .levels import MoodLoudness
+    mood_loudness = MoodLoudness(cfg)
+    if speaker and getattr(speaker, "_piper", None):
+        speaker._piper.mood_loudness = mood_loudness.get()
+        speaker._piper.base_db = cfg.voice_base_db
+        speaker._piper.loud_db, speaker._piper.soft_db = cfg.voice_loud_db, cfg.voice_soft_db
+
+        def new_mood_loudness(table):
+            speaker._piper.mood_loudness = table
+        mood_loudness.on_change = new_mood_loudness
     from .levels import Pronunciations
     pronounce = Pronunciations(cfg)
     if speaker and getattr(speaker, "_piper", None):
@@ -217,7 +227,8 @@ def main():
                          power_off=power_off, sleeper=sleeper, restart=None if mock else restart,
                          sensors=sensors, transcript=transcript, watcher=watcher,
                          vitals=None if mock else Vitals(cfg), cfg=cfg, startup=STARTUP,
-                         levels=levels, wake_voice=wake_voice, mood_speeds=mood_speeds, pronounce=pronounce)
+                         levels=levels, wake_voice=wake_voice, mood_speeds=mood_speeds, pronounce=pronounce,
+                         mood_loudness=mood_loudness)
     booted = time.monotonic()
     # The 30 minutes count from boot, not from "never used": otherwise he'd doze off right away.
     sleeper.unused_for = lambda: min(server.unused_for(), time.monotonic() - booted)

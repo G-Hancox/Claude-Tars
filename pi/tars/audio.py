@@ -26,9 +26,31 @@ EMOTIONS = ("anger", "curiosity", "fear", "joy", "love", "neutral", "sadness", "
 # Timed pauses TARS can put in a line: "[beat]" (or "[pause]") and "[long beat]".
 BEAT_RE = re.compile(r"\s*\[\s*(long\s+)?(?:beat|pause)\s*\]\s*", re.IGNORECASE)
 BEAT_S, LONG_BEAT_S = 0.6, 1.2
+# Timing and emphasis marks in a spoken line: [beat], [long beat], and [loud] / [soft] for the
+# phrase after them (until the next mark). None of them is ever said or shown.
+MARK_RE = re.compile(r"\s*\[\s*(long\s+beat|long\s+pause|beat|pause|loud|soft)\s*\]\s*", re.IGNORECASE)
+DEFAULT_MOOD_LOUDNESS = {"neutral": 0, "love": -1, "sadness": -3, "curiosity": 1, "joy": 2,
+                         "surprise": 3, "fear": 3, "anger": 4}
+
+
+def apply_gain(wav_bytes, db):
+    """The same sound, db louder (or quieter), never past full scale."""
+    if not db:
+        return wav_bytes
+    import numpy as np
+    with wave.open(io.BytesIO(wav_bytes)) as w:
+        params = w.getparams()
+        a = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32)
+    a = np.clip(a * (10 ** (db / 20.0)), -32768, 32767).astype("<i2")
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setparams(params)
+        w.writeframes(a.tobytes())
+    return out.getvalue()
 
 
 def without_beats(text):
+    text = MARK_RE.sub(" ", str(text))
     """The line as written down (transcript, screen): pauses taken out."""
     return " ".join(BEAT_RE.sub(" ", str(text)).split())
 
@@ -148,7 +170,7 @@ class PiperVoiceEngine:
                 return self.wav(text, emotion)
             finally:
                 tl.length = outer
-        if BEAT_RE.search(text):
+        if MARK_RE.search(text):
             return self._with_beats(text, emotion)
         text = self.respelled(text)
         key = (text, emotion or "neutral", round(self._length(), 3))
@@ -165,18 +187,37 @@ class PiperVoiceEngine:
                 cache.pop(next(iter(cache)))
         return audio
 
+    def level(self, emotion=None):
+        """How loud a line in this mood plays, in dB below full scale: his everyday level
+        (base_db, set below full to leave room) plus the mood's own offset. Never above 0."""
+        moods = {**DEFAULT_MOOD_LOUDNESS, **(self.__dict__.get("mood_loudness") or {})}
+        base = float(self.__dict__.get("base_db", 0.0) or 0.0)
+        return min(0.0, base + float(moods.get(emotion or "neutral", 0)))
+
     def _with_beats(self, text, emotion=None):
-        """A line with [beat]s: each piece made on its own, joined by that much silence."""
-        pieces, gaps, pos = [], [], 0
-        for m in BEAT_RE.finditer(text):
+        """A line with marks: each piece made on its own, joined by the [beat]s' silence, and
+        made louder or softer after a [loud] or [soft] (kept below full scale)."""
+        loud = float(self.__dict__.get("loud_db", 4.0))
+        soft = float(self.__dict__.get("soft_db", -6.0))
+        room = -self.level(emotion)                     # how far this mood is below full
+        pieces, gaps, gains, pos, gain = [], [], [], 0, 0.0
+        for m in MARK_RE.finditer(text):
             pieces.append(text[pos:m.start()])
-            gaps.append(LONG_BEAT_S if m.group(1) else BEAT_S)
+            gains.append(gain)
+            word = m.group(1).lower()
+            if word in ("loud", "soft"):
+                gaps.append(0.0)
+                gain = min(loud, room) if word == "loud" else soft
+            else:
+                gaps.append(LONG_BEAT_S if word.startswith("long") else BEAT_S)
+                gain = 0.0                              # a beat ends any emphasis
             pos = m.end()
         pieces.append(text[pos:])
+        gains.append(gain)
         frames, params, pending = [], None, 0.0
-        for piece, gap in zip(pieces, gaps + [0.0]):
+        for piece, gap, g in zip(pieces, gaps + [0.0], gains):
             if piece.strip():
-                with wave.open(io.BytesIO(self.wav(piece.strip(), emotion))) as w:
+                with wave.open(io.BytesIO(apply_gain(self.wav(piece.strip(), emotion), g))) as w:
                     if params and (w.getframerate(), w.getnchannels()) != (params.framerate, params.nchannels):
                         continue                     # can't happen with one voice; never mix rates
                     params = params or w.getparams()
@@ -351,7 +392,9 @@ class Speaker:
         at once, and it isn't written to the transcript. False if there's no voice to say it."""
         if not self._piper or not text:
             return False
-        self.play_wav(self._piper.wav(text, mood if mood and mood != "neutral" else None, speed))
+        mood = mood if mood and mood != "neutral" else None
+        level = getattr(self._piper, "level", None)
+        self.play_wav(apply_gain(self._piper.wav(text, mood, speed), level(mood) if level else 0))
         return True
 
     def play_wav(self, wav_bytes):
@@ -405,7 +448,9 @@ class Speaker:
 
     def _speak(self, text, emotion=None, speed=None):
         if self._piper:
-            return self._play(self._piper.wav(text, emotion, speed))
+            audio = self._piper.wav(text, emotion, speed)
+            level = getattr(self._piper, "level", None)
+            return self._play(apply_gain(audio, level(emotion) if level else 0))
         return run_pipeline(["espeak-ng", "--stdin", "--stdout"], self._aplay(),
                             without_beats(text).encode())
 

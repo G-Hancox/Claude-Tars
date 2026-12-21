@@ -95,6 +95,10 @@ class Config:
     # python3 -m tars.voice test "Hmmm." --config tars.json
     voice_respell: dict = field(default_factory=lambda: {"hmm": "hmmm", "uh": "uhh"})
     voice_drive: float = 1.5        # the TARS-AI speaker grit (16 kHz, pushed and clipped); 0 = clean
+    voice_base_db: float = -4.0     # everyday speech this far below full, so louder moods and
+                                    # [loud] have room above it (raise the volume to match)
+    voice_loud_db: float = 4.0      # how much [loud] lifts a phrase (never past full)
+    voice_soft_db: float = -6.0     # how much [soft] drops one
     voice_reverb: float = 0.15      # a little room around his voice; 0 = dry, 0.4 = a lot
     voice_reverb_room: float = 0.35 # how long that room rings, seconds
     voice_split_commas: bool = True # little breaks at commas, like TARS-AI
@@ -122,6 +126,7 @@ class Config:
     wake_reply_mood: str = "joy"    # which mood voice says it (TARS can change it)
     wake_voice_file: str = "~/.claude_tars_wake_voice.json"
     mood_speeds_file: str = "~/.claude_tars_mood_speeds.json"
+    mood_loudness_file: str = "~/.claude_tars_mood_loudness.json"
     pronounce_file: str = "~/.claude_tars_pronounce.json"     # words he's learned to say differently   # each mood voice's own speed
     wake_learn: bool = True         # keep fingerprints so the PC can teach it G's voice
     wake_samples_file: str = "~/.claude_tars_wake_samples.jsonl"
