@@ -60,7 +60,8 @@ def _git_version(repo):
 
 
 def checks(cfg, startup, legs=None, camera=None, speaker=None, mic=None, listener=None,
-           display=None, sensors=None, watcher=None, vitals=None, test_camera=False, repo=None):
+           display=None, sensors=None, watcher=None, vitals=None, fan=None, test_camera=False,
+           repo=None):
     out = []
     # legs
     if "Servo board" in startup:
@@ -124,6 +125,22 @@ def checks(cfg, startup, legs=None, camera=None, speaker=None, mic=None, listene
     if watcher is not None:
         err = watcher.status().get("error")
         out.append(_c("noticing changes", PROBLEM if err else OK, err or "glancing every couple of minutes"))
+    # fan
+    if not getattr(cfg, "fan_enabled", True):
+        out.append(_c("cooling fan", OFF, "switched off in tars.json"))
+    elif fan is None:
+        why = startup.get("Fan")
+        if why:
+            out.append(_c("cooling fan", PROBLEM if "set up" in why else NOT_FITTED, why))
+    else:
+        f = fan.status()
+        if f.get("error"):
+            out.append(_c("cooling fan", PROBLEM, f["error"]))
+        else:
+            t, sp = f.get("temp_c"), f.get("speed_pct")
+            hot = t is not None and t >= getattr(cfg, "fan_full_c", 70) + 5
+            words = f"{t} °C, fan {'off' if not sp else f'{sp}%'}" if t is not None else f"fan {sp}%"
+            out.append(_c("cooling fan", PROBLEM if hot else OK, words + (" (running hot)" if hot else "")))
     # vitals
     v = vitals.status() if vitals else {}
     p = v.get("power")

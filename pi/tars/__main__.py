@@ -215,6 +215,16 @@ def main():
                                         or (listener and listener.capturing)))
     if listener:
         listener.on_wake = sleeper.wake          # "Hey TARS" wakes him
+    fan = None
+    if cfg.fan_enabled and not mock:
+        def start_fan():
+            from .fan import Fan, SysfsPWM
+            f = Fan(SysfsPWM(cfg.fan_pwm_chip, cfg.fan_pwm_channel, cfg.fan_freq_hz),
+                    asleep=lambda: sleeper.asleep, quiet_c=cfg.fan_quiet_c, full_c=cfg.fan_full_c,
+                    min_duty=cfg.fan_min_duty)
+            f.start()
+            return f
+        fan = optional("Fan", start_fan)
     from .vitals import Vitals
     watcher = None
     if camera and cfg.watch_enabled and hasattr(camera, "peek"):
@@ -228,7 +238,7 @@ def main():
                          sensors=sensors, transcript=transcript, watcher=watcher,
                          vitals=None if mock else Vitals(cfg), cfg=cfg, startup=STARTUP,
                          levels=levels, wake_voice=wake_voice, mood_speeds=mood_speeds, pronounce=pronounce,
-                         mood_loudness=mood_loudness)
+                         mood_loudness=mood_loudness, fan=fan)
     booted = time.monotonic()
     # The 30 minutes count from boot, not from "never used": otherwise he'd doze off right away.
     sleeper.unused_for = lambda: min(server.unused_for(), time.monotonic() - booted)

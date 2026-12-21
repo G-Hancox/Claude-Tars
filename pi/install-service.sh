@@ -51,6 +51,16 @@ if [ -d /etc/NetworkManager/conf.d ]; then
 fi
 sudo iw dev wlan0 set power_save off 2>/dev/null || true
 
+# Hardware PWM for the cooling fan (GPIO 13) and the screens' backlight (GPIO 18). Takes
+# effect after a reboot.
+BOOTCFG=/boot/firmware/config.txt
+[ -f "$BOOTCFG" ] || BOOTCFG=/boot/config.txt
+PWMLINE="dtoverlay=pwm-2chan,pin=18,func=2,pin2=13,func2=4"
+if [ -f "$BOOTCFG" ] && ! grep -q "^$PWMLINE" "$BOOTCFG"; then
+  echo "$PWMLINE" | sudo tee -a "$BOOTCFG" >/dev/null
+  echo "Added the fan's PWM line to $BOOTCFG: reboot once (sudo reboot) for the fan control."
+fi
+
 sudo systemctl daemon-reload
 sudo systemctl enable claude-tars
 sudo systemctl restart claude-tars      # restart, so new code (and settings) take effect now

@@ -73,6 +73,14 @@ class Config:
     edge_drop_mm: int = 60           # floor this much further than normal = an edge
     obstacle_mm: int = 120           # anything closer ahead blocks forward moves
     fall_deg: int = 35               # leaning more than this = tipped over
+    # Cooling fan on GPIO 13 (see fan.py): off under fan_quiet_c, full speed at fan_full_c.
+    fan_enabled: bool = True
+    fan_pwm_chip: int = 0
+    fan_pwm_channel: int = 1
+    fan_freq_hz: int = 25000
+    fan_quiet_c: float = 45.0
+    fan_full_c: float = 70.0
+    fan_min_duty: int = 30           # small fans stall below about this %
     # Sleep mode: camera off, screen dark, servos limp, still listening for "Hey TARS".
     sleep_after_minutes: int = 30    # fall asleep after this long unused; 0 = never
 

@@ -4,6 +4,10 @@ What changed in TARS, newest first. Versions: the middle number goes up for new 
 last for fixes. The version is in `VERSION`, and shows in the tray icon, the "Starting TARS"
 window and his self-check.
 
+
+## 0.22.0 (2026-12-21)
+- Pi: **fan control.** The fan on GPIO 13 (pin 33) follows the Pi's temperature: off under 45 °C, ramping to full at 70 °C, never below 30 % while on so it doesn't stall, a one-second kick to spin up, half speed at most while he's asleep unless he's hot. Status shows `fan`; the self-check has a "cooling fan" line.
+- `install-service.sh` adds the hardware PWM line (`dtoverlay=pwm-2chan,...`) to `config.txt`: GPIO 13 for the fan, GPIO 18 for the screens' backlight later. Reboot once after.
 ## 0.21.0 (2026-12-21)
 - Tray: **Recalibrate sensors...** re-records "upright" and the normal floor distance while he's running. Stand him upright on a flat floor first; it asks before it starts. No restart needed, and it clears a stuck "tipped over".
 - Pi: `POST /calibrate_sensors` (refused while he's moving, or if the sensors aren't switched on). The sensor watch loop and calibration no longer read the sensors at the same time.

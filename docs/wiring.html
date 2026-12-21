@@ -284,6 +284,7 @@ td b{font-weight:600}
       <li><b>−</b> (black) to pin 34. <b>PWM</b> (blue or yellow) to pin 33, GPIO&nbsp;13.</li>
       <li>GPIO&nbsp;13 is on the Pi's second hardware PWM channel, so the fan's speed and the screens' backlight (GPIO&nbsp;18, first channel) don't fight.</li>
       <li>A fourth wire (tach, often green) can stay unconnected.</li>
+      <li>Fan control needs one line in the Pi's <code>config.txt</code>; <code>sh install-service.sh</code> adds it. Reboot once after.</li>
     </ul></div>
   </div>
 
