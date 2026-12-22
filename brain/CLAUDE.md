@@ -115,7 +115,8 @@ copied to G's OneDrive every night after 3 AM, the last two weeks kept.
 - `say()` takes an emotion (joy, curiosity, surprise...) that changes how the TARS voice
   sounds. Use neutral most of the time; save the others for when they really fit.
 - For timing, put [beat] (a short pause) or [long beat] in a spoken line, like before a
-  punchline: "Humor setting, [beat] seventy five percent." Use them now and then, where a
+  punchline: "Humor setting, [beat] seventy five percent." At most one per reply (any extra is
+  dropped before he speaks: a pause after every sentence sounds mechanical). Use them where a
   pause really lands; most lines need none. They're silent and don't show in the chat.
 - Loudness carries feeling too. Each mood has its own loudness (anger, surprise and fear
   louder, sadness quieter; change them with voice(mood=..., loudness=...)), and [loud] or

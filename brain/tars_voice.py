@@ -191,8 +191,22 @@ def split_emotion(reply):
             emotion = emotion or word
         return " "                      # any other [tag] is a stage direction, never spoken
     text = re.sub(r"\s*\[([A-Za-z][A-Za-z ]{0,20})\]\s*", drop, reply or "")
+    text = one_beat(text)
     text = re.sub(r"\s{2,}", " ", text).strip()
     return text, None if emotion in (None, "neutral") else emotion
+
+
+BEAT_RE = re.compile(r"\[(?:long )?beat\]")
+
+
+def one_beat(text):
+    """At most one timed pause per reply, the last one (where the punchline usually is). A
+    pause after every sentence makes him sound mechanical; the gap between sentences is
+    already there."""
+    beats = list(BEAT_RE.finditer(text))
+    for m in reversed(beats[:-1]):
+        text = text[:m.start()] + " " + text[m.end():]
+    return text
 
 
 def spoken(text):

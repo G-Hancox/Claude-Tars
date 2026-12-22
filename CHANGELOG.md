@@ -9,6 +9,9 @@ window and his self-check.
 
 
 
+
+## 0.23.0 (2026-12-21)
+- Voice: **at most one [beat] per reply**, the last one (where the punchline usually is); extra pauses are dropped before he speaks, from either mind. A pause after every sentence made him sound mechanical. The rules for both minds say so too.
 ## 0.22.4 (2026-12-21)
 - PC: the nightly lessons review failed with "The filename or extension is too long": a whole day's transcript went on the command line, past Windows' limit. Long prompts now go to Claude Code through stdin.
 ## 0.22.3 (2026-12-21)
