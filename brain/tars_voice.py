@@ -454,8 +454,33 @@ class Voice:
         except TarsError:
             tars_transcript.write(tars_robot.NAME, line, "filler")   # body's off: still show it, small
 
+    def heard_himself(self, text, within_s=60.0):
+        """Did the mic just pick up his own voice? What he hears is compared with what he's said
+        in the last minute (fillers too); a close match is his echo, not G."""
+        import difflib
+        words = re.sub(r"[^a-z0-9' ]", " ", str(text).lower()).split()
+        if not words:
+            return False
+        now = time.monotonic()
+        for when, said, filler in getattr(self, "said_recent", []):
+            if now - when > within_s or (len(words) < 3 and not filler):
+                continue        # a short "yes" from G after his "Yes?" is G, not an echo
+            his = re.sub(r"[^a-z0-9' ]", " ", said.lower()).split()
+            if not his:
+                continue
+            a, b = " ".join(words), " ".join(his)
+            if difflib.SequenceMatcher(None, a, b).ratio() > 0.75:
+                return True
+            if len(words) >= 4 and a in b:                 # a stretch of what he said
+                return True
+            if len(his) >= 4 and difflib.SequenceMatcher(None, a, b[:len(a) + 10]).ratio() > 0.75:
+                return True                                # the start of his line, cut off
+        return False
+
     def say_as(self, part, text, emotion=None, filler=False):
         """Say it at that part's own speed, if it has one (fillers, replies)."""
+        self.said_recent = [x for x in getattr(self, "said_recent", [])
+                            if time.monotonic() - x[0] < 120][-20:] + [(time.monotonic(), str(text), filler)]
         speed = tars_voices.speed(part)
         extra = {"filler": True} if filler else {}
         if speed:
@@ -1339,6 +1364,9 @@ def run_session(tars, voice, after, stop_when_off=False):
                     continue
                 if text.strip().lower() in NOISE:
                     print("(heard nothing clear)", flush=True)
+                    continue
+                if voice.heard_himself(text):
+                    print(f"(heard his own voice, ignored: {text[:60]})", flush=True)
                     continue
                 who = "G"
                 try:                                  # whose voice, if anyone's been learned

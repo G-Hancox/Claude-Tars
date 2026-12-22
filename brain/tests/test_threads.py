@@ -246,3 +246,20 @@ class EchoTests(unittest.TestCase):
     def test_body_unreachable_is_not_a_camera_fault(self):
         import tars_local
         self.assertFalse(tars_local.claims_action("[beat] Initiating sequence."))
+
+
+class EchoOfHimselfTests(unittest.TestCase):
+    def test_his_own_words_coming_back_are_ignored(self):
+        import time as _t
+        import tars_voice
+        v = tars_voice.Voice.__new__(tars_voice.Voice)
+        now = _t.monotonic()
+        v.said_recent = [(now, "Almost.", True), (now, "Yes?", False),
+                         (now, "My apologies. I have not actually performed a system reboot. I was merely "
+                               "expressing my confusion regarding our progress.", False)]
+        self.assertTrue(v.heard_himself("Almost."))
+        self.assertTrue(v.heard_himself("Apologies, I have not actually performed a system of it, "
+                                        "I was nearly expressing my confusion regarding our progress, stan-"))
+        self.assertFalse(v.heard_himself("No, you're literally talking to yourself"))
+        self.assertFalse(v.heard_himself("interrupting cow"))
+        self.assertFalse(v.heard_himself("yes"))            # G answering his "Yes?"

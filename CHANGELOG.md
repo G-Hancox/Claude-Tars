@@ -21,6 +21,17 @@ window and his self-check.
 
 
 
+## 0.40.2 (2026-12-22)
+
+- He no longer hears himself. After a spoken answer the mic stays open a few seconds for G's
+  reply; if he started talking during that time (answering something typed in the chat, or a
+  filler line), the mic recorded his own voice and he answered himself, round and round.
+  - Pi: the follow-up recording stops the moment he starts talking (keeping anything G already
+    said), and his own voice is never recorded after "Hey TARS" either.
+  - PC: anything heard that closely matches what he said in the last minute (fillers too) is
+    treated as his own echo and ignored ("heard his own voice" in the log). A short "yes" from
+    G after his "Yes?" still counts.
+
 ## 0.40.1 (2026-12-22)
 
 Fixes from today's logs and chats:

@@ -837,6 +837,35 @@ class WakeTests(unittest.TestCase):
         self.assertEqual(item[1], "wav")
         self.assertEqual(beeps, [])               # and no "Yes?" for a follow-up
 
+    def test_follow_up_never_records_his_own_voice(self):
+        # the follow-up opens, then he starts talking (an answer to something typed): his own
+        # voice is not taken as G's
+        stream = FakeStream([self.silence(1.5), speechy(1.5, seed=3), self.silence(2.0)])
+        clock = [100.0]
+        read = stream.read
+        def timed_read(n):
+            clock[0] += n / RATE
+            return read(n)
+        stream.read = timed_read
+        heard = Heard()
+        talking = lambda: 101.3 < clock[0] < 103.0           # he speaks over the window
+        lst = WakeListener(stream, Detector(model=lambda f: 0.0), heard, beep=lambda: None,
+                           clock=lambda: clock[0], busy=talking)
+        lst.listen_again(5)
+        import tars.wake as wk
+        orig_sleep = wk.time.sleep
+        wk.time.sleep = lambda s: None
+        try:
+            lst._running = True
+            t = threading.Thread(target=lst._loop)
+            t.start()
+            wait_for(lambda: lst.error is not None, 5)
+            lst._running = False
+            t.join(3)
+        finally:
+            wk.time.sleep = orig_sleep
+        self.assertIsNone(heard.wait_after(0, 0))   # nothing queued as G's words
+
     def test_wake_then_capture_what_was_said(self):
         heard, beeps = self.run_listener(
             [self.silence(1.0), speechy(0.6), self.silence(0.6), speechy(2.0, seed=5), self.silence(2.0)])

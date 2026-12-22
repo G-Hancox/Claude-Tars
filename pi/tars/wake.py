@@ -510,6 +510,15 @@ class WakeListener:
             while total < max_s:
                 pcm = self._stream.read(CHUNK)
                 total += 0.1
+                if self._busy():
+                    # He's talking (an answer to something typed, a filler): his own voice, never
+                    # G's. After "Hey TARS" (his "Yes?" may still be finishing) just skip it; in
+                    # a follow-up, stop: before G spoke, nothing; mid-sentence, keep what G said.
+                    if acknowledge:
+                        continue
+                    if not started or len(chunks) < 6:      # under 0.6 s of G: nothing worth keeping
+                        return None
+                    break
                 loud = self._loud(pcm, floor)
                 if not started:
                     pre.append(pcm)
