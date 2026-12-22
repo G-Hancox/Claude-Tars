@@ -591,7 +591,11 @@ class Voice:
             ctx = "" if local else self.use_chat(text, "typed")
             if not local and getattr(self, "from_robot", None):
                 ctx += f"[{self.from_robot} said this to you in the group chat, not G.] "
-            reply, _ = (local, None) if local else self.ask_claude(ctx + text)
+            self.raw_text = text
+            try:
+                reply, _ = (local, None) if local else self.ask_claude(ctx + text)
+            finally:
+                self.raw_text = None
             reply, _ = split_emotion(reply or "")
             if not reply or quiet(reply):
                 return None
@@ -692,7 +696,12 @@ class Voice:
         self.local_outcome = ("local_down", None)
         if not self.local.ready():
             return None
-        if tars_local.needs_claude(text):
+        # Route on the message itself, not the chat history and notes in front of it (an old
+        # "walk" or "turn" in the history sent everything to Claude).
+        said = getattr(self, "raw_text", None) or text
+        if tars_local.needs_claude(said):
+            m = tars_local.NEEDS_CLAUDE.search(said)
+            print(f"(needs Claude: \"{m.group(0) if m else '?'}\")", flush=True)
             self.local_outcome = ("routed", None)
             return None
         system = (now_line() + tars_local.LOCAL_RULES + self.persona_prompt(persona) + "\n"
@@ -931,7 +940,11 @@ class Voice:
             note = HOW_NOTES["voice"] if self.chat == "live" else HOW_NOTES.get(how, "")
             if self.from_robot:
                 note = f"[{self.from_robot} said this to you in the group chat, not G.] "
-            reply, emotion = self.ask_claude(ctx + note + getattr(self, "speaker_note", "") + text)
+            self.raw_text = text
+            try:
+                reply, emotion = self.ask_claude(ctx + note + getattr(self, "speaker_note", "") + text)
+            finally:
+                self.raw_text = None
             if reply and quiet(reply):
                 print("TARS:   (nothing to add)", flush=True)
                 return None, None

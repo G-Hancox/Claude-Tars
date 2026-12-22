@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.39.2 (2026-12-22)
+
+- His own mind is preferred again in the chats. Since the chats started carrying their history,
+  the "does this need Claude?" check was reading the whole history too, so an old "walk",
+  "turn" or "recorded" in it sent every reply to Claude (that's why TARS and CASE stayed on
+  Claude until its 6 turns ran out). It now checks only the message being answered, and the log
+  says which word sent something to Claude.
+
 ## 0.39.1 (2026-12-22)
 
 - No turn limit when TARS and CASE talk to each other on their own minds: they carry on as long

@@ -179,3 +179,30 @@ class ElsewhereTests(unittest.TestCase):
 
     def test_nothing_elsewhere_says_nothing(self):
         self.assertEqual(tars_threads.elsewhere("live", rows=self.rows[:2]), "")
+
+
+class RoutingTests(unittest.TestCase):
+    def test_history_words_dont_send_it_to_claude(self):
+        import tars_voice
+        v = tars_voice.Voice.__new__(tars_voice.Voice)
+
+        class Mind:
+            def ready(self):
+                return True
+        v.local = Mind()
+        v.raw_text = "Fair enough, a draw it is."
+        seen = []
+        import tars_local
+        real = tars_local.needs_claude
+        tars_local.needs_claude = lambda t: seen.append(t) or real(t)
+        try:
+            ctx = "[Earlier: TARS: Draw recorded. Legs first, then I'll walk.]\n"
+            v.fillers = None                          # stops before any model call
+            try:
+                v.ask_local(ctx + v.raw_text, {"mode": "tars", "humor": 75, "honesty": 90})
+            except Exception:  # noqa: BLE001 - only the routing check matters here
+                pass
+        finally:
+            tars_local.needs_claude = real
+        self.assertEqual(seen[0], "Fair enough, a draw it is.")
+        self.assertFalse(real(seen[0]))
