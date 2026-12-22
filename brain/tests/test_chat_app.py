@@ -80,7 +80,7 @@ class FakeVoice:
         self.offline = []
         self.fresh = 0
 
-    def offline_reply(self, text, via="chat"):
+    def offline_reply(self, text, via="chat", who=None):
         self.offline.append(text)
         tars_transcript.write("G", text, "chat")
         tars_transcript.write("TARS", "Body's off, but I'm here.", "pc")

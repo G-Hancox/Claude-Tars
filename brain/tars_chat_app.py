@@ -273,7 +273,7 @@ class ChatApp:
             out["sent"] = self.send(meant)
         return out
 
-    def send(self, text, to=None, chat=None, via=None, wait_for=None, note=None):
+    def send(self, text, to=None, chat=None, via=None, wait_for=None, note=None, who=None, turn=0):
         """A typed message. `to` is the window's tab: this robot's own chat, another robot's, or
         "both" (the group chat). In the group chat a name at the start ("CASE, ...") means only
         he answers, and "you two" / "y'all" (or no name) means both; the other still sees it.
@@ -283,8 +283,10 @@ class ChatApp:
         if not text:
             return {"ok": False, "error": "Type something first."}
         if chat in ("both", "live"):                       # passed on from the other robot
+            if who and self.hushed_since(turn):
+                return {"ok": True, "via": "hushed"}        # G pressed Interrupt: the chain stops
             return self._deliver(text, chat, via or ("voice" if chat == "live" else "group"),
-                                 wait_for, note)
+                                 wait_for, note, who, int(turn or 0))
         if to is None:                                     # older pages: a typed name picks
             to = "both" if len(addressed(text)) > 1 else addressed(text)[0]
         if to == "both" and SIBLINGS:
@@ -320,15 +322,37 @@ class ChatApp:
             return {"ok": True, "via": to}
         return self._deliver(text, tars_robot.KEY, "chat")
 
-    def _deliver(self, text, chat, via, wait_for=None, note=None):
-        """Hand a message to this robot's body (or brain, if the body's off), in a given chat."""
+    def _deliver(self, text, chat, via, wait_for=None, note=None, who=None, turn=0):
+        """Hand a message to this robot's body (or brain, if the body's off), in a given chat.
+        `who` is the other robot when it's him talking (the group chat), `turn` how many
+        robot-to-robot turns came before."""
+        if not who:
+            self.hushed_at = None               # G spoke: a new conversation, Interrupt resets
         hint = getattr(self.voice, "hint_chat", None)
         if hint:
-            hint(text, chat, note)             # so he answers in the right chat, with its context
+            hint(text, chat, note, who=who, turn=turn)   # the right chat, with its context
         if wait_for:
             threading.Thread(target=self._after, args=(wait_for, text, via), daemon=True).start()
             return {"ok": True, "via": "queued"}
-        return self._send_here(text, via)
+        return self._send_here(text, via, who)
+
+    def hush(self, relay=True):
+        """Interrupt: the robots stop talking to each other (G's next message starts afresh)."""
+        self.hushed_at = time.time()
+        if getattr(self.voice, "hush", None):
+            self.voice.hush()
+        if relay:
+            for key in tars_robot.ROBOTS:
+                if key != tars_robot.KEY and sibling_on(key):
+                    try:
+                        _local_json(sibling_port(key), "/api/action", {"name": "hush", "relay": False}, timeout=3)
+                    except Exception:  # noqa: BLE001
+                        pass
+        tars_transcript.write("PC", "Interrupted: the robots stop talking to each other.", "event")
+        return {"ok": True}
+
+    def hushed_since(self, turn):
+        return bool(getattr(self, "hushed_at", None))
 
     def _after(self, key, text, via, limit_s=60):
         """Let the other robot answer first (so they don't talk over each other, and so this one
@@ -344,16 +368,16 @@ class ChatApp:
             time.sleep(0.5)
         self._send_here(text, via)
 
-    def _send_here(self, text, via="chat"):
+    def _send_here(self, text, via="chat", who=None):
         if self.status(max_age=3)["online"]:      # recent enough; no extra round trip per message
             for _ in range(3):                    # ride out a Wi-Fi blip before giving up on him
                 try:
-                    self.tars._request("POST", "/heard", {"text": text, "via": via})
+                    self.tars._request("POST", "/heard", {"text": text, "via": via, **({"who": who} if who else {})})
                     return {"ok": True, "via": "body"}
                 except TarsError:
                     time.sleep(1.5)
         # His body's off: the brain answers here, without a voice.
-        threading.Thread(target=self.voice.offline_reply, args=(text, via), daemon=True).start()
+        threading.Thread(target=self.voice.offline_reply, args=(text, via, who), daemon=True).start()
         return {"ok": True, "via": "pc"}
 
     def listen(self, seconds=7):
@@ -367,7 +391,7 @@ class ChatApp:
         threading.Thread(target=go, daemon=True).start()
         return {"ok": True}
 
-    def action(self, name, confirmed=False, person=None, what=None):
+    def action(self, name, confirmed=False, person=None, what=None, relay=True):
         t = self.tars
         try:
             if name == "look":
@@ -395,6 +419,8 @@ class ChatApp:
                     tars_transcript.write("PC", "Started a fresh conversation.", "event")
                 threading.Thread(target=fresh, daemon=True).start()
                 return {"ok": True}
+            if name == "hush":
+                return self.hush(relay=relay)
             if name == "rename":
                 import tars_people
                 try:
@@ -542,7 +568,8 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                 return self._send(400, {"error": "bad JSON"})
             if self.path == "/api/send":
                 return self._send(200, app.send(body.get("text"), body.get("to"), body.get("chat"), body.get("via"),
-                                                  body.get("wait_for"), body.get("note")))
+                                                  body.get("wait_for"), body.get("note"),
+                                                  body.get("who"), body.get("turn") or 0))
             if self.path == "/api/fix":
                 return self._send(200, app.fix(body.get("heard"), body.get("meant"), bool(body.get("ask"))))
             if self.path.startswith("/api/sibling/") and self.path.endswith("/action"):
@@ -556,7 +583,8 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                     return self._send(200, {"ok": False, "error": "Couldn't reach his brain. Is he switched on in the tray?"})
             if self.path == "/api/action":
                 return self._send(200, app.action(str(body.get("name")), bool(body.get("confirmed")),
-                                                  person=body.get("person"), what=body.get("what")))
+                                                  person=body.get("person"), what=body.get("what"),
+                                                  relay=body.get("relay", True) is not False))
             self._send(404, {"error": "not found"})
 
     class Server(ThreadingHTTPServer):

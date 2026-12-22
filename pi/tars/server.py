@@ -496,7 +496,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             if not isinstance(text, str) or not text.strip():
                 raise BadRequest("text must be a non-empty string")
             if transcript:
-                transcript.add("G", text, body.get("via") if body.get("via") in ("chat", "group", "voice")
+                who = body.get("who") if body.get("who") in ("TARS", "CASE") else "G"   # a crewmate, in the group chat
+                transcript.add(who, text, body.get("via") if body.get("via") in ("chat", "group", "voice")
                                else "phone")
             self._send(200, {"id": heard.add(" ".join(text.split())[:500], "text")})
 

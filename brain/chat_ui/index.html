@@ -71,6 +71,12 @@ font:14px var(--sans);padding:11px 14px;outline:none}
 .typing .sweep{position:absolute;left:0;bottom:0;height:2px;width:30%;background:var(--amber);animation:sweep 1.6s linear infinite;will-change:transform}
 .msg.sending{opacity:.55}.msg.lost{border-color:#e2554a}
 .msg.typing{overflow:hidden}
+.msg.typing small{margin:0 4px 0 0;font:10px var(--mono);letter-spacing:.12em;color:var(--dim)}
+.msg.typing.case{background:rgba(95,179,201,.08);border-color:rgba(95,179,201,.35);border-left:3px solid #5fb3c9}
+.msg.typing.case .bars i,.msg.typing.case .sweep{background:#5fb3c9}.msg.typing.case .word{color:#8fd0e0}
+#log[data-tab="case"]>.typing.tars,#log[data-tab="tars"]>.typing.case{display:none}
+.hushrow{display:flex;justify-content:flex-end;padding:8px 16px 0}
+.hushrow button{padding:4px 14px;font-size:11px}
 @keyframes bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
 @keyframes sweep{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
 .ring.think i{animation:p 1.2s infinite}
@@ -162,6 +168,7 @@ button:disabled{opacity:.4;cursor:default}
       </div><div class="thinking" id="thinking" hidden><span id="thinkword">PROCESSING</span><i></i><i></i><i></i></div></div>
     <div class="log" id="log"></div>
     <div class="err" id="err" hidden></div>
+    <div class="hushrow" id="hushrow" hidden><button type="button" class="danger" id="hush" title="Stop them talking to each other">Interrupt</button></div>
     <form class="input" id="form">
       <textarea id="text" placeholder="Talk to TARS" rows="1" maxlength="4000"></textarea>
       <button type="button" id="mic" title="He listens through his own mic for 7 seconds">Mic</button>
@@ -215,19 +222,27 @@ button:disabled{opacity:.4;cursor:default}
 const $=id=>document.getElementById(id), log=$("log");
 let day=null, after=0, st={};
 function fmt(hms){const [h,m]=hms.split(":").map(Number);return (h%12||12)+":"+String(m).padStart(2,"0")+(h<12?" AM":" PM")}
-let pending=0, sawThinking=false, landed=false, typing=null;
+let pending=0, pendTo="tars", sawThinking=false, landed=false;
+const typers={};          // a thinking bubble per robot
 const BOT=who=>who==="TARS"||who==="CASE";   // the robots; everyone else is a person talking
 const WORDS=["PROCESSING","THINKING","COMPUTING","CONSIDERING"];
-function makeTyping(){const d=el("div","msg t typing");const b=el("div","bars");for(let i=0;i<4;i++)b.append(el("i"));
-  d.append(b,el("span","word","PROCESSING"),el("div","sweep"));return d}
-function busy(){return !!st.thinking||(pending&&Date.now()-pending<120000)}
+function makeTyping(who){const d=el("div","msg t typing "+who);const b=el("div","bars");for(let i=0;i<4;i++)b.append(el("i"));
+  d.append(el("small",null,who.toUpperCase()),b,el("span","word","PROCESSING"),el("div","sweep"));return d}
+function busyFor(who){   // he's thinking (his brain says so), or you just sent him something
+  const cs=(st.siblings||{}).CASE, thinking=who==="case"?!!(cs&&cs.thinking):!!st.thinking;
+  const sent=pending&&Date.now()-pending<120000&&(pendTo===who||pendTo==="both"||(who==="tars"&&pendTo==="live"));
+  return thinking||sent}
+function busy(){return busyFor("tars")||busyFor("case")}
+function insertMsg(d){const f=log.querySelector(".typing");if(f)log.insertBefore(d,f);else log.append(d)}
 function showTyping(){
-  if(!typing)typing=makeTyping();
-  const on=busy(); $("thinking").hidden=!on;
-  if(on){const stick=nearBottom(); if(log.lastChild!==typing)log.append(typing);
-    typing.querySelector(".word").textContent=WORDS[Math.floor(Date.now()/4000)%WORDS.length];
-    if(stick)log.scrollTop=log.scrollHeight;}
-  else if(typing.parentNode)typing.remove();
+  $("thinking").hidden=!busy();
+  for(const who of ["tars","case"]){
+    const t=typers[who]||(typers[who]=makeTyping(who)), on=busyFor(who);
+    if(on){const stick=nearBottom(); if(!t.parentNode)log.append(t);
+      t.querySelector(".word").textContent=WORDS[(Math.floor(Date.now()/4000)+(who==="case"?1:0))%WORDS.length];
+      if(stick)log.scrollTop=log.scrollHeight;}
+    else if(t.parentNode)t.remove();
+  }
 }
 setInterval(()=>{if(busy())showTyping()},1000);
 function nearBottom(){return log.scrollHeight-log.scrollTop-log.clientHeight<80}
@@ -236,7 +251,7 @@ const VIA={"voice":"voice","phone page":"phone","chat":"","group":"","":"","scre
 let echoes=[];
 function echo(text){   // your message, shown the moment you send it; confirmed when it lands
   const d=el("div","msg g sending"),s=el("small",null,"YOU · SENDING"); d.dataset.thread=tab;d.append(s,document.createTextNode(text));
-  if(typing&&typing.parentNode)log.insertBefore(d,typing);else log.append(d);log.scrollTop=log.scrollHeight;
+  insertMsg(d);log.scrollTop=log.scrollHeight;
   const e={text,d,s,t:Date.now()};echoes.push(e);
   setTimeout(()=>{if(echoes.includes(e)){s.textContent="YOU · NOT CONFIRMED YET";d.classList.add("lost")}},15000);
 }
@@ -259,7 +274,7 @@ function add(it){
     if(mine&&it.label==="voice"){const b=el("button","fixbtn","FIX");b.title="Heard wrong? Correct it, and he learns the words";
       b.onclick=()=>fixer(d,txt,it.text);s.append(b);}}
   d.dataset.thread=it.thread||"tars"; bump(d.dataset.thread);
-  if(typing&&typing.parentNode)log.insertBefore(d,typing);else log.append(d);
+  insertMsg(d);
   if(stick)log.scrollTop=log.scrollHeight;
   // his answer is in: stop the "thinking" sign. (A fast answer can land before a status poll
   // ever saw him thinking, so don't wait for one; "landed" means it came after your message.)
@@ -298,7 +313,7 @@ function pct(id,v){$(id).textContent=v==null?"—":v+"%";$(id+"bar").style.width
 function mm(v){return v==null?"—":(v/10).toFixed(1)+" cm"}
 async function state(){
   try{st=await (await fetch("/api/state")).json()}catch(e){st={online:false,brain:false}}
-  const ring=$("ring"); ring.className="ring"+(!st.online?" off":st.asleep?" sleep":"")+(busy()?" think":"");
+  const ring=$("ring"); ring.className="ring"+(!st.online?" off":st.asleep?" sleep":"")+(busyFor("tars")?" think":"");
   $("state").textContent=st.brain===false?"● PC BRAIN NOT RUNNING":!st.online?"○ BODY OFF · PC ONLY":st.shaky?"● ONLINE · WEAK SIGNAL":st.asleep?"● ONLINE · ASLEEP":st.busy?"● ONLINE · BUSY":"● ONLINE · AWAKE";
   $("state").style.color=!st.online?"var(--dim)":st.asleep?"var(--blue)":"var(--green)";
   if(st.thinking)sawThinking=true;
@@ -316,7 +331,7 @@ async function state(){
   const cs=(st.siblings||{}).CASE; $("caseside").hidden=!cs; document.querySelector(".app").classList.toggle("two",!!cs);
   ["case","both"].forEach(t=>document.querySelector(`#tabs button[data-t="${t}"]`).hidden=!cs);
   if(!cs&&(tab==="case"||tab==="both"))pickTab("tars",false);
-  caseMic();
+  caseMic(); hushRow();
   if(cs)caseSide(cs);
   const se=st.sensors;
   $("floor").textContent=!se?"not fitted":se.edge?"EDGE · "+mm(se.floor_mm):mm(se.floor_mm);
@@ -340,7 +355,7 @@ function grow(){const t=$("text");t.style.height="auto";t.style.height=Math.min(
 $("text").oninput=()=>{err("");grow()};
 $("text").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("form").onsubmit=async e=>{e.preventDefault();const t=$("text").value.trim();if(!t){err("Type something first.");return}
-  $("text").value="";grow();echo(t.split(/\s+/).join(" ").slice(0,4000));pending=Date.now();sawThinking=false;landed=false;showTyping();
+  $("text").value="";grow();echo(t.split(/\s+/).join(" ").slice(0,4000));pending=Date.now();pendTo=tab;sawThinking=false;landed=false;showTyping();
   const j=await post("/api/send",{text:t,to:tab==="live"?"tars":tab});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping();const e=echoes.pop();if(e)e.d.remove()}};
 const DOT={"ok":"var(--green)","problem":"#ff6b5e","not fitted":"var(--faint)","off":"var(--faint)"};
 let showAll=false;
@@ -382,7 +397,8 @@ function pickTab(t,save=true){tab=t;if(save)try{localStorage.setItem("chatTab",t
     const n=unread[b.dataset.t]||0, i=b.querySelector("i"); i.textContent=n>9?"9+":n||""; i.classList.toggle("n",n>0)});
   $("text").placeholder=PH[t]||""; const f=$("form");
   f.classList.toggle("case",t==="case"); f.classList.toggle("both",t==="both"); f.classList.toggle("live",t==="live");
-  $("livenote").hidden=t!=="live"; caseMic(); log.scrollTop=log.scrollHeight}
+  $("livenote").hidden=t!=="live"; caseMic(); hushRow(); log.scrollTop=log.scrollHeight}
+function hushRow(){const cs=(st.siblings||{}).CASE; $("hushrow").hidden=!(cs&&(tab==="both"||tab==="live"))}
 function caseMic(){const cs=(st.siblings||{}).CASE; $("c_mic").hidden=!(tab==="live"&&cs);
   $("c_mic").disabled=!(cs&&cs.online); $("mic").textContent=tab==="live"&&cs?"TARS mic":"Mic"}
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{pickTab(b.dataset.t);if(tab!=="live")$("text").focus()});
@@ -419,6 +435,7 @@ function caseSide(c){   // CASE's column: the same panels as TARS's, from his ow
 async function caseAct(name,confirmed){const j=await post("/api/sibling/CASE/action",{name,confirmed});err(j.ok?"":j.error);setTimeout(state,300)}
 document.querySelectorAll("#c_actions button[data-c]").forEach(b=>b.onclick=()=>{if(b.dataset.c==="shutdown"){$("c_confirm").hidden=false}else caseAct(b.dataset.c)});
 $("c_mic").onclick=()=>caseAct("mic");
+$("hush").onclick=()=>{act("hush");pending=0;showTyping()};
 $("c_yes").onclick=()=>{$("c_confirm").hidden=true;caseAct("shutdown",true)}; $("c_no").onclick=()=>{$("c_confirm").hidden=true};
 $("c_checknow").onclick=()=>{caseAct("check");$("c_systems").firstChild&&($("c_systems").firstChild.textContent="Checking everything...")};
 function ago(s){return s<60?Math.round(s)+" S AGO":s<3600?Math.round(s/60)+" MIN AGO":Math.round(s/3600)+" H AGO"}

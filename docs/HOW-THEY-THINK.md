@@ -106,8 +106,11 @@ Each robot keeps a separate conversation for each chat he's in, and is shown tha
 recent lines before he answers. In Both and Live he sees what the other one said, and is told
 who's who: G built them both, TARS is the deadpan one, CASE is the quiet one, and he speaks
 only for himself. A name at the start ("CASE, ...") means only that robot answers. "You two" or
-"y'all" means both, TARS first and CASE after, so they don't talk over each other. Private
-chats stay private: TARS never sees your CASE-only chat.
+"y'all" means both, TARS first and CASE after, so they don't talk over each other. In the
+Both chat they can also talk to each other: when one names the other (or answers him with a
+question), it goes to the other, for up to 6 turns, until one of them has nothing to add, or
+you press **Interrupt** (above the text box). Each has his own thinking bubble. Private chats
+stay private: TARS never sees your CASE-only chat.
 
 ## Where it's all kept
 

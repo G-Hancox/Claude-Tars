@@ -56,6 +56,9 @@ def threads(rows):
                     continue
                 seen.append((secs, it["text"], t, key, i))
             out.append(t)
+        elif it["who"] in names and it["label"] == "group" and names[it["who"]] != key:
+            last[key] = "both"                 # the other robot's line, passed to this one: a copy
+            out.append("skip")
         elif it["who"] in names and it["label"] not in ("idle moment", "overnight"):
             out.append(last.get(key, key))
         else:

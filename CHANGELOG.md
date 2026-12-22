@@ -21,6 +21,18 @@ window and his self-check.
 
 
 
+## 0.38.0 (2026-12-22)
+
+- TARS and CASE can talk to each other in the Both chat. When one names the other in a reply
+  (or answers him with a question), it goes to the other, who's told it's him talking, not G.
+  They keep going for up to 6 turns, or until one of them has nothing to add (he replies
+  NOTHING and stays quiet). Your next message starts a fresh conversation.
+- **Interrupt** button above the text box in Both and Live: the back-and-forth stops at once.
+- Each robot has his own thinking bubble, labelled and in his colour. In a one-to-one chat
+  only that robot's shows.
+- The other robot's lines passed along show once in the chat window, and the Pi notes who said
+  them (an update from the tray is enough).
+
 ## 0.37.1 (2026-12-22)
 
 - Docs brought up to date so anyone can build one the way we have it. A new front page, a

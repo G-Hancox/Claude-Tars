@@ -111,7 +111,7 @@ class ToButtonTests(unittest.TestCase):
                                                                        self.bodies.append(body)) and {"ok": True}
         self.chat = app.ChatApp(voice=None, tars=None)
         self.here = []
-        self.chat._send_here = lambda text, via="chat": self.here.append((text, via)) or {"ok": True, "via": "body"}
+        self.chat._send_here = lambda text, via="chat", who=None: self.here.append((text, via)) or {"ok": True, "via": "body"}
 
     def test_case_tab(self):
         self.assertEqual(self.chat.send("status?", to="case"), {"ok": True, "via": "case"})

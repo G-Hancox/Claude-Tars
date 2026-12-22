@@ -81,3 +81,72 @@ class LiveTests(unittest.TestCase):
         self.assertTrue(app.BOTH_ANY.search("what do you two think"))
         self.assertTrue(app.BOTH_ANY.search("goodnight y'all"))
         self.assertFalse(app.BOTH_ANY.search("what time is it"))
+
+
+class RobotTalkTests(unittest.TestCase):
+    """In the group chat they can talk to each other, a few turns, until done or interrupted."""
+
+    def setUp(self):
+        import tars_chat_app as app
+        import tars_voice
+        self.app = app
+        self.sent = []
+        self.real = (app.sibling_on, app._local_json, tars_voice.threading.Thread)
+        app.sibling_on = lambda key: True
+        app._local_json = lambda port, path, body=None, timeout=2.0: self.sent.append(body)
+
+        class Now:                                   # run the hand-off straight away
+            def __init__(s, target, daemon=None, **k):
+                s.t = target
+
+            def start(s):
+                s.t()
+        tars_voice.threading.Thread = Now
+        tars_voice.time.sleep, self.real_sleep = (lambda s: None), tars_voice.time.sleep
+        self.addCleanup(self.restore)
+        self.v = tars_voice.Voice.__new__(tars_voice.Voice)
+        self.v.chat, self.v.robot_turn, self.v.from_robot, self.v.got_at = "both", 0, None, 5.0
+        self.v.clock = lambda: 10.0
+
+    def restore(self):
+        import tars_voice
+        self.app.sibling_on, self.app._local_json, tars_voice.threading.Thread = self.real
+        tars_voice.time.sleep = self.real_sleep
+
+    def test_naming_him_passes_it_on(self):
+        self.v.pass_on_group("Case, what do you make of the new legs?")
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual((self.sent[0]["who"], self.sent[0]["turn"]), ("TARS", 1))
+
+    def test_not_to_him_stays_put(self):
+        self.v.pass_on_group("Noted, Gabe.")
+        self.assertEqual(self.sent, [])
+
+    def test_a_question_back_when_he_spoke_to_us(self):
+        self.v.from_robot, self.v.robot_turn = "CASE", 2
+        self.v.pass_on_group("Which part worries you?")
+        self.assertEqual(self.sent[0]["turn"], 3)
+
+    def test_stops_at_the_turn_limit_and_on_interrupt(self):
+        import tars_voice
+        self.v.robot_turn = tars_voice.ROBOT_TURNS
+        self.v.pass_on_group("CASE, one more thing.")
+        self.assertEqual(self.sent, [])
+        self.v.robot_turn, self.v.hushed_at = 1, 6.0
+        self.v.pass_on_group("CASE, one more thing.")
+        self.assertEqual(self.sent, [])
+
+    def test_only_in_the_group_chat(self):
+        self.v.chat = "tars"
+        self.v.pass_on_group("CASE is quiet today.")
+        self.assertEqual(self.sent, [])
+
+    def test_his_passed_on_line_shows_once(self):
+        rows = [("tars", "10:00:01  G (group): you two chat"), ("tars", "10:00:03  TARS: CASE, hello."),
+                ("case", "10:00:05  TARS (group): CASE, hello."), ("case", "10:00:07  CASE: Hello, TARS.")]
+        self.assertEqual(tars_threads.threads(rows), ["both", "both", "skip", "both"])
+
+    def test_nothing_means_quiet(self):
+        import tars_voice
+        self.assertTrue(tars_voice.quiet("NOTHING."))
+        self.assertFalse(tars_voice.quiet("Nothing to report, Gabe."))

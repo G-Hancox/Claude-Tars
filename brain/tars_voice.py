@@ -275,21 +275,28 @@ class Voice:
         self.thread_hint = None        # (text, chat, when) from the chat window: what's coming next
 
     # -- separate chats ----------------------------------------------------------------------
-    def hint_chat(self, text, chat, note=None):
-        """The chat window says which chat the message it's about to send belongs to, and
-        anything he should know about it (said to both of them, who answers first)."""
-        self.thread_hint = (" ".join(str(text).split()), chat, self.clock(), note)
+    def hint_chat(self, text, chat, note=None, who=None, turn=0):
+        """The chat window says which chat the message it's about to send belongs to, anything
+        he should know about it (said to both of them, who answers first), and, in the group
+        chat, whether it's the other robot talking (`who`) and how many turns they've had."""
+        self.thread_hint = (" ".join(str(text).split()), chat, self.clock(), note, who, turn)
+
+    def hush(self):
+        """Interrupt from the chat window: stop the robots' back-and-forth."""
+        self.hushed_at = self.clock()
 
     def use_chat(self, text, how=None):
         """Switch to the chat this message belongs to: out loud is "live"; typed goes to the chat
         the window said, or his own. Each chat keeps its own conversation, Claude session too."""
         chat, note = tars_robot.KEY, None
+        self.from_robot, self.robot_turn, self.got_at = None, 0, self.clock()
         if how == "voice":
             chat = "live"
         elif self.thread_hint:
-            hinted, hint_chat, when, hint_note = self.thread_hint
+            hinted, hint_chat, when, hint_note, who, turn = self.thread_hint
             if hinted == " ".join(str(text).split()) and self.clock() - when < 300:
                 chat, note = hint_chat, hint_note
+                self.from_robot, self.robot_turn = who, int(turn or 0)
                 self.thread_hint = None
         if chat != self.chat:
             self.chats[self.chat] = (self.recent, self.unseen_by_claude, self.session)
@@ -571,18 +578,24 @@ class Voice:
             self.wrap_up()
             self.session = None
 
-    def offline_reply(self, text, via="chat"):
+    def offline_reply(self, text, via="chat", who=None):
         """The chat window while his body's switched off: answer on the PC, no voice."""
         with self.lock:
             self.last_handled = self.clock()
-            tars_transcript.write("G", text, via if via in ("chat", "group", "voice") else "chat")
+            tars_transcript.write(who if who in ("TARS", "CASE") else "G", text,
+                                  via if via in ("chat", "group", "voice") else "chat")
             local = None
             if text.strip().lower() in ("new conversation", "start over", "reset"):
                 self.session, local = None, "Starting fresh."
             ctx = "" if local else self.use_chat(text, "typed")
+            if not local and getattr(self, "from_robot", None):
+                ctx += f"[{self.from_robot} said this to you in the group chat, not G.] "
             reply, _ = (local, None) if local else self.ask_claude(ctx + text)
             reply, _ = split_emotion(reply or "")
+            if not reply or quiet(reply):
+                return None
             tars_transcript.write(tars_robot.NAME, reply, "pc")
+            self.pass_on_group(reply)
             return reply
 
     def claude_once(self, prompt, system, allowed=ALLOWED, denied=DENIED, session=None,
@@ -914,7 +927,12 @@ class Voice:
                 pass
             ctx = self.use_chat(text, how)
             note = HOW_NOTES["voice"] if self.chat == "live" else HOW_NOTES.get(how, "")
+            if self.from_robot:
+                note = f"[{self.from_robot} said this to you in the group chat, not G.] "
             reply, emotion = self.ask_claude(ctx + note + getattr(self, "speaker_note", "") + text)
+            if reply and quiet(reply):
+                print("TARS:   (nothing to add)", flush=True)
+                return None, None
             try:
                 self.tars.show("", 1)
             except TarsError:
@@ -936,7 +954,40 @@ class Voice:
         if how == "voice":
             self.pass_on_live(text)
             self.keep_listening()
+        self.pass_on_group(reply)
         return reply, emotion
+
+    def pass_on_group(self, reply):
+        """In the group chat, a reply to the other robot (his name in it, or a question back
+        when he spoke to us) goes to him, so they can talk among themselves: at most
+        ROBOT_TURNS turns, until one of them has nothing to add, or G presses Interrupt."""
+        if self.chat != "both" or not reply:
+            return
+        if getattr(self, "hushed_at", None) is not None and self.hushed_at >= self.got_at:
+            return
+        turn = getattr(self, "robot_turn", 0) + 1
+        if turn > ROBOT_TURNS:
+            return
+        import tars_chat_app as chat_app
+        for key, r in tars_robot.ROBOTS.items():
+            if key == tars_robot.KEY or not chat_app.sibling_on(key):
+                continue
+            named = re.search(rf"\b{r['name']}\b", reply, re.I)
+            if not (named or (getattr(self, "from_robot", None) == r["name"] and "?" in reply)):
+                continue
+            body = {"text": reply, "chat": "both", "via": "group", "who": tars_robot.NAME, "turn": turn,
+                    "note": f"{tars_robot.NAME} and you are talking in the group chat (turn {turn} of at most "
+                            f"{ROBOT_TURNS}); G is reading and can join in. Reply to {tars_robot.NAME} if you "
+                            "have something to say, briefly. If the conversation has run its course, reply "
+                            "with just NOTHING."}
+
+            def go(key=key, body=body):
+                time.sleep(1.5)                       # a beat, so it reads like a conversation
+                try:
+                    chat_app._local_json(chat_app.sibling_port(key), "/api/send", body, timeout=5)
+                except Exception as e:  # noqa: BLE001
+                    print(f"(couldn't pass that on to {key.upper()}: {e!r})", flush=True)
+            threading.Thread(target=go, daemon=True).start()
 
     def pass_on_live(self, text):
         """Said out loud to all of them ("what do you two think?"): he's answered, now the
@@ -970,6 +1021,14 @@ class Voice:
                 self.tars.listen_again(seconds)
             except (TarsError, AttributeError):
                 pass                              # older body code: just the wake word, as before
+
+
+ROBOT_TURNS = 6          # robot-to-robot turns in the group chat before they leave it to G
+
+
+def quiet(reply):
+    """He chose to say nothing ("NOTHING"), e.g. when a chat with the other robot is done."""
+    return reply.strip().strip(".!").upper() == "NOTHING"
 
 
 # Tells TARS how a message reached him, so he never has to guess whether G spoke or typed.
