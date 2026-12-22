@@ -108,9 +108,10 @@ button:disabled{opacity:.4;cursor:default}
 .tabs button.on:hover{color:#1a1006}
 .tabs button i{display:none;position:absolute;top:-4px;right:-4px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:#e2554a;color:#fff;font:600 9px/14px var(--mono);font-style:normal;letter-spacing:0}
 .tabs button i.n{display:block}
-#log[data-tab="tars"]>[data-thread]:not([data-thread="tars"]),#log[data-tab="case"]>[data-thread]:not([data-thread="case"]),
+#log[data-tab="tars"]>[data-thread]:not([data-thread="tars"]):not([data-also~="tars"]),#log[data-tab="case"]>[data-thread]:not([data-thread="case"]):not([data-also~="case"]),
 #log[data-tab="both"]>[data-thread]:not([data-thread="both"]),#log[data-tab="live"]>[data-thread]:not([data-thread="live"]){display:none}
 .cmic{border-color:#5fb3c9;color:#8fd0e0}.cmic:hover{border-color:#8fd0e0;color:#bfe6ef}
+#log[data-tab="tars"]>[data-thread="live"] small::after,#log[data-tab="case"]>[data-thread="live"] small::after{content:" · LIVE";color:var(--green)}
 .livenote{flex:1;align-self:center;font:12px var(--mono);color:var(--dim)}
 .input.live textarea,.input.live .send{display:none}
 .input.case textarea{border-color:#5fb3c9}.input.case .send{background:#5fb3c9;border-color:#5fb3c9}
@@ -273,7 +274,7 @@ function add(it){
     const txt=document.createTextNode(it.text); d.append(s,txt);
     if(mine&&it.label==="voice"){const b=el("button","fixbtn","FIX");b.title="Heard wrong? Correct it, and he learns the words";
       b.onclick=()=>fixer(d,txt,it.text);s.append(b);}}
-  d.dataset.thread=it.thread||"tars"; bump(d.dataset.thread);
+  d.dataset.thread=it.thread||"tars"; if(it.also)d.dataset.also=it.also.join(" "); if(!(it.also||[]).includes(tab))bump(d.dataset.thread);
   insertMsg(d);
   if(stick)log.scrollTop=log.scrollHeight;
   // his answer is in: stop the "thinking" sign. (A fast answer can land before a status poll

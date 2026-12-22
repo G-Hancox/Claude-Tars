@@ -303,7 +303,8 @@ class Voice:
             self.recent, self.unseen_by_claude, self.session = self.chats.pop(chat, ([], [], None))
             self.chat = chat
         try:
-            ctx = tars_threads.context(chat, current=text)
+            rows = tars_threads.all_rows()
+            ctx = tars_threads.elsewhere(chat, rows=rows) + tars_threads.context(chat, current=text, rows=rows)
         except Exception:  # noqa: BLE001 - a missing or odd transcript is no reason not to answer
             ctx = ""
         return ctx + (f"[{note}]\n" if note else "")

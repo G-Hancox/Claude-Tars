@@ -43,9 +43,14 @@ class VoiceChatSwitchTests(unittest.TestCase):
         self.v.clock = lambda: 100.0
         self.v.recent, self.v.unseen_by_claude, self.v.session = [], [], None
         self.v.chat, self.v.chats, self.v.thread_hint = tars_robot.KEY, {}, None
-        self.real = tars_threads.context
-        tars_threads.context = lambda chat, current=None: f"<{chat}>"
-        self.addCleanup(setattr, tars_threads, "context", self.real)
+        real = (tars_threads.context, tars_threads.elsewhere, tars_threads.all_rows)
+        tars_threads.context = lambda chat, current=None, rows=None: f"<{chat}>"
+        tars_threads.elsewhere = lambda chat, rows=None: ""
+        tars_threads.all_rows = lambda: []
+
+        def restore():
+            tars_threads.context, tars_threads.elsewhere, tars_threads.all_rows = real
+        self.addCleanup(restore)
 
     def test_each_chat_keeps_its_own_conversation(self):
         v = self.v
@@ -150,3 +155,18 @@ class RobotTalkTests(unittest.TestCase):
         import tars_voice
         self.assertTrue(tars_voice.quiet("NOTHING."))
         self.assertFalse(tars_voice.quiet("Nothing to report, Gabe."))
+
+
+class ElsewhereTests(unittest.TestCase):
+    rows = [("tars", "10:00:01  G (voice): what's the weather like"), ("tars", "10:00:03  TARS: Grey and cold."),
+            ("case", "10:00:05  G (chat): CASE, keep this between us"), ("case", "10:00:06  CASE: Understood."),
+            ("tars", "10:02:00  G (chat): what did you mean by grey")]
+
+    def test_his_own_chat_knows_what_was_said_out_loud(self):
+        got = tars_threads.elsewhere("tars", rows=self.rows)
+        self.assertIn("out loud (Live)", got)
+        self.assertIn("You: Grey and cold.", got)
+        self.assertNotIn("between us", got)        # CASE's private chat never shows to TARS
+
+    def test_nothing_elsewhere_says_nothing(self):
+        self.assertEqual(tars_threads.elsewhere("live", rows=self.rows[:2]), "")

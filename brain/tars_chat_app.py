@@ -274,6 +274,8 @@ class ChatApp:
             if item and item["text"] not in ("…", "...") and thread != "skip":
                 item["n"] = n
                 item["thread"] = thread
+                if thread == "live":
+                    item["also"] = [key]      # his live talk shows in his own chat too, marked LIVE
                 if key != tars_robot.KEY:
                     if item["who"] == "G":
                         item["to"] = tars_robot.ROBOTS[key]["name"]     # said to CASE

@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.39.0 (2026-12-22)
+
+- One chat knows what was said in another. Before answering, each robot is shown the last few
+  lines of his other chats today (his own, Both, Live), like a person in several group chats.
+  Ask him something out loud, then text "what did you mean?", and he knows. Another robot's
+  private chat with you is still never shown to him.
+- His own tab shows his live talk too, marked LIVE. The Live tab still has everything said out
+  loud to either of them.
+
 ## 0.38.1 (2026-12-22)
 
 - CASE's panel no longer blinks. TARS's window used to ask CASE's brain for his details on

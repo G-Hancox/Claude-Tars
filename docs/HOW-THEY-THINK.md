@@ -103,7 +103,9 @@ The chat window has separate chats, like group chats on a phone:
 | Live | Everything said out loud, to either of them |
 
 Each robot keeps a separate conversation for each chat he's in, and is shown that chat's
-recent lines before he answers. In Both and Live he sees what the other one said, and is told
+recent lines before he answers, plus the last few lines of his other chats today, so what you
+said out loud is known in his text chat and the other way round. His own tab also shows his
+live talk, marked LIVE. In Both and Live he sees what the other one said, and is told
 who's who: G built them both, TARS is the deadpan one, CASE is the quiet one, and he speaks
 only for himself. A name at the start ("CASE, ...") means only that robot answers. "You two" or
 "y'all" means both, TARS first and CASE after, so they don't talk over each other. In the

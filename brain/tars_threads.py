@@ -143,3 +143,33 @@ def context(thread, current=None, n=CONTEXT_LINES, rows=None):
     shared = thread in ("both", "live")
     return (f"[This is {label(thread)}. " + (who_is_who() + " " if shared else "")
             + f"Its last lines today, oldest first:\n{body}]\n\n")
+
+
+ELSEWHERE_LINES = 4
+
+
+def elsewhere(current, n=ELSEWHERE_LINES, rows=None):
+    """What he remembers from his other chats today, so one chat knows what was said in
+    another, like a person in several group chats. Only chats he's in: his own, Both and Live.
+    Another robot's private chat with G is never shown to him."""
+    rows = all_rows() if rows is None else rows
+    tags = threads(rows)
+    mine = [c for c in (tars_robot.KEY, "both", "live") if c != current]
+    me = tars_robot.NAME
+    parts = []
+    for chat in mine:
+        picked = []
+        for (key, line), t in zip(rows, tags):
+            it = parse(line)
+            if t == chat and it and it["who"] != "PC" and it["text"] not in ("…", "..."):
+                picked.append(it)
+        if not picked:
+            continue
+        name = {"both": "the group chat", "live": "out loud (Live)"}.get(chat, "your own chat with G")
+        body = "\n".join(f"  {it['time'][:5]} {'You' if it['who'] == me else it['who']}: {it['text']}"
+                         for it in picked[-n:])
+        parts.append(f"In {name}:\n{body}")
+    if not parts:
+        return ""
+    return ("[Earlier today in your other chats (you were there and remember it; bring it up only "
+            "if it helps):\n" + "\n".join(parts) + "]\n\n")
