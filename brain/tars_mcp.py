@@ -16,6 +16,7 @@ import tars_sounds
 import tars_lessons
 import tars_memory
 import tars_wonder
+import tars_robot
 import tars_settings
 from tars_client import Tars, TarsError
 
@@ -195,7 +196,7 @@ async def personality(mode: str = "", honesty: int = -1, humor: int = -1) -> str
     honesty, humor: TARS's settings, 0-100 (honesty sets bluntness, never truthfulness)."""
     changes = {}
     if mode:
-        changes["mode"] = mode.lower()
+        changes["mode"] = tars_robot.in_character(mode)   # "CASE mode" = in character
     if honesty >= 0:
         changes["honesty"] = int(honesty)
     if humor >= 0:

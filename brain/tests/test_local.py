@@ -217,7 +217,7 @@ class LocalMindTests(unittest.TestCase):
 
     def test_humor_examples_never_claim_an_action(self):
         import tars_settings
-        for _, lines in tars_settings.HUMOR_EXAMPLES:
+        for _, lines in tars_settings.HUMOR_EXAMPLES + tars_settings.CASE_HUMOR_EXAMPLES:
             for line in lines:
                 self.assertFalse(tars_local.claims_action(line), line)
 

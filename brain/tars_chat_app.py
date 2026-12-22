@@ -11,6 +11,7 @@ transcript, so idle moments, filler lines and power on/off show up as they happe
 import datetime as dt
 import json
 import os
+import tars_robot  # noqa: E402
 import re
 import threading
 import time
@@ -20,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import tars_transcript
 from tars_client import TarsError
 
-PORT = 47812
+PORT = tars_robot.CHAT_PORT   # each robot's chat window has its own
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, "chat_ui")
 LINE = re.compile(r"^(\d\d:\d\d:\d\d)  (\S+?)(?: \(([^)]*)\))?: (.*)$")
@@ -219,7 +220,7 @@ class ChatApp:
             if name == "gaming":
                 import tars_gaming
                 line = tars_gaming.set_on(not tars_gaming.is_on())
-                tars_transcript.write("TARS", line, "said")
+                tars_transcript.write(tars_robot.NAME, line, "said")
                 try:
                     t.say(line)
                 except TarsError:
@@ -267,7 +268,7 @@ class ChatApp:
                     line = fn(self.tars, person)
                 except Exception as e:  # noqa: BLE001
                     line = f"I couldn't learn {person}'s {what}. {tars_people.why_not(e)}"
-                tars_transcript.write("TARS", line, "said")
+                tars_transcript.write(tars_robot.NAME, line, "said")
                 try:
                     self.tars.say(line)
                 except TarsError:

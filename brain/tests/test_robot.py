@@ -34,5 +34,22 @@ class RobotTests(unittest.TestCase):
         self.assertEqual(people, os.path.join(home, ".claude_tars"))        # they both know G
 
 
+class CaseCharacterTests(unittest.TestCase):
+    def test_case_gets_his_own_claude_folder_and_character(self):
+        home = tempfile.mkdtemp()
+        env = {k: v for k, v in os.environ.items() if not k.startswith("TARS_")}
+        env.update(HOME=home, USERPROFILE=home, TARS_ROBOT="case", TARS_DATA_DIR=home)
+        code = ("import tars_robot as r, tars_voice as v, os, json;"
+                "h = r.claude_home(); c = open(os.path.join(h, 'CLAUDE.md'), encoding='utf-8').read();"
+                "m = json.load(open(os.path.join(h, '.mcp.json')));"
+                "print(h.endswith(os.path.join('robots', 'case')), 'in a CASE body' in c, 'Hey CASE' in c,"
+                "'Hey TARS' not in c, 'earnest' in c, 'TARS is the other robot' in c,"
+                "m['mcpServers']['tars']['env']['TARS_ROBOT'], 'CASE' in v.PERSONAS['tars'],"
+                "v.LOCK_PORT, r.in_character('CASE mode'), r.in_character('claude'))")
+        out = subprocess.run([sys.executable, "-c", code], cwd=HERE, env=env,
+                             capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual(out, ["True"] * 6 + ["case", "True", "47821", "tars", "claude"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,7 @@ Needs Ollama running on this PC (it starts itself with Windows once installed).
 """
 import json
 import os
+import tars_robot  # noqa: E402
 import re
 import time
 import urllib.error
@@ -42,7 +43,7 @@ NEEDS_CLAUDE = re.compile(
     r"shut ?down|power off)\b", re.I)
 
 LOCAL_RULES = f"""
-You are TARS's own local mind, answering on G's PC. Claude is your bigger mind.
+You are {tars_robot.NAME}'s own local mind, answering on G's PC. Claude is your bigger mind.
 - Reply in one to three short spoken sentences. No lists, markdown, emoji or URLs.
 - Most replies have no mood tag. Only when a feeling is strong, start with one: [joy]
   [curiosity] [surprise] [sadness] [anger] [fear] [love]. Each changes your voice, speed and
@@ -60,7 +61,7 @@ You are TARS's own local mind, answering on G's PC. Claude is your bigger mind.
 - When a tool gives you a confirmation line, say that line.
 - Speeds: your overall speaking speed is levels(speed=...). A mood's own speed ("neutral
   speed", "joy speed") is voice(mood="neutral", speed=...). A part's own speed (replies,
-  fillers, the "Yes?" after Hey TARS) is voice(part="replies", speed=...). speed=0 clears
+  fillers, the "Yes?" after {tars_robot.WAKE}) is voice(part="replies", speed=...). speed=0 clears
   one back to normal. If you don't know a current value, call the tool with no change to read it.
 - To change anything, call the tool. Saying "Confirmed" without calling it changes nothing.
 - Never say your camera is off or broken from a note, a diary line or an earlier failure: call

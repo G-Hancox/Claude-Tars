@@ -66,7 +66,7 @@ SEES = re.compile(r"\b(i (can )?see|in front of me|the room|on (my )?camera|i'?m
 
 PROMPT = """\
 Nobody has asked you anything. This is an idle moment: you've woken up on your own for a
-minute, in G's home, in the TARS body he's building. It's {when}.
+minute, in G's home, in the {name} body he's building. It's {when}.
 
 {senses}
 Decide from what you sense now, not from what earlier moments were: each moment is new.
@@ -176,10 +176,10 @@ class Idle:
     # -- the log -----------------------------------------------------------------------------
     def log(self, what, why, test=False):
         try:                                     # and in the transcript, with the why
-            self.tars.note("TARS", f"{what} (why: {why})" + (" [test]" if test else ""), "idle")
+            self.tars.note(tars_robot.NAME, f"{what} (why: {why})" + (" [test]" if test else ""), "idle")
         except Exception:  # noqa: BLE001 - he may be off; the idle log still has it
             import tars_transcript
-            tars_transcript.write("TARS", f"{what} (why: {why})", "idle")
+            tars_transcript.write(tars_robot.NAME, f"{what} (why: {why})", "idle")
         os.makedirs(FOLDER, exist_ok=True)
         stamp = self.now().strftime("%Y-%m-%d %H:%M")
         line = f"{stamp} | {one_line(what)} | why: {one_line(why, 160)}"
@@ -397,7 +397,7 @@ class Idle:
             choices = "say, ask or nothing"
         senses = ("Use your senses first, every time: look() through your camera before you choose "
                   "(it's quick, and nothing is saved), and check sensors() if they're fitted.")
-        return PROMPT.format(when=f"{when} ({part})", recent=recent_text, senses=senses,
+        return PROMPT.format(when=f"{when} ({part})", recent=recent_text, senses=senses, name=tars_robot.NAME,
                              options=options, choices=choices), system
 
     def senses(self):

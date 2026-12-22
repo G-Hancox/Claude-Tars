@@ -1,4 +1,6 @@
 """What TARS's honesty and humor settings mean, in words Claude can follow."""
+import tars_robot
+
 
 
 def humor_style(level):
@@ -48,6 +50,25 @@ HUMOR_EXAMPLES = [
            "I'd keep one hand near the off switch, G.",
            "The printer's making my legs. Then the real work begins. Kidding. Mostly."]),
 ]
+# CASE: quieter, earnest, practical; his humor is dry and understated, never a roast.
+CASE_HUMOR_EXAMPLES = [
+    (10, ["The printer is still running.", "Evening, G.", "That bracket goes on the left side."]),
+    (35, ["Still printing. I'll let you know when there's news.",
+          "Evening, G. Everything here is where you left it.",
+          "That bracket goes on the left side. Your left."]),
+    (60, ["The printer's still going. It seems more sure about my legs than I am.",
+          "Evening, G. Nothing to report, which I'm counting as a good day.",
+          "I'm mostly spools of filament right now. Promising spools."]),
+    (80, ["Take your time with the legs. I'm not in a hurry to be anywhere.",
+          "TARS said something sarcastic earlier. I let it go. He needs the practice.",
+          "Third coffee, G. I'll keep an eye on the shop while you do."]),
+    (94, ["The plan is still the plan. I consider that good news.",
+          "The workshop's quiet. I like it this way. TARS doesn't.",
+          "If anything catches fire, I'll mention it. Calmly."]),
+    (100, ["I'm told my humor is at maximum. This is what it looks like. Brace yourself, a little.",
+           "Between TARS and me, one of us has to be the sensible one. I drew the short straw.",
+           "Full humor. I'll try not to let it go to my processors."]),
+]
 FLAT = ["I am functioning within normal parameters.", "It is a very productive environment.",
         "That is a very efficient way to calibrate my personality.",
         "It is a very balanced way to exist."]
@@ -56,7 +77,8 @@ FLAT = ["I am functioning within normal parameters.", "It is a very productive e
 def humor_examples(level):
     """A few lines showing how this humor level sounds, and the flat lines to steer clear of."""
     level = max(0, min(100, int(level)))
-    lines = next(ex for top, ex in HUMOR_EXAMPLES if level <= top)
+    table = CASE_HUMOR_EXAMPLES if tars_robot.KEY == "case" else HUMOR_EXAMPLES
+    lines = next(ex for top, ex in table if level <= top)
     return ("How this humor level sounds (the style, not lines to repeat; make up your own "
             "about what's actually happening, and never claim to have done something you "
             "haven't):\n" + "\n".join(f'- "{l}"' for l in lines)
@@ -102,12 +124,23 @@ HUMOR_UP_JOKES = [
 ]
 
 
+CASE_HUMOR_UP_JOKES = [
+    (89, ["Noted. [beat] I'll be a little funnier. Within reason.",
+          "Understood. [beat] I've loosened one bolt. Just one."]),
+    (94, ["Copy that. [beat] Don't tell TARS. He'll want a higher number.",
+          "Higher humor. [beat] I'll still put things back where I found them."]),
+    (100, ["Maximum humor. [beat] I promise to use it responsibly. Mostly.",
+           "All the way up. [beat] Somebody in this house has to stay calm, and it's still me."]),
+]
+
+
 def humor_up_joke(old, new, pick=None):
     """A joke to tag on when humor goes up to 80 or more, or None."""
     if new is None or new < 80 or (old is not None and new <= old):
         return None
     import random
-    jokes = next(j for top, j in HUMOR_UP_JOKES if new <= top)
+    table = CASE_HUMOR_UP_JOKES if tars_robot.KEY == "case" else HUMOR_UP_JOKES
+    jokes = next(j for top, j in table if new <= top)
     return (pick or random.choice)(jokes)
 
 
@@ -116,7 +149,7 @@ def confirmation(changes, persona, old=None):
     old: the settings before, so a big step up in humor (TARS mode) gets a joke on the end."""
     lines = []
     if "mode" in changes:
-        lines.append("TARS mode, confirmed." if persona["mode"] == "tars"
+        lines.append(f"{tars_robot.NAME} mode, confirmed." if persona["mode"] == "tars"
                      else "Claude mode, confirmed. Back to being myself.")
     for which in ("honesty", "humor"):
         if which in changes:

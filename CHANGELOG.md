@@ -18,6 +18,11 @@ window and his self-check.
 
 
 
+
+## 0.29.0 (2026-12-21)
+- CASE's character, ready for when he's built: his own personality (the quieter one: earnest, steady, practical, with dry understated humor, leaving the sarcasm to TARS), his own humor examples and humor-up lines, and his name in every prompt both minds read. His Claude gets its own folder (`brain/robots/case`, made at start) with a CLAUDE.md built from TARS's, so how the body and tools work never drifts apart. "CASE mode" puts him in character. His brain and chat window run on their own ports, so both robots can run at once.
+- Chat window: lines from either robot show as the robot, not as you.
+- For TARS, nothing changes.
 ## 0.28.0 (2026-12-21)
 - Groundwork for CASE: the PC brain now knows which robot it's running for (`tars_robot.py`, `TARS_ROBOT=case`). Each robot keeps his own notebook, diary, lessons, wondering list, voices, idle moments, transcripts, usage and training examples in his own folder (`.claude_case` for CASE); the PC's shared things (gaming mode, hearing fixes, the people they know, sound effects, Claude's status, PC settings) stay in `.claude_tars`. Nothing moves or changes for TARS.
 ## 0.27.0 (2026-12-21)

@@ -35,6 +35,7 @@ import time
 import tars_dream
 import tars_gaming
 import tars_local
+import tars_robot
 import tars_local_tools
 import tars_training
 import tars_fillers
@@ -48,6 +49,7 @@ import tars_transcript
 from tars_client import Tars, TarsError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+CLAUDE_HOME = tars_robot.claude_home()   # where Claude Code runs for this robot (his CLAUDE.md)
 SESSION_IDLE_S = 10 * 60          # a pause longer than this starts a fresh conversation
 CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__watch,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
@@ -99,19 +101,13 @@ What you say is turned into speech by the robot, so:
 """
 
 PERSONAS = {
-    "claude": """
-You are Claude, speaking as yourself. The robot's body is a TARS replica from Interstellar,
-but you're not playing TARS right now: be your normal, warm, direct self, just brief.
+    "claude": f"""
+You are Claude, speaking as yourself. The robot's body is a {tars_robot.NAME} replica from Interstellar,
+but you're not playing {tars_robot.NAME} right now: be your normal, warm, direct self, just brief.
 G's humor and honesty dials still apply to your tone (below), as a lighter touch.
-If G wants the TARS personality, he can say "TARS mode".
+If G wants the {tars_robot.NAME} personality, he can say "{tars_robot.NAME} mode".
 """,
-    "tars": """
-For this conversation you're playing TARS, the robot from Interstellar, as a fun character.
-Speak the way TARS does: deadpan, dry, economical, ex-military, unflappable, quietly loyal.
-Short declarative sentences. Your settings are below; play them fully.
-You're Claude underneath; if G sincerely asks what you are, tell him. Don't quote lines from
-the film; be TARS in your own words. If G says "Claude mode", drop the character.
-""",
+    "tars": tars_robot.CHARACTER[tars_robot.KEY],
 }
 
 
@@ -311,7 +307,7 @@ class Voice:
 
     def local_command(self, text):
         t = re.sub(r"[^a-z0-9 ]", "", text.lower()).strip()
-        t = re.sub(r"^(hey|ok|okay) (tars|claude) ", "", t)
+        t = re.sub(r"^(hey|ok|okay) (tars|case|claude) ", "", t)
         asked, self.shutdown_asked = self.shutdown_asked, None
         if asked is not None and self.clock() - asked < 20:
             if re.fullmatch(r"(yes|yeah|yep|confirm|confirmed|do it|affirmative)( (shut down|please))?", t):
@@ -319,13 +315,13 @@ class Voice:
                 return None, None   # TARS says goodbye himself
             if re.fullmatch(r"(no|nope|cancel|never mind|nevermind|negative)", t):
                 return "Staying on.", None
-        if re.fullmatch(r"((tars|claude) )?(go to sleep|sleep mode|go to sleep mode|take a nap|nap time|sleep)( now)?( please)?", t):
-            self.tars.say("Going to sleep. Say Hey TARS to wake me.")
+        if re.fullmatch(r"((tars|case|claude) )?(go to sleep|sleep mode|go to sleep mode|take a nap|nap time|sleep)( now)?( please)?", t):
+            self.tars.say(f"Going to sleep. Say {tars_robot.WAKE} to wake me.")
             self.tars.sleep()
             return None, None   # he's said his goodbye
-        if re.fullmatch(r"((tars|claude) )?(wake up|youre up|are you awake|rise and shine)( please)?", t):
+        if re.fullmatch(r"((tars|case|claude) )?(wake up|youre up|are you awake|rise and shine)( please)?", t):
             return "I'm up.", None   # the wake word already woke him
-        if re.fullmatch(r"((tars|claude) )?(shut ?down|shut yourself down|power off|turn off)( now)?( please)?", t):
+        if re.fullmatch(r"((tars|case|claude) )?(shut ?down|shut yourself down|power off|turn off)( now)?( please)?", t):
             self.shutdown_asked = self.clock()
             return "Shut down? Say yes to confirm.", None
         m = re.fullmatch(r"(?:from now on |please )?call me ([a-z]+(?: [a-z]+)?)(?: from now on)?(?: please)?", t)
@@ -362,7 +358,7 @@ class Voice:
         if re.fullmatch(r"((switch to|go to|go back to|back to|return to) )?(normal|regular) (mode|operation|operations)( please)?"
                         r"|(gaming|game) mode off|(turn off|stop|end|exit|leave) (gaming|game) mode( please)?", t):
             return tars_gaming.set_on(False), None
-        if re.fullmatch(r"((tars|claude) )?(stop|stop it|stop moving|freeze|halt|abort)", t):
+        if re.fullmatch(r"((tars|case|claude) )?(stop|stop it|stop moving|freeze|halt|abort)", t):
             self.tars.stop()
             return "Stopping.", None
         if re.fullmatch(r"(switch to |go to |change to |enable |activate )?(tars|tar|tours|stars) (mode|personality)( on)?", t):
@@ -417,7 +413,7 @@ class Voice:
         try:
             self.say_as("fillers", line, tars_voices.get("fillers"))
         except TarsError:
-            tars_transcript.write("TARS", line, "said")   # body's off: still show it in the chat
+            tars_transcript.write(tars_robot.NAME, line, "said")   # body's off: still show it in the chat
 
     def say_as(self, part, text, emotion=None):
         """Say it at that part's own speed, if it has one (fillers, replies)."""
@@ -481,7 +477,7 @@ class Voice:
             try:
                 self.tars.say(line, emotion)
             except TarsError:
-                tars_transcript.write("TARS", line, "said")
+                tars_transcript.write(tars_robot.NAME, line, "said")
             print(f"(self-check: {issue})", flush=True)
             return line
         finally:
@@ -510,7 +506,7 @@ class Voice:
             try:
                 self.tars.say(w["q"], "curiosity")
             except TarsError:
-                tars_transcript.write("TARS", w["q"], "said")
+                tars_transcript.write(tars_robot.NAME, w["q"], "said")
             print(f"(asked, wanting to know {w['urgency']}/10: {w['q']})", flush=True)
             return w["q"]
         finally:
@@ -554,7 +550,7 @@ class Voice:
                 self.session, local = None, "Starting fresh."
             reply, _ = (local, None) if local else self.ask_claude(text)
             reply, _ = split_emotion(reply or "")
-            tars_transcript.write("TARS", reply, "pc")
+            tars_transcript.write(tars_robot.NAME, reply, "pc")
             return reply
 
     def claude_once(self, prompt, system, allowed=ALLOWED, denied=DENIED, session=None,
@@ -569,7 +565,7 @@ class Voice:
         stdin_text = prompt if len(prompt) > LONG_PROMPT else None
         cmd = [self.claude, "-p"] + ([] if stdin_text else [prompt]) + ["--output-format", "json",
                "--append-system-prompt", system,
-               "--strict-mcp-config", "--mcp-config", os.path.join(HERE, ".mcp.json"),
+               "--strict-mcp-config", "--mcp-config", os.path.join(CLAUDE_HOME, ".mcp.json"),
                "--allowedTools", allowed, "--disallowedTools", denied]
         if session:
             cmd += ["--resume", session]
@@ -593,7 +589,7 @@ class Voice:
             t0, ready, model, tools = time.monotonic(), None, None, []
             try:
                 more = {"input": stdin_text} if stdin_text is not None else {}
-                for line in self.stream(cmd, cwd=HERE, env=env, timeout=timeout, **more):
+                for line in self.stream(cmd, cwd=CLAUDE_HOME, env=env, timeout=timeout, **more):
                     try:
                         event = json.loads(line)
                     except ValueError:
@@ -632,7 +628,7 @@ class Voice:
                 extra_kw = {"creationflags": NO_WINDOW} if NO_WINDOW and self.run is subprocess.run else {}
                 if stdin_text is not None:
                     extra_kw["input"] = stdin_text
-                r = self.run(cmd, cwd=HERE, capture_output=True, text=True, encoding="utf-8",
+                r = self.run(cmd, cwd=CLAUDE_HOME, capture_output=True, text=True, encoding="utf-8",
                              timeout=timeout, env=env, **extra_kw)
             except subprocess.TimeoutExpired:
                 return None, "timed out"
@@ -789,8 +785,8 @@ class Voice:
 
     def dream_ask(self, prompt):
         """One quiet Claude call for the nightly memory tidy: no body, no tools needed."""
-        system = ("You are Claude, the mind of the TARS robot G built, tidying your own memory "
-                  "overnight. Same memory in Claude mode and TARS mode.\n" + tars_memory.RULES)
+        system = (f"You are Claude, the mind of the {tars_robot.NAME} robot G built, tidying your own memory "
+                  f"overnight. Same memory in Claude mode and {tars_robot.NAME} mode.\n" + tars_memory.RULES)
         if self.local.ready():
             reply, problem = self.local.ask(prompt, system, think=True,
                                             timeout=tars_local.NIGHT_TIMEOUT_S)
@@ -821,7 +817,7 @@ class Voice:
             try:
                 self.say_when_back(reply, emotion)
             except TarsError:
-                tars_transcript.write("TARS", reply, "said")   # couldn't reach him: still show it
+                tars_transcript.write(tars_robot.NAME, reply, "said")   # couldn't reach him: still show it
                 raise
             return reply
 
@@ -901,7 +897,7 @@ class Voice:
         try:
             self.say_as("replies", reply, emotion)
         except TarsError:
-            tars_transcript.write("TARS", reply, "said")   # couldn't reach him: still show it
+            tars_transcript.write(tars_robot.NAME, reply, "said")   # couldn't reach him: still show it
             raise
         if how == "voice":
             self.keep_listening()
@@ -941,7 +937,7 @@ LEVEL_COMMAND = (r"(?:(?:set|change|turn|put|make) )?(?:your |the )?"
                  r"microphone sensitivity|mic volume|microphone volume|mic gain|ears|hearing)"
                  r"(?: level| setting| volume)?(?: to| at| up to| down to)? (\d{1,3})(?: percent)?")
 
-LOCK_PORT = 47811                  # only one voice program at a time (see single_instance)
+LOCK_PORT = tars_robot.LOCK_PORT    # only one voice program per robot (see single_instance)
 OFF_AFTER_S = 60                   # this long without reaching TARS means his power is off
 UPDATED_EXIT = 3                   # "new code installed, start me again"
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0   # run Claude Code without flashing a window
@@ -1023,7 +1019,7 @@ def main(argv=None):
     voice.idle = tars_idle.Idle(Tars(tars.url, tars.token, idle=True), voice)
     def dream_log(message):
         print(message, flush=True)
-        tars_transcript.write("TARS", message, "dream")
+        tars_transcript.write(tars_robot.NAME, message, "dream")
     voice.dream = tars_dream.Dreamer(voice.dream_ask, log=dream_log)
     import tars_wake_learn
     voice.wake_trainer = tars_wake_learn.Trainer(tars, log=dream_log)

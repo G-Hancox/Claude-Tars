@@ -149,6 +149,7 @@ const $=id=>document.getElementById(id), log=$("log");
 let day=null, after=0, st={};
 function fmt(hms){const [h,m]=hms.split(":").map(Number);return (h%12||12)+":"+String(m).padStart(2,"0")+(h<12?" AM":" PM")}
 let pending=0, sawThinking=false, landed=false, typing=null;
+const BOT=who=>who==="TARS"||who==="CASE";   // the robots; everyone else is a person talking
 const WORDS=["PROCESSING","THINKING","COMPUTING","CONSIDERING"];
 function makeTyping(){const d=el("div","msg t typing");const b=el("div","bars");for(let i=0;i<4;i++)b.append(el("i"));
   d.append(b,el("span","word","PROCESSING"),el("div","sweep"));return d}
@@ -182,10 +183,10 @@ function add(it){
     d=el("div","idle");const m=it.text.match(/^(.*?)\s*\(why:\s*(.*)\)\s*$/);
     d.append(el("b",null,(it.label==="idle moment"?"IDLE MOMENT · ":"OVERNIGHT · ")+fmt(it.time)));
     d.append(document.createTextNode(m?m[1]+" — "+m[2]:it.text));}
-  else if(it.who==="TARS"&&it.text.length<=40&&!it.label&&/^(?:[A-Z][^.!?]{0,30}[.!?]|\.\.\.)$/.test(it.text)&&st.thinking){
+  else if(BOT(it.who)&&it.text.length<=40&&!it.label&&/^(?:[A-Z][^.!?]{0,30}[.!?]|\.\.\.)$/.test(it.text)&&st.thinking){
     d=el("div","fill",it.text)}
-  else{const mine=it.who!=="TARS";d=el("div","msg "+(mine?"g":"t"));
-    const s=el("small",null,(mine?"YOU":"TARS")+" · "+fmt(it.time));
+  else{const mine=!BOT(it.who);d=el("div","msg "+(mine?"g":"t")+(it.who==="CASE"?" case":""));
+    const s=el("small",null,(mine?"YOU":it.who)+" · "+fmt(it.time));
     const v=VIA[it.label]??it.label; if(v)s.append(el("span","via"," · "+v.toUpperCase()));
     const txt=document.createTextNode(it.text); d.append(s,txt);
     if(mine&&it.label==="voice"){const b=el("button","fixbtn","FIX");b.title="Heard wrong? Correct it, and he learns the words";
@@ -194,7 +195,7 @@ function add(it){
   if(stick)log.scrollTop=log.scrollHeight;
   // his answer is in: stop the "thinking" sign. (A fast answer can land before a status poll
   // ever saw him thinking, so don't wait for one; "landed" means it came after your message.)
-  if(it.who==="TARS"&&pending&&(landed||Date.now()-pending>1500)&&!d.classList.contains("fill")){
+  if(BOT(it.who)&&pending&&(landed||Date.now()-pending>1500)&&!d.classList.contains("fill")){
     pending=0;sawThinking=false;landed=false;showTyping();}
 }
 function fixer(d,txt,heard){   // correct a line he heard wrong; the brain learns the changed words
