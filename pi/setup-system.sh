@@ -1,0 +1,44 @@
+#!/bin/sh
+# The Pi's system settings TARS needs. Runs as root every time TARS starts (the service's
+# "+" ExecStartPre, right after it pulls new code), so changes here reach the Pi with a normal
+# update; no SSH needed. Safe to run again and again: it only changes what's different.
+#   sh setup-system.sh <user>      (install-service.sh runs it the first time, with sudo)
+USER_NAME="${1:-pi}"
+
+# Let TARS power the Pi off or reboot it when asked, and let his Wi-Fi watchdog turn Wi-Fi
+# off and on (netwatch.py): those commands only.
+RULE=/etc/sudoers.d/claude-tars-poweroff
+printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot, /usr/bin/nmcli radio wifi off, /usr/bin/nmcli radio wifi on\n' "$USER_NAME" > "$RULE.tmp"
+chmod 0440 "$RULE.tmp"
+if cmp -s "$RULE.tmp" "$RULE"; then rm -f "$RULE.tmp"
+elif visudo -cf "$RULE.tmp" >/dev/null; then mv "$RULE.tmp" "$RULE"; echo "setup: updated $RULE"
+else rm -f "$RULE.tmp"; echo "setup: sudoers rule failed its check, left as it was"; fi
+
+# Wi-Fi: no power saving (a Pi 4 drops off for moments with it on), and never stop trying to
+# rejoin (NetworkManager gives up after 4 tries by default).
+if [ -d /etc/NetworkManager/conf.d ]; then
+  NM=/etc/NetworkManager/conf.d/claude-tars-wifi.conf
+  WANT='[connection]
+wifi.powersave = 2
+connection.autoconnect-retries = 0'
+  if [ "$(cat "$NM" 2>/dev/null)" != "$WANT" ]; then
+    printf '%s\n' "$WANT" > "$NM"
+    nmcli general reload conf 2>/dev/null || true
+    echo "setup: updated $NM"
+  fi
+fi
+iw dev wlan0 set power_save off 2>/dev/null || true
+
+# Keep the system log across reboots, so a dropout can be looked into after a power-cycle.
+mkdir -p /var/log/journal
+
+# Hardware PWM for the cooling fan (GPIO 13) and the screens' backlight (GPIO 18). Takes
+# effect after a reboot.
+BOOTCFG=/boot/firmware/config.txt
+[ -f "$BOOTCFG" ] || BOOTCFG=/boot/config.txt
+PWMLINE="dtoverlay=pwm-2chan,pin=18,func=2,pin2=13,func2=4"
+if [ -f "$BOOTCFG" ] && ! grep -q "^$PWMLINE" "$BOOTCFG"; then
+  echo "$PWMLINE" >> "$BOOTCFG"
+  echo "setup: added the fan's PWM line to $BOOTCFG; it takes effect after a reboot"
+fi
+exit 0

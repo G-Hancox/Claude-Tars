@@ -21,6 +21,16 @@ window and his self-check.
 
 
 
+## 0.37.0 (2026-12-22)
+
+- No more SSH for updates. The Pi's system settings (the reboot/Wi-Fi permissions, Wi-Fi
+  settings, the fan's PWM line, kept logs) moved into `pi/setup-system.sh`, which the service
+  now runs as root every time TARS starts, right after pulling new code. So the tray's
+  "Update everything now" covers them. Run `install-service.sh` once more to switch this on;
+  after that it's never needed again.
+- Fixed: install-service.sh only made the kept-logs folder when removing the service, not when
+  installing it.
+
 ## 0.36.0 (2026-12-22)
 
 - Group chat and Live follow names. In the Both chat, "CASE, ..." means only CASE answers
