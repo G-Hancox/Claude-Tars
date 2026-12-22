@@ -14,6 +14,9 @@ window and his self-check.
 
 
 
+
+## 0.26.1 (2026-12-21)
+- Local mind: never decides the camera is off from a note or an old failure; it calls look() and goes by the answer. (A "camera offline for a few days" note had him refusing to look while the camera worked.)
 ## 0.26.0 (2026-12-21)
 - Pi: **Wi-Fi watchdog.** Every 15 s he pings the router; after a minute with no answer he turns his Wi-Fi off and on, then gives it 90 s to rejoin (at most 6 times an hour). Fixes the dropouts where he kept running ("Hey TARS" worked) but the PC couldn't find him until a power-cycle. The self-check mentions it once it has had to step in.
 - `install-service.sh`: allows `nmcli radio wifi off/on` for the watchdog, and keeps the system log across reboots so a dropout can be looked into afterwards. Run it once more.
