@@ -1,5 +1,5 @@
 """The tools his own (local) mind may use: the same ones Claude has, minus the ones that need
-care or the web. Moving, video clips, shutting down and web search stay with Claude.
+care or the web. Moving, shutting down and web search stay with Claude.
 
 Each tool is the very same function Claude calls through tars_mcp, so they behave identically.
 """
@@ -8,7 +8,7 @@ import base64
 import inspect
 import os
 
-LOCAL_TOOLS = ("look", "sensors", "diagnose", "levels", "voice", "personality", "sounds",
+LOCAL_TOOLS = ("look", "watch", "sensors", "diagnose", "levels", "voice", "personality", "sounds",
                "play_sound", "show", "remember", "recall", "forget", "diary", "read_diary",
                "seen", "wonder", "wondering", "answered", "lesson", "lessons", "drop_lesson",
                "fillers", "add_filler", "drop_filler", "filler_timing", "heard_wrong", "pronounce", "people", "learn_voice",

@@ -77,12 +77,18 @@ class LocalMindTests(unittest.TestCase):
             self.assertEqual(v.ask_claude("tell me something")[0], "Real answer.", made_up)
 
     def test_the_web_legs_and_clips_go_to_claude(self):
-        for text in ("what's the weather tomorrow", "walk forward", "take a short video clip",
-                     "is the printer moving", "search for servo prices"):
+        for text in ("what's the weather tomorrow", "walk forward", "search for servo prices"):
             v = self.voice([], [ok("Done.")])
             v.ask_claude(text)
             self.assertEqual(self.ollama.bodies, [], text)
             self.assertEqual(len(self.claude.calls), 1, text)
+
+    def test_clips_stay_with_his_own_mind(self):
+        import tars_local
+        import tars_local_tools
+        self.assertIn("watch", tars_local_tools.LOCAL_TOOLS)
+        for text in ("take a short video clip", "is the printer moving", "watch the door"):
+            self.assertFalse(tars_local.needs_claude(text), text)
 
     def test_his_own_mind_uses_his_tools(self):
         import tars_local_tools

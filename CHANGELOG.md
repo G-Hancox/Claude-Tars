@@ -11,6 +11,9 @@ window and his self-check.
 
 
 
+
+## 0.25.0 (2026-12-21)
+- Local mind: **watch()** too, the short video clip (frames side by side plus the motion map), so "is the printer moving?" or "watch the door" no longer has to go to Claude.
 ## 0.24.0 (2026-12-21)
 - Tray: **Reboot TARS's Pi...** reboots the whole Pi (for a stuck camera or a sound card that dropped off), after asking. He says "Rebooting. Back in a minute." and comes back on his own.
 - Pi: `POST /reboot` (`{"confirm": true}`); `install-service.sh` now allows `systemctl reboot` as well as poweroff (run it once more).

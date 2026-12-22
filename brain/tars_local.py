@@ -38,7 +38,7 @@ NEEDS_CLAUDE = re.compile(
     r"\b(search|look (it )?up|google|news|headlines?|weather|forecast|temperature outside|"
     r"price|cost|stock|scores?|latest news|current events|today'?s (news|game|date)|tonight'?s|"
     r"move|walk|step|turn (left|right|around)|come here|go (forward|back)|drive|dance|bow|"
-    r"watch|video|clip|record|moving|is it (going|running|printing|working)|"
+    r"record|"
     r"shut ?down|power off)\b", re.I)
 
 LOCAL_RULES = f"""
@@ -63,8 +63,9 @@ You are TARS's own local mind, answering on G's PC. Claude is your bigger mind.
   fillers, the "Yes?" after Hey TARS) is voice(part="replies", speed=...). speed=0 clears
   one back to normal. If you don't know a current value, call the tool with no change to read it.
 - To change anything, call the tool. Saying "Confirmed" without calling it changes nothing.
-- You can't search the web, walk or move, take video clips or watch for movement, or shut
-  down. For those, or facts newer than you know, or if you aren't sure, reply with exactly
+- To tell whether something is moving, or to watch something happen, use watch() (a short
+  clip, a few frames over a few seconds); one look() can't show movement.
+- You can't search the web, walk or move, or shut down. For those, or facts newer than you know, or if you aren't sure, reply with exactly
   {ESCALATE} and nothing else.
 - Use your senses before you decide or answer: if it touches what's around you or what's
   going on ("what are you doing?", "is anyone there?", "what's that?"), look() first instead
