@@ -15,11 +15,14 @@ there's no separate API bill. It gives Claude these tools:
 | `remember`, `recall`, `forget` | Notes that last between conversations (see below) |
 | `listen` | Records TARS's mics and turns the speech into text (on this PC) |
 
-> Tested end to end against a **simulated** TARS using the same protocol Claude Code
-> speaks. Not yet tried inside Claude Code itself, and not yet with the real robot.
-> Speech-to-text (`faster-whisper`) is written but was not installed where this was
-> tested, so `listen` and spoken questions are the least proven parts. The voice program
-> was tested with typed questions and a stand-in for Claude Code.
+> In daily use on the real TARS head: both minds, "Hey TARS", the chat window, the tray, memory
+> and learning. The walking moves run in simulation until his legs are fitted. For the whole
+> build in order, see [docs/BUILD.md](../docs/BUILD.md); for how his minds, memory and learning
+> work, see [docs/HOW-THEY-THINK.md](../docs/HOW-THEY-THINK.md).
+
+His own mind (a free model on this PC through Ollama) answers everyday talk first and uses
+these same tools itself; Claude takes what it hands over. The tools above are the Claude side's
+list; his own mind has the same ones except walking and the web.
 
 ## What to expect
 
@@ -32,35 +35,38 @@ there's no separate API bill. It gives Claude these tools:
 
 ## Setup
 
-1. Install [Claude Code](https://code.claude.com/docs) and Python 3.10 or newer on the PC.
+1. Install [Claude Code](https://code.claude.com/docs) and sign in once (`claude` in a
+   terminal), plus Python 3.10 or newer (tick "Add to PATH") and Git.
 2. In this folder:
    ```bash
    pip install -r requirements.txt
    ```
-   `faster-whisper` is only for `listen`. It downloads a speech model (roughly 150 MB) the
-   first time it's used.
-3. Tell it where TARS is. The default is `http://tars.local:8080`, which works if you named
-   the Pi `tars` when you set up its SD card. Otherwise set `TARS_URL` before starting,
-   for example on Windows:
-   ```
-   set TARS_URL=http://192.168.1.50:8080
-   ```
-4. Check the connection (the TARS program must be running on the Pi):
+   `faster-whisper` downloads a speech model the first time it's used.
+3. His own mind: install [Ollama](https://ollama.com) and pull the model:
    ```bash
-   python tars_mcp.py --check
+   ollama pull gemma4:12b-it-qat
    ```
-5. Start Claude Code **from this folder** and approve the `tars` server when asked:
-   ```bash
-   cd brain
-   claude
-   ```
-   Then try: *"Take a look around and tell me what you see."*
+   Another model works too: set `"local_model"` in `%USERPROFILE%\.claude_tars\settings.json`.
+   `"local_brain": false` turns it off (Claude answers everything).
+4. Tell it where TARS is. The default is `http://tars.local:8080`, which works if you named
+   the Pi `tars` when you set up its SD card. Otherwise set `TARS_URL` in the Windows
+   environment variables, for example `http://192.168.1.50:8080`.
+5. Double-click **`Run TARS always.bat`**. He then runs in the background whenever the PC is
+   on, with his icon in the tray, and says hello when his body is switched on.
 
-**After the first time, just double-click `Start TARS.bat`** in this folder (you can drag a
-shortcut to it onto your desktop). It checks TARS is reachable, then opens Claude Code.
+To check the connection by hand: `python tars_mcp.py --check`. The old way, Claude Code in a
+console with his tools, is still there for fixing things: start `claude` from this folder.
 
-If the tools don't show up, type `/mcp` inside Claude Code to see the server's status. On
+In that console, if the tools don't show up, type `/mcp` to see the server's status. On
 Mac or Linux, change `"command": "python"` to `"python3"` in `.mcp.json`.
+
+## CASE
+
+CASE, the second robot, runs from the same code with `TARS_ROBOT=case`: his own folder
+(`%USERPROFILE%\.claude_case`), notebook, diary, lessons, chat port and character. Tick
+**Robots → CASE** in the tray to start his brain; "Talk to CASE" opens the shared chat window.
+His body's address is `"case_url"` in `settings.json`. More in
+[docs/HOW-THEY-THINK.md](../docs/HOW-THEY-THINK.md#chats-and-knowing-whos-who).
 
 ## Hands-free: "Hey TARS"
 
@@ -148,7 +154,13 @@ background brain serves on this PC only (http://127.0.0.1:47812), shown in an Ed
   (it asks first).
 - **Right:** today's conversation, which is also the transcript: what he says (orange), what
   you say by typing or out loud (blue), idle moments with his reasons, and power on/off.
-- **Typing** goes into the same conversation as "Hey TARS", so he answers out loud too.
+- **Chats:** tabs at the top, like group chats on a phone. **TARS** is just you and him;
+  **Live** is everything said out loud. With CASE switched on there's also **CASE** (just you
+  and him) and **Both** (the group chat: a name at the start means only he answers, "you two"
+  or "y'all" means both, TARS first). Each robot keeps each chat's conversation separate and
+  is shown its recent lines, the other robot's too. A red count shows new messages elsewhere.
+- **CASE's column** on the right, when he's on: a teal mirror of TARS's, with his own buttons.
+- **Typing** in a chat goes to him and he answers out loud too.
   **Mic** has him listen through his own microphone for 7 seconds.
 - **Body off:** you can still type; the PC answers in the window, without a voice.
 

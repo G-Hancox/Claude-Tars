@@ -4,9 +4,10 @@ Everything the Raspberry Pi 4 inside TARS does: the four leg servos, the camera,
 speaker and the mics, plus a control page you can open on your phone. The PC side
 ([`brain/`](../brain/README.md)) talks to it over Wi-Fi.
 
-> Written before the hardware arrived. It passes its tests against simulated hardware,
-> but **none of it has run on a real TARS yet.** The camera, sound and real move speeds
-> are the most likely to need adjusting on the bench.
+> Running on the real TARS: the camera, speaker, mic, "Hey TARS", the TARS voice, the fan and
+> the Wi-Fi watchdog. The legs, screens and sensors pass their tests against simulated hardware
+> and are being fitted now; real move speeds may need adjusting on the bench. The whole build in
+> order is in [docs/BUILD.md](../docs/BUILD.md).
 
 ## Build first
 
@@ -52,8 +53,8 @@ sudo apt install -y alsa-utils espeak-ng                        # speaker and mi
 sudo apt install -y python3-pil python3-numpy fonts-dejavu-core # screen
 i2cdetect -y 1               # should show 40 (the PCA9685)
 rpicam-hello --list-cameras  # should list the OV5647
-git clone https://github.com/G-Hancox/Claude-TARS.git
-cd Claude-TARS/pi
+git clone https://github.com/G-Hancox/Claude-Tars.git
+cd Claude-Tars/pi
 cp tars.example.json tars.json
 python3 -m venv --system-site-packages ~/tars-venv            # for the TARS voice
 ~/tars-venv/bin/pip install piper-tts
@@ -61,9 +62,6 @@ python3 -m venv --system-site-packages ~/tars-venv            # for the TARS voi
 
 From here on, run things with `~/tars-venv/bin/python3` instead of `python3`, so the
 TARS voice is available. (Plain `python3` still works for everything else.)
-
-If the repo isn't renamed yet, clone `Claude-Rover.git` instead; GitHub redirects old names
-after a rename anyway.
 
 **Test sound on its own** before involving TARS:
 
@@ -322,7 +320,10 @@ TARS then starts by itself whenever the Pi powers on: no SSH needed. It uses `ta
 so while the parts aren't wired up yet, set `"mock": true` there; set it back to `false`
 once the servo board is connected.
 
-After changing `tars.json` or pulling an update: `sudo systemctl restart claude-tars`.
+Each start pulls the latest code from GitHub, then applies the Pi's system settings from it
+(`setup-system.sh`, as root: the reboot and Wi-Fi permissions, Wi-Fi settings, the fan's PWM
+line, kept logs). So after this one run, updates come from the tray's **Update everything
+now** with no SSH. After changing `tars.json`: `sudo systemctl restart claude-tars`.
 To see its messages: `journalctl -u claude-tars -f`. To turn it off: `sh install-service.sh remove`.
 
 **Switch the Pi off properly** before cutting power, or the SD card can get corrupted:

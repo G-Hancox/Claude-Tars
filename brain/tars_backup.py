@@ -6,7 +6,8 @@ examples, and from the Pi his pronunciations, levels and speeds. Not the logs, a
 sound clips (large, and they stay on this PC).
 
 Where: %OneDrive%\\TARS backups\\tars-memory-YYYY-MM-DD.zip (or "backup_folder" in
-settings.json), once a day after 3 AM, the last 14 kept. To restore, unzip into
+settings.json), once a day after 3 AM, the last 14 kept. CASE's brain does the same for his
+own folder, as case-memory-YYYY-MM-DD.zip. To restore, unzip into
 %USERPROFILE%\\.claude_tars with TARS's brain stopped.
 """
 import datetime as dt
@@ -15,7 +16,8 @@ import os
 import tars_robot  # noqa: E402
 import zipfile
 
-DATA = tars_robot.SHARED
+DATA = tars_robot.DATA          # each robot backs up his own folder (TARS's also holds the shared files)
+PREFIX = f"{tars_robot.KEY}-memory-"   # tars-memory-..., case-memory-...
 KEEP = 14
 FILES = ("memory.md", "diary.md", "lessons.md", "wonders.json", "looks.json", "fillers.json",
          "voices.json", "hearing.json", "idle.json", "idle-log.txt", "settings.json",
@@ -60,7 +62,7 @@ def make(tars=None, now=None, data=DATA, folder=None):
     if not folder:
         return None
     os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, f"tars-memory-{now:%Y-%m-%d}.zip")
+    path = os.path.join(folder, f"{PREFIX}{now:%Y-%m-%d}.zip")
     tmp = path + ".tmp"
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
         for name in FILES:
@@ -77,7 +79,7 @@ def make(tars=None, now=None, data=DATA, folder=None):
         if pi:
             z.writestr("pi-settings.json", json.dumps(pi, indent=1))
     os.replace(tmp, path)
-    old = sorted(f for f in os.listdir(folder) if f.startswith("tars-memory-") and f.endswith(".zip"))
+    old = sorted(f for f in os.listdir(folder) if f.startswith(PREFIX) and f.endswith(".zip"))
     for f in old[:-KEEP]:
         try:
             os.remove(os.path.join(folder, f))

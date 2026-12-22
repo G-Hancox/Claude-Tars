@@ -21,6 +21,17 @@ window and his self-check.
 
 
 
+## 0.37.1 (2026-12-22)
+
+- Docs brought up to date so anyone can build one the way we have it. A new front page, a
+  start-to-finish build guide (`docs/BUILD.md`), and `docs/HOW-THEY-THINK.md` on the two minds,
+  personality, memory, learning, idle moments, chats and who's who, where it's all kept, and
+  how to get the pieces this repo leaves out. The PC and Pi readmes are refreshed (Ollama setup,
+  CASE, the chat tabs, updates without SSH).
+- Fixed: the nightly memory backup only ever copied TARS's folder, and CASE's brain would have
+  written over TARS's zip. Now each robot backs up his own folder (`tars-memory-DATE.zip`,
+  `case-memory-DATE.zip`).
+
 ## 0.37.0 (2026-12-22)
 
 - No more SSH for updates. The Pi's system settings (the reboot/Wi-Fi permissions, Wi-Fi
