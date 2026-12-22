@@ -21,6 +21,21 @@ window and his self-check.
 
 
 
+## 0.36.0 (2026-12-22)
+
+- Group chat and Live follow names. In the Both chat, "CASE, ..." means only CASE answers
+  (TARS still sees it), "TARS, ..." only TARS, and "you two" / "y'all" / "guys" / no name means
+  both. Out loud, "Hey TARS, what do you two think?" gets TARS's answer and is passed on to
+  CASE, who answers after him. The TARS and CASE chats stay one-to-one, even if you mention the
+  other by name.
+- When both answer, TARS goes first and CASE waits for him, so they don't talk over each other
+  and CASE hears what TARS said.
+- Who's who: in Both and Live, each robot is told who's who (G, TARS the deadpan one, CASE the
+  quiet one), sees the other's lines marked with his name, and is told to speak only for
+  himself.
+- What you type in the Both chat is marked "group" in the transcript, so the window and both
+  brains always know which chat it was. Needs the Pi update (install-service.sh).
+
 ## 0.35.0 (2026-12-22)
 
 - Each robot keeps the chats he's in apart in his head too: his own chat with you, the Both

@@ -55,7 +55,7 @@ class TwoRobotTests(unittest.TestCase):
         try:
             chat = app.ChatApp(voice=None, tars=None)
             self.assertEqual(chat.send("CASE, status?"), {"ok": True, "via": "case"})
-            self.assertEqual(sent, [(47822, "/api/send", {"text": "CASE, status?", "chat": None})])
+            self.assertEqual(sent, [(47822, "/api/send", {"text": "CASE, status?", "to": "case"})])
             app.sibling_on = lambda key: False
             self.assertFalse(chat.send("CASE, hello")["ok"])
         finally:
@@ -106,23 +106,36 @@ class ToButtonTests(unittest.TestCase):
         real = (app.sibling_on, app._local_json)
         self.addCleanup(lambda: (setattr(app, "sibling_on", real[0]), setattr(app, "_local_json", real[1])))
         app.sibling_on = lambda key: True
-        app._local_json = lambda port, path, body=None, timeout=2.0: self.sent.append(port) or {"ok": True}
+        self.bodies = []
+        app._local_json = lambda port, path, body=None, timeout=2.0: (self.sent.append(port),
+                                                                       self.bodies.append(body)) and {"ok": True}
         self.chat = app.ChatApp(voice=None, tars=None)
         self.here = []
-        self.chat._send_here = lambda text: self.here.append(text) or {"ok": True, "via": "body"}
+        self.chat._send_here = lambda text, via="chat": self.here.append((text, via)) or {"ok": True, "via": "body"}
 
-    def test_case_button(self):
+    def test_case_tab(self):
         self.assertEqual(self.chat.send("status?", to="case"), {"ok": True, "via": "case"})
         self.assertEqual((self.sent, self.here), ([47822], []))
 
-    def test_both_button(self):
-        self.chat.send("lights out", to="both")
-        self.assertEqual((self.sent, self.here), ([47822], ["lights out"]))
+    def test_tars_tab_stays_with_tars_even_if_case_is_named(self):
+        self.chat.send("CASE is quiet today", to="tars")
+        self.assertEqual((self.sent, self.here), ([], [("CASE is quiet today", "chat")]))
 
-    def test_tars_button_and_a_typed_name_still_wins(self):
-        self.chat.send("hi", to="tars")
-        self.chat.send("CASE, you there?", to="tars")
-        self.assertEqual((self.sent, self.here), ([47822], ["hi"]))
+    def test_group_chat_no_name_is_both_tars_first(self):
+        self.chat.send("lights out", to="both")
+        self.assertEqual(self.sent, [47822])
+        self.assertEqual(self.bodies[0]["wait_for"], "tars")       # CASE waits for TARS's answer
+        self.assertEqual(self.here, [("lights out", "group")])
+
+    def test_group_chat_by_name_only_he_answers(self):
+        self.chat.send("CASE, is the door shut?", to="both")
+        self.assertEqual((self.sent, self.here), ([47822], []))
+        self.assertIsNone(self.bodies[0]["wait_for"])
+        self.sent.clear(); self.bodies.clear()
+        self.chat.send("TARS, what's the time?", to="both")
+        self.assertEqual((self.sent, self.here), ([], [("TARS, what's the time?", "group")]))
+        self.chat.send("y'all be quiet", to="both")
+        self.assertEqual(self.sent, [47822])
 
 
 class ThreadTests(unittest.TestCase):
@@ -134,7 +147,7 @@ class ThreadTests(unittest.TestCase):
     def test_each_chat_keeps_its_own(self):
         rows = [("tars", "10:00:01  G (chat): hi TARS"), ("tars", "10:00:03  TARS: Hello."),
                 ("case", "10:00:05  G (chat): hi CASE"), ("case", "10:00:06  CASE: Hi."),
-                ("tars", "10:00:10  G (chat): lights out"), ("case", "10:00:10  G (chat): lights out"),
+                ("tars", "10:00:10  G (group): lights out"), ("case", "10:00:10  G (group): lights out"),
                 ("tars", "10:00:12  TARS: Done."), ("case", "10:00:13  CASE: Okay."),
                 ("tars", "10:01:00  G (voice): what time is it"), ("tars", "10:01:02  TARS: Ten."),
                 ("tars", "10:05:00  TARS (idle moment): Chose nothing.")]

@@ -16,7 +16,7 @@ import time
 FOLDER = os.path.join(tars_robot.DATA,
                       "transcripts")
 _lock = threading.Lock()
-LABELS = {"said": "", "screen": " (screen)", "voice": " (voice)", "phone": " (phone page)", "chat": " (chat)",
+LABELS = {"said": "", "screen": " (screen)", "voice": " (voice)", "phone": " (phone page)", "chat": " (chat)", "group": " (group)",
           "pc": " (PC, body off)",
           "idle": " (idle moment)", "dream": " (overnight)", "event": ""}
 

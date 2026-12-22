@@ -275,29 +275,31 @@ class Voice:
         self.thread_hint = None        # (text, chat, when) from the chat window: what's coming next
 
     # -- separate chats ----------------------------------------------------------------------
-    def hint_chat(self, text, chat):
-        """The chat window says which chat the message it's about to send belongs to."""
-        self.thread_hint = (" ".join(str(text).split()), chat, self.clock())
+    def hint_chat(self, text, chat, note=None):
+        """The chat window says which chat the message it's about to send belongs to, and
+        anything he should know about it (said to both of them, who answers first)."""
+        self.thread_hint = (" ".join(str(text).split()), chat, self.clock(), note)
 
     def use_chat(self, text, how=None):
         """Switch to the chat this message belongs to: out loud is "live"; typed goes to the chat
         the window said, or his own. Each chat keeps its own conversation, Claude session too."""
-        chat = tars_robot.KEY
+        chat, note = tars_robot.KEY, None
         if how == "voice":
             chat = "live"
         elif self.thread_hint:
-            hinted, hint_chat, when = self.thread_hint
+            hinted, hint_chat, when, hint_note = self.thread_hint
             if hinted == " ".join(str(text).split()) and self.clock() - when < 300:
-                chat = hint_chat
+                chat, note = hint_chat, hint_note
                 self.thread_hint = None
         if chat != self.chat:
             self.chats[self.chat] = (self.recent, self.unseen_by_claude, self.session)
             self.recent, self.unseen_by_claude, self.session = self.chats.pop(chat, ([], [], None))
             self.chat = chat
         try:
-            return tars_threads.context(chat, current=text)
+            ctx = tars_threads.context(chat, current=text)
         except Exception:  # noqa: BLE001 - a missing or odd transcript is no reason not to answer
-            return ""
+            ctx = ""
+        return ctx + (f"[{note}]\n" if note else "")
 
     # -- things handled locally --------------------------------------------------------------
     def play_sound(self, name):
@@ -569,11 +571,11 @@ class Voice:
             self.wrap_up()
             self.session = None
 
-    def offline_reply(self, text):
+    def offline_reply(self, text, via="chat"):
         """The chat window while his body's switched off: answer on the PC, no voice."""
         with self.lock:
             self.last_handled = self.clock()
-            tars_transcript.write("G", text, "chat")
+            tars_transcript.write("G", text, via if via in ("chat", "group", "voice") else "chat")
             local = None
             if text.strip().lower() in ("new conversation", "start over", "reset"):
                 self.session, local = None, "Starting fresh."
@@ -911,7 +913,8 @@ class Voice:
             except TarsError:
                 pass
             ctx = self.use_chat(text, how)
-            reply, emotion = self.ask_claude(ctx + HOW_NOTES.get(how, "") + getattr(self, "speaker_note", "") + text)
+            note = HOW_NOTES["voice"] if self.chat == "live" else HOW_NOTES.get(how, "")
+            reply, emotion = self.ask_claude(ctx + note + getattr(self, "speaker_note", "") + text)
             try:
                 self.tars.show("", 1)
             except TarsError:
@@ -931,8 +934,28 @@ class Voice:
             tars_transcript.write(tars_robot.NAME, reply, "said")   # couldn't reach him: still show it
             raise
         if how == "voice":
+            self.pass_on_live(text)
             self.keep_listening()
         return reply, emotion
+
+    def pass_on_live(self, text):
+        """Said out loud to all of them ("what do you two think?"): he's answered, now the
+        others hear it too and answer after him."""
+        import tars_chat_app as chat_app
+        if not chat_app.BOTH_ANY.search(text):
+            return
+        for key in tars_robot.ROBOTS:
+            if key == tars_robot.KEY or not chat_app.sibling_on(key):
+                continue
+            def go(key=key):
+                try:
+                    chat_app._local_json(chat_app.sibling_port(key), "/api/send", {
+                        "text": text, "chat": "live", "via": "voice",
+                        "note": f"G said this out loud to all of you; {tars_robot.NAME} has answered. "
+                                "Add your own reply; don't repeat him."}, timeout=5)
+                except Exception as e:  # noqa: BLE001
+                    print(f"(couldn't pass that on to {key.upper()}: {e!r})", flush=True)
+            threading.Thread(target=go, daemon=True).start()
 
     def keep_listening(self):
         """After a spoken answer, the mic stays open a few seconds for G's next line, so a

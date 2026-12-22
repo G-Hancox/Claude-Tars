@@ -29,33 +29,32 @@ def _secs(hms):
     return h * 3600 + m * 60 + s
 
 
+TWIN_S = 90          # the same words to both robots: the second copy lands within this
+
+
 def threads(rows):
-    """Which chat each (robot, line) belongs to. A message to both is in both robots'
-    transcripts: the second copy is "skip", so it counts once. Replies go in the chat of the last
-    thing said to that robot; idle moments and events stay in his own."""
+    """Which chat each (robot, line) belongs to. What a person says carries its chat in its
+    label: "voice" is live, "group" is the Both chat, anything else typed is that robot's own.
+    Words that went to both robots are in both transcripts: the second copy is "skip", so it
+    shows once. Replies go in the chat of the last thing said to that robot; idle moments and
+    events stay in his own."""
     names = {r["name"]: k for k, r in tars_robot.ROBOTS.items()}
-    out, last, seen = [], {}, []           # seen: (seconds, text, key, index) of typed messages
+    out, last, seen = [], {}, []           # seen: (seconds, text, chat, key, index)
     for i, (key, line) in enumerate(rows):
         it = parse(line)
         if not it:
             out.append(key)
             continue
-        if it["who"] == "G":
-            if it["label"] == "voice":
-                t = "live"
-            else:
-                secs = _secs(it["time"])
-                twin = next((j for (s_, tx, k, j) in seen
-                             if tx == it["text"] and k != key and abs(secs - s_) <= 3), None)
-                if twin is not None:          # the same words went to the other one too
-                    out[twin] = "both"
-                    for k in names.values():
-                        last[k] = "both"
-                    out.append("skip")
-                    continue
-                t = key
-                seen = [x for x in seen if secs - x[0] <= 3] + [(secs, it["text"], key, i)]
+        if it["who"] not in names and it["who"] != "PC":          # G, or someone else talking
+            t = {"voice": "live", "group": "both"}.get(it["label"], key)
             last[key] = t
+            if t in ("live", "both"):
+                secs = _secs(it["time"])
+                seen = [x for x in seen if secs - x[0] <= TWIN_S]
+                if any(tx == it["text"] and c == t and k != key for (_, tx, c, k, _) in seen):
+                    out.append("skip")                            # already shown from the other one
+                    continue
+                seen.append((secs, it["text"], t, key, i))
             out.append(t)
         elif it["who"] in names and it["label"] not in ("idle moment", "overnight"):
             out.append(last.get(key, key))
@@ -83,6 +82,22 @@ def all_rows(day=None):
         rows += [(ln[:8], o, i, key, ln) for i, ln in enumerate(_lines(key, day))]
     rows.sort(key=lambda r: (r[0], r[1], r[2]))
     return [(key, ln) for _, _, _, key, ln in rows]
+
+
+WHO = {"tars": "the deadpan, sarcastic one", "case": "the quiet, earnest one"}
+
+
+def who_is_who():
+    """So each robot knows who's talking in a shared chat."""
+    me = tars_robot.NAME
+    others = [k for k in tars_robot.ROBOTS if k != tars_robot.KEY]
+    o = "; ".join(f"{tars_robot.ROBOTS[k]['name']} is the other robot ({WHO.get(k, 'a crewmate')}), "
+                  f"with his own mind and memory" for k in others)
+    names = " or ".join(tars_robot.ROBOTS[k]["name"] for k in others)
+    return (f"Who's who: G is Gabe, who built you both. You are {me}. {o}. In the lines below, "
+            f"\"You:\" is you, \"G:\" is G, and a line starting {names} is that robot talking, not "
+            f"you. Speak only as yourself: never answer for {names} or write their lines. If G "
+            f"spoke to {names} by name, leave it to them.")
 
 
 def label(thread):
@@ -116,10 +131,12 @@ def context(thread, current=None, n=CONTEXT_LINES, rows=None):
         picked = picked[:-1]
     picked = picked[-n:]
     if not picked:
-        return ""
+        return f"[This is {label(thread)}. {who_is_who()}]\n\n" if thread in ("both", "live") else ""
     me = tars_robot.NAME
 
     def who(it):
         return "You" if it["who"] == me else it["who"]
     body = "\n".join(f"{it['time'][:5]} {who(it)}: {it['text']}" for it in picked)
-    return f"[This is {label(thread)}. Its last lines today, oldest first:\n{body}]\n\n"
+    shared = thread in ("both", "live")
+    return (f"[This is {label(thread)}. " + (who_is_who() + " " if shared else "")
+            + f"Its last lines today, oldest first:\n{body}]\n\n")

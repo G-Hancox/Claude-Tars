@@ -19,6 +19,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import tars_transcript
+import tars_threads
 from tars_threads import threads  # noqa: F401 - the window tags each line with its chat
 from tars_client import TarsError
 
@@ -52,8 +53,11 @@ def read_day(day=None):
 # conversation, labelled, and his telemetry sits beside TARS's. CASE's own window stays his alone.
 SIBLINGS = [k for k in tars_robot.ROBOTS if k != tars_robot.KEY] if tars_robot.KEY == "tars" else []
 TO_SIBLING = {k: re.compile(rf"^\s*(?:hey\s+|ok\s+|okay\s+)?{k}\b", re.I) for k in SIBLINGS}
-TO_BOTH = re.compile(r"^\s*(?:hey\s+)?(?:you two|both of you|guys|y'?all|everyone|"
-                     r"tars and case|case and tars)\b", re.I)
+TO_BOTH = re.compile(r"^\s*(?:hey\s+)?(?:you two|both of you|you guys|guys|y'?all|everyone|everybody|"
+                     r"all of you|tars and case|case and tars)\b", re.I)
+# Out loud, after "Hey TARS": anywhere in what's said ("what do you two think?")
+BOTH_ANY = re.compile(r"\b(?:you two|both of you|you guys|y'?all|everyone|everybody|all of you|"
+                      r"tars and case|case and tars)\b", re.I)
 
 
 def sibling_port(key):
@@ -82,6 +86,21 @@ def merged_day(day=None, siblings=None):
         rows += [(ln[:8], o, i, key, ln) for i, ln in enumerate(sibling_lines(key, day))]
     rows.sort(key=lambda r: (r[0], r[1], r[2]))   # by time; ties keep each file's own order
     return [(key, ln) for _, _, _, key, ln in rows]
+
+
+NAMED = {k: re.compile(rf"^\s*(?:hey\s+|ok\s+|okay\s+)?{k}\b", re.I) for k in tars_robot.ROBOTS}
+
+
+def group_targets(text):
+    """Who answers in the group chat: a name at the start means just him; "you two", "y'all"
+    or no name means everyone who's on."""
+    everyone = [tars_robot.KEY] + [k for k in SIBLINGS if sibling_on(k)]
+    if TO_BOTH.match(text):
+        return everyone
+    for key, rx in NAMED.items():
+        if rx.match(text) and key in everyone:
+            return [key]
+    return everyone
 
 
 def addressed(text):
@@ -254,43 +273,87 @@ class ChatApp:
             out["sent"] = self.send(meant)
         return out
 
-    def send(self, text, to=None, chat=None):
-        """`to` is the window's TARS / CASE / Both buttons; a name typed at the start still wins."""
+    def send(self, text, to=None, chat=None, via=None, wait_for=None, note=None):
+        """A typed message. `to` is the window's tab: this robot's own chat, another robot's, or
+        "both" (the group chat). In the group chat a name at the start ("CASE, ...") means only
+        he answers, and "you two" / "y'all" (or no name) means both; the other still sees it.
+        `chat`, `via`, `wait_for` and `note` come from another robot's window or brain: a group
+        or live message for this one, and whose answer to wait for before replying."""
         text = " ".join(str(text or "").split())[:MAX_TEXT]
         if not text:
             return {"ok": False, "error": "Type something first."}
-        to_ = addressed(text)
-        if to_ == [tars_robot.KEY] and SIBLINGS and to in ("both", *SIBLINGS):
-            to_ = [tars_robot.KEY] + SIBLINGS if to == "both" else [to]
-        to = to_
-        others = [k for k in to if k != tars_robot.KEY]
-        for key in others:                         # "CASE, ..." goes to CASE's own brain
-            if not sibling_on(key):
-                return {"ok": False, "error": f"{tars_robot.ROBOTS[key]['name']}'s brain isn't running "
+        if chat in ("both", "live"):                       # passed on from the other robot
+            return self._deliver(text, chat, via or ("voice" if chat == "live" else "group"),
+                                 wait_for, note)
+        if to is None:                                     # older pages: a typed name picks
+            to = "both" if len(addressed(text)) > 1 else addressed(text)[0]
+        if to == "both" and SIBLINGS:
+            targets = group_targets(text)
+            for key in targets:
+                if key == tars_robot.KEY:
+                    continue
+                if not sibling_on(key):
+                    return {"ok": False, "error": f"{tars_robot.ROBOTS[key]['name']}'s brain isn't running "
+                                                  "(tray: Robots)."}
+                first = tars_robot.KEY if tars_robot.KEY in targets else None
+                try:
+                    _local_json(sibling_port(key), "/api/send", {
+                        "text": text, "chat": "both", "via": "group", "wait_for": first,
+                        "note": (f"G said this to both of you; {tars_robot.NAME} answers first, then you. "
+                                 f"Add your own reply; don't repeat him.") if first else
+                                f"G said this to you by name in the group chat; {tars_robot.NAME} stays quiet."})
+                except Exception as e:  # noqa: BLE001
+                    return {"ok": False, "error": f"Couldn't reach {key.upper()}: {e}"}
+            if tars_robot.KEY not in targets:
+                return {"ok": True, "via": targets[0]}
+            note = ("G said this to both of you; you answer first." if len(targets) > 1 else
+                    "G said this to you by name in the group chat; the others stay quiet.")
+            return self._deliver(text, "both", "group", None, note)
+        if to in SIBLINGS:                                 # just him, in his own chat
+            if not sibling_on(to):
+                return {"ok": False, "error": f"{tars_robot.ROBOTS[to]['name']}'s brain isn't running "
                                               "(tray: Robots)."}
             try:
-                _local_json(sibling_port(key), "/api/send",
-                            {"text": text, "chat": "both" if tars_robot.KEY in to else None})
+                _local_json(sibling_port(to), "/api/send", {"text": text, "to": to})
             except Exception as e:  # noqa: BLE001
-                return {"ok": False, "error": f"Couldn't reach {key.upper()}: {e}"}
-        if tars_robot.KEY not in to:
-            return {"ok": True, "via": others[0]}
-        here = "both" if others or chat == "both" else tars_robot.KEY
+                return {"ok": False, "error": f"Couldn't reach {to.upper()}: {e}"}
+            return {"ok": True, "via": to}
+        return self._deliver(text, tars_robot.KEY, "chat")
+
+    def _deliver(self, text, chat, via, wait_for=None, note=None):
+        """Hand a message to this robot's body (or brain, if the body's off), in a given chat."""
         hint = getattr(self.voice, "hint_chat", None)
         if hint:
-            hint(text, here)                      # so he answers in the right chat, with its context
-        return self._send_here(text)
+            hint(text, chat, note)             # so he answers in the right chat, with its context
+        if wait_for:
+            threading.Thread(target=self._after, args=(wait_for, text, via), daemon=True).start()
+            return {"ok": True, "via": "queued"}
+        return self._send_here(text, via)
 
-    def _send_here(self, text):
+    def _after(self, key, text, via, limit_s=60):
+        """Let the other robot answer first (so they don't talk over each other, and so this one
+        hears what he said), then pass the message on."""
+        start = len(tars_threads._lines(key))
+        name = tars_robot.ROBOTS[key]["name"]
+        deadline = time.monotonic() + limit_s
+        while time.monotonic() < deadline:
+            new = tars_threads._lines(key)[start:]
+            if any((tars_threads.parse(ln) or {}).get("who") == name for ln in new):
+                time.sleep(1.0)
+                break
+            time.sleep(0.5)
+        self._send_here(text, via)
+
+    def _send_here(self, text, via="chat"):
         if self.status(max_age=3)["online"]:      # recent enough; no extra round trip per message
             for _ in range(3):                    # ride out a Wi-Fi blip before giving up on him
                 try:
-                    self.tars._request("POST", "/heard", {"text": text, "via": "chat"})
+                    self.tars._request("POST", "/heard", {"text": text, "via": via})
                     return {"ok": True, "via": "body"}
                 except TarsError:
                     time.sleep(1.5)
         # His body's off: the brain answers here, without a voice.
-        threading.Thread(target=self.voice.offline_reply, args=(text,), daemon=True).start()
+        threading.Thread(target=self.voice.offline_reply, args=(text, via), daemon=True).start()
         return {"ok": True, "via": "pc"}
 
     def listen(self, seconds=7):
@@ -478,7 +541,8 @@ def make_server(app, port=PORT, host="127.0.0.1"):
             except ValueError:
                 return self._send(400, {"error": "bad JSON"})
             if self.path == "/api/send":
-                return self._send(200, app.send(body.get("text"), body.get("to"), body.get("chat")))
+                return self._send(200, app.send(body.get("text"), body.get("to"), body.get("chat"), body.get("via"),
+                                                  body.get("wait_for"), body.get("note")))
             if self.path == "/api/fix":
                 return self._send(200, app.fix(body.get("heard"), body.get("meant"), bool(body.get("ask"))))
             if self.path.startswith("/api/sibling/") and self.path.endswith("/action"):

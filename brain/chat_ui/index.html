@@ -232,7 +232,7 @@ function showTyping(){
 setInterval(()=>{if(busy())showTyping()},1000);
 function nearBottom(){return log.scrollHeight-log.scrollTop-log.clientHeight<80}
 function el(tag,cls,text){const d=document.createElement(tag);if(cls)d.className=cls;if(text!=null)d.textContent=text;return d}
-const VIA={"voice":"voice","phone page":"phone","chat":"","":"","screen":"on screen","PC, body off":"PC · body off"};
+const VIA={"voice":"voice","phone page":"phone","chat":"","group":"","":"","screen":"on screen","PC, body off":"PC · body off"};
 let echoes=[];
 function echo(text){   // your message, shown the moment you send it; confirmed when it lands
   const d=el("div","msg g sending"),s=el("small",null,"YOU · SENDING"); d.dataset.thread=tab;d.append(s,document.createTextNode(text));
@@ -241,7 +241,7 @@ function echo(text){   // your message, shown the moment you send it; confirmed 
   setTimeout(()=>{if(echoes.includes(e)){s.textContent="YOU · NOT CONFIRMED YET";d.classList.add("lost")}},15000);
 }
 function add(it){
-  if(it.who==="G"&&it.label==="chat"){const i=echoes.findIndex(e=>e.text===it.text);
+  if(it.who==="G"&&(it.label==="chat"||it.label==="group")){const i=echoes.findIndex(e=>e.text===it.text);
     if(i>=0){const e=echoes.splice(i,1)[0];e.d.classList.remove("sending","lost");e.s.textContent="YOU · "+fmt(it.time);
       if(pending)landed=true;return}}
   const stick=nearBottom(); let d;
