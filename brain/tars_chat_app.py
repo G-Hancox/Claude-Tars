@@ -339,7 +339,7 @@ class ChatApp:
                                                   "(tray: Robots)."}
                 first = tars_robot.KEY if tars_robot.KEY in targets else None
                 try:
-                    _local_json(sibling_port(key), "/api/send", {
+                    _local_json(sibling_port(key), "/api/send", timeout=15, body={
                         "text": text, "chat": "both", "via": "group", "wait_for": first,
                         "note": (f"G said this to both of you; {tars_robot.NAME} answers first, then you. "
                                  f"Add your own reply; don't repeat him.") if first else
@@ -356,7 +356,7 @@ class ChatApp:
                 return {"ok": False, "error": f"{tars_robot.ROBOTS[to]['name']}'s brain isn't running "
                                               "(tray: Robots)."}
             try:
-                _local_json(sibling_port(to), "/api/send", {"text": text, "to": to})
+                _local_json(sibling_port(to), "/api/send", {"text": text, "to": to}, timeout=15)
             except Exception as e:  # noqa: BLE001
                 return {"ok": False, "error": f"Couldn't reach {to.upper()}: {e}"}
             return {"ok": True, "via": to}

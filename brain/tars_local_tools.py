@@ -61,6 +61,9 @@ def run(name, args, url=None, idle=False):
     try:
         out = asyncio.run(fn(**args))
     except Exception as e:  # noqa: BLE001 - ToolError and friends: the model hears the error
+        if "Can't reach" in str(e) or "timed out" in str(e).lower():
+            return ("error: can't reach your body right now (it may be restarting after an update, "
+                    "or off Wi-Fi). That isn't a camera or part fault; try again in a minute."), []
         return f"error: {e}", []
     finally:
         m.tars.idle = was

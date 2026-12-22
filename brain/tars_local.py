@@ -86,7 +86,7 @@ it really needs the web, your camera or moving, say so plainly in a line (in cha
 
 # A reply that claims to have done or seen something the local mind can't: Claude takes it.
 CLAIMS = re.compile(
-    r"\b(confirmed|initiat\w*|diagnos\w*|all systems|systems? (are|is) |self-?check|"
+    r"\b(confirmed|diagnos\w*|all systems|systems? (are|is) |self-?check|"
     r"i(?:'ve| have| just)? (set|changed|turned|ran|run|checked|looked|saved|noted|cleared|adjusted|switched|updated)\b|"
     r"(set|changed|turned (up|down)) (it |that )?(to|at) \d|\d+ ?(percent|%)|"
     # "I see." / "I see, ..." is just talk; "I see a spool of solder" is a claim

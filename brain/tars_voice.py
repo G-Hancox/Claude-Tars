@@ -598,6 +598,7 @@ class Voice:
             finally:
                 self.raw_text = None
             reply, _ = split_emotion(reply or "")
+            reply = not_their_lines(reply)
             if not reply or quiet(reply):
                 return None
             self.wait_for_others()
@@ -719,7 +720,7 @@ class Voice:
                           on_tool=lambda n: self.fillers.tool("mcp__tars__" + n))
                 reply, problem, used = self.local.ask_with_tools(text, system, **kw)
                 if not problem and not used and tars_local.claims_action(reply) \
-                        and not tars_local.escalated(reply):
+                        and not tars_local.escalated(reply) and not getattr(self, "from_robot", None):
                     # it said it did something without doing it: one more try, told so
                     print(f"(local mind claimed without a tool: {reply[:60]}; asking it again)", flush=True)
                     first = reply
@@ -738,7 +739,8 @@ class Voice:
             print("(local mind handed this to Claude)", flush=True)
             self.local_outcome = ("handed_over", None)
             return None
-        if tars_local.claims_action(reply) and not used:      # claims are fine after a real tool call
+        if tars_local.claims_action(reply) and not used and not getattr(self, "from_robot", None):
+            # (claims are fine after a real tool call, and in banter with the other robot)
             self.local_outcome = ("claimed", reply)
             print(f"(local mind claimed something it can't do, so Claude answers: {reply[:80]})", flush=True)
             return None
@@ -947,6 +949,7 @@ class Voice:
                 reply, emotion = self.ask_claude(ctx + note + getattr(self, "speaker_note", "") + text)
             finally:
                 self.raw_text = None
+            reply = not_their_lines(reply)
             if reply and quiet(reply):
                 print("TARS:   (nothing to add)", flush=True)
                 return None, None
@@ -1067,6 +1070,31 @@ class Voice:
 
 CLAUDE_ROBOT_TURNS = 6   # robot-to-robot turns Claude may answer per conversation (their own minds: no limit)
 SAFETY_TURNS = 500       # only so a stuck loop can't run forever unnoticed
+
+
+def not_their_lines(reply):
+    """In a shared chat his own mind sometimes copies the other robot's line ("TARS: I am aware
+    ..."). Drop a leading "OTHER NAME:" and the line of his it repeats."""
+    if not reply:
+        return reply
+    for key, r in tars_robot.ROBOTS.items():
+        if key == tars_robot.KEY:
+            continue
+        m = re.match(rf"\s*{r['name']}\s*:\s*", reply, re.I)
+        if not m:
+            continue
+        rest = reply[m.end():]
+        try:
+            theirs = [it["text"] for _, ln in tars_threads.all_rows()[-30:]
+                      for it in [tars_threads.parse(ln)] if it and it["who"] == r["name"]]
+        except Exception:  # noqa: BLE001
+            theirs = []
+        for line in reversed(theirs):
+            if rest.startswith(line):
+                rest = rest[len(line):]
+                break
+        reply = rest.strip()
+    return reply
 
 
 def quiet(reply):

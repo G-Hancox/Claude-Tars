@@ -21,6 +21,20 @@ window and his self-check.
 
 
 
+## 0.40.1 (2026-12-22)
+
+Fixes from today's logs and chats:
+- CASE answered one message twice: TARS's window gave up on CASE's brain after 2 s while it was
+  still checking for a body, so the message looked lost and was sent again. It now waits up
+  to 15 s.
+- A robot no longer copies the other's line into his own reply ("TARS: I am aware of the
+  updates..." from CASE): a leading name and the repeated line are dropped.
+- Banter between the robots no longer goes to Claude when the made-up-action check fires
+  ("I'm initiating a protocol, CASE"); that check is for things said to G. "Initiating..."
+  isn't counted as a claim any more (it's a TARS joke).
+- When his body can't be reached (restarting after an update, off Wi-Fi), his tools now say so,
+  instead of a bare "timed out" that he took to mean his camera had failed.
+
 ## 0.40.0 (2026-12-22)
 
 - They take turns speaking. In the Both and Live chats, before a robot speaks he asks the

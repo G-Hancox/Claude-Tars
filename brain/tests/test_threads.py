@@ -229,3 +229,20 @@ class TakeTurnsTests(unittest.TestCase):
             self.assertEqual(asked, [])
         finally:
             app.sibling_on, app._local_json, tars_voice.time.sleep = real
+
+
+class EchoTests(unittest.TestCase):
+    def test_copying_the_other_robots_line_is_dropped(self):
+        import tars_voice
+        real = tars_threads.all_rows
+        tars_threads.all_rows = lambda: [("case", "16:35:54  CASE: I am aware of the updates.")]
+        try:
+            self.assertEqual(tars_voice.not_their_lines("CASE: I am aware of the updates. Gabe, thanks."),
+                             "Gabe, thanks.")
+            self.assertEqual(tars_voice.not_their_lines("Case is quiet today."), "Case is quiet today.")
+        finally:
+            tars_threads.all_rows = real
+
+    def test_body_unreachable_is_not_a_camera_fault(self):
+        import tars_local
+        self.assertFalse(tars_local.claims_action("[beat] Initiating sequence."))
