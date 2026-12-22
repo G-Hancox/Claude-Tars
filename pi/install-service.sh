@@ -51,7 +51,8 @@ if sudo visudo -cf "$RULE.tmp" >/dev/null; then sudo mv "$RULE.tmp" "$RULE"; els
 # Wi-Fi power saving makes a Pi 4 drop off the network for moments, which shows up as TARS
 # flickering online/offline. Turn it off, now and for good (NetworkManager, on Pi OS Bookworm).
 if [ -d /etc/NetworkManager/conf.d ]; then
-  printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/claude-tars-wifi.conf >/dev/null
+  # autoconnect-retries 0: never stop trying to rejoin (the default gives up after 4 tries).
+  printf '[connection]\nwifi.powersave = 2\nconnection.autoconnect-retries = 0\n' | sudo tee /etc/NetworkManager/conf.d/claude-tars-wifi.conf >/dev/null
 fi
 sudo iw dev wlan0 set power_save off 2>/dev/null || true
 

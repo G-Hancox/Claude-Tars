@@ -1,4 +1,4 @@
-"""The Wi-Fi watchdog: patience, a restart after a minute down, settling time, hourly limit."""
+"""The Wi-Fi watchdog: patience, a restart after a minute down, settling time, backs off but never gives up."""
 import os
 import sys
 import unittest
@@ -18,7 +18,7 @@ class Clock:
 class WatchTests(unittest.TestCase):
     def setUp(self):
         self.clock, self.up, self.restarted = Clock(), [True], []
-        self.w = NetWatch(down_s=60, settle_s=90, max_per_hour=2, gateway=lambda: "192.168.50.1",
+        self.w = NetWatch(down_s=60, settle_s=90, max_gap_s=300, gateway=lambda: "192.168.50.1",
                           reach=lambda gw: self.up[0], restart=lambda: self.restarted.append(1),
                           clock=self.clock, log=lambda m: None)
 
@@ -49,11 +49,28 @@ class WatchTests(unittest.TestCase):
             self.tick()
         self.assertEqual(self.restarted, [])
 
-    def test_hourly_limit(self):
+    def test_backs_off_but_never_gives_up(self):
         self.up[0] = False
-        results = [self.tick() for _ in range(60)]       # 15 minutes down
-        self.assertEqual(len(self.restarted), 2)
-        self.assertIn("limit", results)
+        self.w.step()
+        times = []
+        for _ in range(4 * 60 * 2):                      # 2 hours out in the yard
+            if self.tick() == "restarted":
+                times.append(self.clock.t)
+        gaps = [b - a for a, b in zip(times, times[1:])]
+        self.assertGreater(len(times), 15)               # kept trying the whole time
+        self.assertTrue(all(g <= 300 + 90 + 15 for g in gaps))   # never more than ~6.5 min apart
+        self.assertGreater(gaps[-1], gaps[0])            # but waits longer while it keeps failing
+
+    def test_back_home_resets_the_wait(self):
+        self.up[0] = False
+        self.w.step()
+        for _ in range(100):
+            self.tick()
+        self.assertEqual(self.w.gap_s, 300)
+        self.up[0] = True
+        self.tick(90)
+        self.assertEqual(self.tick(), "ok")
+        self.assertEqual(self.w.gap_s, 60)
 
 
 class CommandTests(unittest.TestCase):

@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.31.1 (2026-12-22)
+
+- Wi-Fi watchdog never gives up now. Before, after 6 restarts in an hour it stopped trying,
+  so after a trip outside TARS could sit offline for up to an hour once he was back in range.
+  Now it waits longer between restarts while he's away (1 minute, then 2, 4, up to 5 minutes)
+  and goes back to 1 minute as soon as he's on Wi-Fi again.
+- NetworkManager is told to keep trying to rejoin forever (it gave up after 4 tries).
+  Takes effect after running install-service.sh.
+
 ## 0.31.0 (2026-12-21)
 - **TARS and CASE in one chat window.** While CASE's brain runs, TARS's window shows both: one conversation in time order, CASE's lines in teal, and a CASE panel in the side bar (state, mode, mind, today's count, humor). Start a message with "CASE," to talk to him, or "You two" for both; anything else goes to TARS. Your lines to CASE are marked "YOU → CASE". CASE's own window stays his alone.
 ## 0.30.0 (2026-12-21)

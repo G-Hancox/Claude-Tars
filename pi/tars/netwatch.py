@@ -4,6 +4,8 @@ Sometimes, after a boot or out of nowhere, the Pi's Wi-Fi sits disconnected for 
 TARS himself runs fine ("Hey TARS" still answers, but the PC can't find him). Rather than wait
 for a power-cycle, every `every_s` he pings the router; after `down_s` of no answer he turns
 Wi-Fi off and on again (NetworkManager), then gives it time to rejoin before checking again.
+If he stays out of reach (out in the yard), he never gives up: he just waits longer between
+restarts, doubling up to `max_gap_s`, so he's back within a few minutes of coming home.
 
 Turning Wi-Fi off and on needs root: install-service.sh allows just these two commands
 (`nmcli radio wifi off` / `on`) for the pi user.
@@ -46,11 +48,12 @@ def restart_wifi(run=subprocess.run, sleep=time.sleep):
 
 
 class NetWatch:
-    def __init__(self, every_s=15.0, down_s=60.0, settle_s=90.0, max_per_hour=6,
+    def __init__(self, every_s=15.0, down_s=60.0, settle_s=90.0, max_gap_s=300.0,
                  gateway=default_gateway, reach=can_reach, restart=restart_wifi,
                  clock=time.monotonic, log=print):
         self.every_s, self.down_s, self.settle_s = every_s, down_s, settle_s
-        self.max_per_hour = max_per_hour
+        self.max_gap_s = max_gap_s
+        self.gap_s = down_s           # how long down before the next restart; grows while it fails
         self.gateway, self.reach, self.restart = gateway, reach, restart
         self.clock, self.log = clock, log
         self.down_since = None
@@ -61,7 +64,7 @@ class NetWatch:
         self._running = False
 
     def step(self):
-        """One check. Returns "ok", "down", "restarted", "waiting" or "limit"."""
+        """One check. Returns "ok", "down", "restarted" or "waiting"."""
         now = self.clock()
         if now < self.quiet_until:
             return "waiting"                         # still rejoining after a restart
@@ -69,14 +72,13 @@ class NetWatch:
             if self.down_since is not None:
                 self.log(f"Wi-Fi is back after {now - self.down_since:.0f} s.")
             self.down_since = None
+            self.gap_s = self.down_s
             return "ok"
         if self.down_since is None:
             self.down_since = now
-        if now - self.down_since < self.down_s:
+        if now - self.down_since < self.gap_s:
             return "down"
         self.restarts = [t for t in self.restarts if now - t < 3600]
-        if len(self.restarts) >= self.max_per_hour:
-            return "limit"                           # don't thrash a router that's really off
         self.log(f"Can't reach the router for {now - self.down_since:.0f} s: restarting Wi-Fi.")
         problem = self.restart()
         self.error = problem
@@ -86,6 +88,7 @@ class NetWatch:
         self.last_restart = time.strftime("%H:%M")
         self.quiet_until = now + self.settle_s
         self.down_since = None
+        self.gap_s = min(self.gap_s * 2, self.max_gap_s)   # still away? wait longer next time
         return "restarted"
 
     def start(self):
