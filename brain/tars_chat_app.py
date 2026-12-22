@@ -19,6 +19,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import tars_transcript
+from tars_threads import threads  # noqa: F401 - the window tags each line with its chat
 from tars_client import TarsError
 
 PORT = tars_robot.CHAT_PORT   # each robot's chat window has its own
@@ -81,51 +82,6 @@ def merged_day(day=None, siblings=None):
         rows += [(ln[:8], o, i, key, ln) for i, ln in enumerate(sibling_lines(key, day))]
     rows.sort(key=lambda r: (r[0], r[1], r[2]))   # by time; ties keep each file's own order
     return [(key, ln) for _, _, _, key, ln in rows]
-
-
-def threads(rows):
-    """Which chat each line belongs to, like group chats on a phone: "tars", "case" (just him),
-    "both" (said to both of them) or "live" (said out loud, and the answers to it). A message
-    to both is in both robots' transcripts: the second copy is "skip", so it shows once.
-    Replies go in the chat of the last thing said to that robot; idle moments and events stay
-    in his own."""
-    names = {r["name"]: k for k, r in tars_robot.ROBOTS.items()}
-    parsed = [parse(line) for _, line in rows]
-    out, last, seen = [], {}, []           # seen: (seconds, text, key, index) of typed messages
-    for i, ((key, _), it) in enumerate(zip(rows, parsed)):
-        if not it:
-            out.append(key)
-            continue
-        if it["who"] == "G":
-            if it["label"] == "voice":
-                t = "live"
-                last[key] = t
-            else:
-                secs = _secs(it["time"])
-                twin = next((j for (s_, tx, k, j) in seen
-                             if tx == it["text"] and k != key and abs(secs - s_) <= 3), None)
-                if twin is not None:          # the same words went to the other one too
-                    out[twin] = "both"
-                    for k in names.values():
-                        last[k] = "both"
-                    out.append("skip")
-                    continue
-                t = key
-                last[key] = t
-                seen = [x for x in seen if secs - x[0] <= 3] + [(secs, it["text"], key, i)]
-            out.append(t)
-        elif it["who"] in names and it["label"] not in ("idle moment", "overnight"):
-            out.append(last.get(key, key))
-        else:
-            if it["who"] == "PC":
-                last.pop(key, None)            # switched on, restarted: a fresh start
-            out.append(key)
-    return out
-
-
-def _secs(hms):
-    h, m, s = (int(x) for x in hms.split(":"))
-    return h * 3600 + m * 60 + s
 
 
 def addressed(text):
@@ -298,7 +254,7 @@ class ChatApp:
             out["sent"] = self.send(meant)
         return out
 
-    def send(self, text, to=None):
+    def send(self, text, to=None, chat=None):
         """`to` is the window's TARS / CASE / Both buttons; a name typed at the start still wins."""
         text = " ".join(str(text or "").split())[:MAX_TEXT]
         if not text:
@@ -313,11 +269,16 @@ class ChatApp:
                 return {"ok": False, "error": f"{tars_robot.ROBOTS[key]['name']}'s brain isn't running "
                                               "(tray: Robots)."}
             try:
-                _local_json(sibling_port(key), "/api/send", {"text": text})
+                _local_json(sibling_port(key), "/api/send",
+                            {"text": text, "chat": "both" if tars_robot.KEY in to else None})
             except Exception as e:  # noqa: BLE001
                 return {"ok": False, "error": f"Couldn't reach {key.upper()}: {e}"}
         if tars_robot.KEY not in to:
             return {"ok": True, "via": others[0]}
+        here = "both" if others or chat == "both" else tars_robot.KEY
+        hint = getattr(self.voice, "hint_chat", None)
+        if hint:
+            hint(text, here)                      # so he answers in the right chat, with its context
         return self._send_here(text)
 
     def _send_here(self, text):
@@ -517,7 +478,7 @@ def make_server(app, port=PORT, host="127.0.0.1"):
             except ValueError:
                 return self._send(400, {"error": "bad JSON"})
             if self.path == "/api/send":
-                return self._send(200, app.send(body.get("text"), body.get("to")))
+                return self._send(200, app.send(body.get("text"), body.get("to"), body.get("chat")))
             if self.path == "/api/fix":
                 return self._send(200, app.fix(body.get("heard"), body.get("meant"), bool(body.get("ask"))))
             if self.path.startswith("/api/sibling/") and self.path.endswith("/action"):

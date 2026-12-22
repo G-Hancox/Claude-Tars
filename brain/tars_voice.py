@@ -46,6 +46,7 @@ import tars_memory
 import tars_wonder
 import tars_settings
 import tars_transcript
+import tars_threads
 from tars_client import Tars, TarsError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -269,6 +270,34 @@ class Voice:
         self.local = tars_local.MIND   # his own mind on this PC (Ollama); Claude for the rest
         self.recent = []               # (G, TARS) exchanges this conversation, whoever answered
         self.unseen_by_claude = []     # the ones Claude's session hasn't heard yet
+        self.chat = tars_robot.KEY     # which chat this is (tars_threads): his own, both, live
+        self.chats = {}                # the other chats' conversations, kept while he's in this one
+        self.thread_hint = None        # (text, chat, when) from the chat window: what's coming next
+
+    # -- separate chats ----------------------------------------------------------------------
+    def hint_chat(self, text, chat):
+        """The chat window says which chat the message it's about to send belongs to."""
+        self.thread_hint = (" ".join(str(text).split()), chat, self.clock())
+
+    def use_chat(self, text, how=None):
+        """Switch to the chat this message belongs to: out loud is "live"; typed goes to the chat
+        the window said, or his own. Each chat keeps its own conversation, Claude session too."""
+        chat = tars_robot.KEY
+        if how == "voice":
+            chat = "live"
+        elif self.thread_hint:
+            hinted, hint_chat, when = self.thread_hint
+            if hinted == " ".join(str(text).split()) and self.clock() - when < 300:
+                chat = hint_chat
+                self.thread_hint = None
+        if chat != self.chat:
+            self.chats[self.chat] = (self.recent, self.unseen_by_claude, self.session)
+            self.recent, self.unseen_by_claude, self.session = self.chats.pop(chat, ([], [], None))
+            self.chat = chat
+        try:
+            return tars_threads.context(chat, current=text)
+        except Exception:  # noqa: BLE001 - a missing or odd transcript is no reason not to answer
+            return ""
 
     # -- things handled locally --------------------------------------------------------------
     def play_sound(self, name):
@@ -548,7 +577,8 @@ class Voice:
             local = None
             if text.strip().lower() in ("new conversation", "start over", "reset"):
                 self.session, local = None, "Starting fresh."
-            reply, _ = (local, None) if local else self.ask_claude(text)
+            ctx = "" if local else self.use_chat(text, "typed")
+            reply, _ = (local, None) if local else self.ask_claude(ctx + text)
             reply, _ = split_emotion(reply or "")
             tars_transcript.write(tars_robot.NAME, reply, "pc")
             return reply
@@ -880,7 +910,8 @@ class Voice:
                 self.tars.show("…", 300)          # "thinking" on TARS's screen
             except TarsError:
                 pass
-            reply, emotion = self.ask_claude(HOW_NOTES.get(how, "") + getattr(self, "speaker_note", "") + text)
+            ctx = self.use_chat(text, how)
+            reply, emotion = self.ask_claude(ctx + HOW_NOTES.get(how, "") + getattr(self, "speaker_note", "") + text)
             try:
                 self.tars.show("", 1)
             except TarsError:

@@ -104,6 +104,7 @@ button:disabled{opacity:.4;cursor:default}
 .tabs button i.n{display:block}
 #log[data-tab="tars"]>[data-thread]:not([data-thread="tars"]),#log[data-tab="case"]>[data-thread]:not([data-thread="case"]),
 #log[data-tab="both"]>[data-thread]:not([data-thread="both"]),#log[data-tab="live"]>[data-thread]:not([data-thread="live"]){display:none}
+.cmic{border-color:#5fb3c9;color:#8fd0e0}.cmic:hover{border-color:#8fd0e0;color:#bfe6ef}
 .livenote{flex:1;align-self:center;font:12px var(--mono);color:var(--dim)}
 .input.live textarea,.input.live .send{display:none}
 .input.case textarea{border-color:#5fb3c9}.input.case .send{background:#5fb3c9;border-color:#5fb3c9}
@@ -164,7 +165,8 @@ button:disabled{opacity:.4;cursor:default}
     <form class="input" id="form">
       <textarea id="text" placeholder="Talk to TARS" rows="1" maxlength="4000"></textarea>
       <button type="button" id="mic" title="He listens through his own mic for 7 seconds">Mic</button>
-      <span class="livenote" id="livenote" hidden>Live is what's said out loud. Say “Hey TARS”, or tap Mic.</span>
+      <button type="button" id="c_mic" class="cmic" hidden title="CASE listens through his own mic for 7 seconds">CASE mic</button>
+      <span class="livenote" id="livenote" hidden>Live is what's said out loud to either of them. Say “Hey TARS” or “Hey CASE”, or tap a mic.</span>
       <button class="send" type="submit">Send</button>
     </form>
   </main>
@@ -314,6 +316,7 @@ async function state(){
   const cs=(st.siblings||{}).CASE; $("caseside").hidden=!cs; document.querySelector(".app").classList.toggle("two",!!cs);
   ["case","both"].forEach(t=>document.querySelector(`#tabs button[data-t="${t}"]`).hidden=!cs);
   if(!cs&&(tab==="case"||tab==="both"))pickTab("tars",false);
+  caseMic();
   if(cs)caseSide(cs);
   const se=st.sensors;
   $("floor").textContent=!se?"not fitted":se.edge?"EDGE · "+mm(se.floor_mm):mm(se.floor_mm);
@@ -379,7 +382,9 @@ function pickTab(t,save=true){tab=t;if(save)try{localStorage.setItem("chatTab",t
     const n=unread[b.dataset.t]||0, i=b.querySelector("i"); i.textContent=n>9?"9+":n||""; i.classList.toggle("n",n>0)});
   $("text").placeholder=PH[t]||""; const f=$("form");
   f.classList.toggle("case",t==="case"); f.classList.toggle("both",t==="both"); f.classList.toggle("live",t==="live");
-  $("livenote").hidden=t!=="live"; log.scrollTop=log.scrollHeight}
+  $("livenote").hidden=t!=="live"; caseMic(); log.scrollTop=log.scrollHeight}
+function caseMic(){const cs=(st.siblings||{}).CASE; $("c_mic").hidden=!(tab==="live"&&cs);
+  $("c_mic").disabled=!(cs&&cs.online); $("mic").textContent=tab==="live"&&cs?"TARS mic":"Mic"}
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{pickTab(b.dataset.t);if(tab!=="live")$("text").focus()});
 function bump(t){if(t===tab||!loaded)return;unread[t]=(unread[t]||0)+1;pickTab(tab,false)}
 let loaded=false;
@@ -413,6 +418,7 @@ function caseSide(c){   // CASE's column: the same panels as TARS's, from his ow
   img.src="/api/sibling/CASE/camera.jpg?n="+lp.n}
 async function caseAct(name,confirmed){const j=await post("/api/sibling/CASE/action",{name,confirmed});err(j.ok?"":j.error);setTimeout(state,300)}
 document.querySelectorAll("#c_actions button[data-c]").forEach(b=>b.onclick=()=>{if(b.dataset.c==="shutdown"){$("c_confirm").hidden=false}else caseAct(b.dataset.c)});
+$("c_mic").onclick=()=>caseAct("mic");
 $("c_yes").onclick=()=>{$("c_confirm").hidden=true;caseAct("shutdown",true)}; $("c_no").onclick=()=>{$("c_confirm").hidden=true};
 $("c_checknow").onclick=()=>{caseAct("check");$("c_systems").firstChild&&($("c_systems").firstChild.textContent="Checking everything...")};
 function ago(s){return s<60?Math.round(s)+" S AGO":s<3600?Math.round(s/60)+" MIN AGO":Math.round(s/3600)+" H AGO"}

@@ -21,6 +21,16 @@ window and his self-check.
 
 
 
+## 0.35.0 (2026-12-22)
+
+- Each robot keeps the chats he's in apart in his head too: his own chat with you, the Both
+  group chat, and Live (out loud) each have their own conversation, Claude session included,
+  and switching between them picks each back up where it was.
+- Before answering, he's given that chat's last lines today, so in Both and Live he sees what
+  the other robot said, and a chat carries on after a restart. Private chats stay private:
+  TARS never sees your CASE-only chat, and CASE never sees yours with TARS.
+- The Live tab has a mic button for each of them when CASE is on (TARS mic, CASE mic).
+
 ## 0.34.0 (2026-12-22)
 
 - Separate chats, like group chats on a phone: TARS, CASE, Both and Live tabs at the top of the

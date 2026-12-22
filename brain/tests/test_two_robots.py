@@ -55,7 +55,7 @@ class TwoRobotTests(unittest.TestCase):
         try:
             chat = app.ChatApp(voice=None, tars=None)
             self.assertEqual(chat.send("CASE, status?"), {"ok": True, "via": "case"})
-            self.assertEqual(sent, [(47822, "/api/send", {"text": "CASE, status?"})])
+            self.assertEqual(sent, [(47822, "/api/send", {"text": "CASE, status?", "chat": None})])
             app.sibling_on = lambda key: False
             self.assertFalse(chat.send("CASE, hello")["ok"])
         finally:
