@@ -216,6 +216,11 @@ class TrayState:
         if ask("Shut TARS down? Someone will have to switch him back on by hand."):
             self._try("shutting down", self.tars.shutdown)
 
+    def reboot_pi(self, ask=confirm):
+        """Reboot the whole Pi: for a camera or sound card that's stopped answering."""
+        if ask("Reboot TARS's Pi?\n\nHe'll be gone for about a minute, then come back on his own."):
+            self._try("rebooting the Pi (back in about a minute)", self.tars.reboot)
+
     def recalibrate_sensors(self, ask=confirm):
         """After the tilt or floor sensor is moved or remounted, or if he thinks he's fallen
         over when he hasn't."""
@@ -380,6 +385,7 @@ def run_tray(pystray, state, brain):
         Item("Sleep", act(state.sleep), enabled=lambda item: state.power == "awake"),
         Item("Wake up", act(state.wake), enabled=lambda item: state.power == "asleep"),
         Item("Update TARS's body (restarts him)", act(state.restart_tars), enabled=lambda item: state.on),
+        Item("Reboot TARS's Pi...", act(state.reboot_pi), enabled=lambda item: state.on),
         Item("Shut TARS down...", act(state.shut_down), enabled=lambda item: state.on),
         Item("Recalibrate sensors...", act(state.recalibrate_sensors), enabled=lambda item: state.on),
         Menu.SEPARATOR,

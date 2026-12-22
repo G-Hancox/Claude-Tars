@@ -169,15 +169,16 @@ def main():
             return record_screen(d, transcript)
         display = optional("Screen", start_display)
 
-    def power_off():
+    def power_off(action="poweroff"):
+        """action: "poweroff", or "reboot" (the whole Pi, for a stuck camera or sound card)."""
         if mock:
-            print("Shutdown asked for; mock mode, so the Pi stays on.")
+            print(f"{action} asked for; mock mode, so the Pi stays on.")
             return
         import subprocess
-        r = subprocess.run(["sudo", "-n", "/usr/bin/systemctl", "poweroff"],
+        r = subprocess.run(["sudo", "-n", "/usr/bin/systemctl", action],
                            capture_output=True, text=True)
         if r.returncode:
-            print("Couldn't power off (run pi/install-service.sh again to allow it):",
+            print(f"Couldn't {action} (run pi/install-service.sh again to allow it):",
                   r.stderr.strip())
 
     def restart():

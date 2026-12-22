@@ -118,6 +118,10 @@ class Tars:
         on a flat floor). Takes effect at once."""
         return self._request("POST", "/calibrate_sensors", {}, timeout=15.0)
 
+    def reboot(self):
+        """Reboot the whole Pi (stuck camera, sound card dropped off). Back in about a minute."""
+        return self._request("POST", "/reboot", {"confirm": True})
+
     def shutdown(self):
         """Say goodbye, go limp and power the Pi off. It needs switching back on by hand."""
         return self._request("POST", "/shutdown", {"confirm": True})

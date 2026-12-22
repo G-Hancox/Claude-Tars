@@ -38,9 +38,9 @@ RestartSec=5
 WantedBy=multi-user.target
 UNIT
 
-# Let TARS power the Pi off when asked ("Hey TARS, shut down"): that one command only.
+# Let TARS power the Pi off or reboot it when asked: those two commands only.
 RULE=/etc/sudoers.d/claude-tars-poweroff
-echo "$(id -un) ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff" | sudo tee "$RULE.tmp" >/dev/null
+printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot\n' "$(id -un)" | sudo tee "$RULE.tmp" >/dev/null
 sudo chmod 0440 "$RULE.tmp"
 if sudo visudo -cf "$RULE.tmp" >/dev/null; then sudo mv "$RULE.tmp" "$RULE"; else sudo rm -f "$RULE.tmp"; fi
 

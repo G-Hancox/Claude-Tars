@@ -16,6 +16,7 @@
   POST /stop          cut the current move short and return to standing
   POST /release       let the leg servos go limp now
   POST /shutdown      {"confirm": true}   say goodbye, go limp, then power the Pi off
+  POST /reboot        {"confirm": true}   go limp and reboot the whole Pi (back in about a minute)
   GET  /transcript?after=N&wait=S   everything he's said and shown, and what was said to him
   POST /transcript    {"who": ..., "text": ..., "kind": ...}   add a line (the PC does)
   POST /restart       restart his program, which pulls the latest code from GitHub first
@@ -320,7 +321,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/stop": self._stop, "/release": self._release, "/move": self._move,
                 "/say": self._say, "/play": self._play, "/listen": self._listen,
                 "/display": self._display, "/heard": self._post_heard, "/persona": self._persona,
-                "/shutdown": self._shutdown, "/levels": self._levels,
+                "/shutdown": self._shutdown, "/reboot": self._reboot, "/levels": self._levels,
                 "/wake_voice": self._wake_voice,
                 "/listen_again": self._listen_again, "/mood_speeds": self._mood_speeds,
                 "/pronounce": self._pronounce, "/mood_loudness": self._mood_loudness,
@@ -381,27 +382,33 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 sleeper.wake()
             self._send(200, {"asleep": False})
 
-        def _shutdown(self):
+        def _reboot(self):
+            self._shutdown(reboot=True)
+
+        def _shutdown(self, reboot=False):
             if not power_off:
                 return self._send(503, {"error": "shutting down isn't set up here"})
             if self._json().get("confirm") is not True:
-                raise BadRequest('send {"confirm": true} to shut TARS down')
+                raise BadRequest('send {"confirm": true} to ' + ("reboot" if reboot else "shut TARS down"))
             legs.stop()
             spoken = 0.0
             if speaker:
                 try:
-                    speaker.say("Shutting down. Goodnight.")
+                    speaker.say("Rebooting. Back in a minute." if reboot else "Shutting down. Goodnight.")
                     spoken = 4.0
                 except Exception:  # noqa: BLE001 - a voice problem mustn't block the shutdown
                     pass
-            self._send(202, {"shutting_down": True})
+            self._send(202, {"rebooting": True} if reboot else {"shutting_down": True})
 
             def later():
                 stopping.wait(spoken + 1.0)
                 try:
                     legs.release()
                 finally:
-                    power_off()
+                    if reboot:
+                        power_off("reboot")
+                    else:
+                        power_off()
             threading.Thread(target=later, daemon=True).start()
 
         def _move(self):

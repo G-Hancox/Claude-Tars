@@ -45,6 +45,9 @@ class FakeTars:
     def calibrate_sensors(self):
         self.calls.append("calibrate")
 
+    def reboot(self):
+        self.calls.append("reboot")
+
 
 class FakeBrain:
     restarted = 0
@@ -86,6 +89,14 @@ class TrayTests(unittest.TestCase):
         self.assertNotIn("shutdown", self.tars.calls)
         self.t.shut_down(ask=lambda q: True)
         self.assertIn("shutdown", self.tars.calls)
+
+    def test_reboot_asks_first(self):
+        self.t.reboot_pi(ask=lambda q: False)
+        self.assertNotIn("reboot", self.tars.calls)
+        self.t.refresh()
+        self.t.reboot_pi(ask=lambda q: True)
+        self.assertIn("reboot", self.tars.calls)
+        self.assertIn("rebooting", self.t.status_text())
 
     def test_recalibrate_sensors_asks_first(self):
         asked = []

@@ -330,6 +330,26 @@ class ServerTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_reboot_asks_the_hook_for_a_reboot(self):
+        got = []
+        done = threading.Event()
+        server = make_server(self.legs, "127.0.0.1", 0, speaker=self.speaker,
+                             power_off=lambda action="poweroff": (got.append(action), done.set()))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_address[1]}/reboot"
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(urllib.request.Request(url, data=b"{}", method="POST"))
+            self.assertEqual(e.exception.code, 400)
+            with urllib.request.urlopen(urllib.request.Request(url, data=b'{"confirm": true}',
+                                                               method="POST")) as r:
+                self.assertEqual(json.loads(r.read()), {"rebooting": True})
+            self.assertTrue(done.wait(10))
+            self.assertEqual(got, ["reboot"])
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_move_flow(self):
         code, _, body = self.post("/move", b'{"name": "step_forward"}')
         self.assertEqual((code, json.loads(body)["started"]), (202, "step_forward"))

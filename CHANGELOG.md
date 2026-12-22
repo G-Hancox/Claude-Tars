@@ -10,6 +10,10 @@ window and his self-check.
 
 
 
+
+## 0.24.0 (2026-12-21)
+- Tray: **Reboot TARS's Pi...** reboots the whole Pi (for a stuck camera or a sound card that dropped off), after asking. He says "Rebooting. Back in a minute." and comes back on his own.
+- Pi: `POST /reboot` (`{"confirm": true}`); `install-service.sh` now allows `systemctl reboot` as well as poweroff (run it once more).
 ## 0.23.0 (2026-12-21)
 - Voice: **at most one [beat] per reply**, the last one (where the punchline usually is); extra pauses are dropped before he speaks, from either mind. A pause after every sentence made him sound mechanical. The rules for both minds say so too.
 ## 0.22.4 (2026-12-21)
