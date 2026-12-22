@@ -49,6 +49,7 @@ button:hover{border-color:var(--amber);color:var(--amber2)}
 .ev{align-self:center;font:11px var(--mono);color:var(--dim);letter-spacing:.06em;padding:4px 10px;border:1px dashed var(--line2);border-radius:3px}
 .fill{align-self:flex-start;font:12px var(--mono);color:var(--amber2);opacity:.8}
 .fill::before{content:"› "}
+.fill.case{color:#8fd0e0}
 .idle{align-self:flex-start;max-width:72%;font-size:13px;color:var(--dim);border-left:2px solid var(--faint);padding:4px 12px}
 .idle b{font:10px var(--mono);letter-spacing:.12em;color:var(--faint);display:block}
 .input{display:flex;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
@@ -266,8 +267,8 @@ function add(it){
     d=el("div","idle");const m=it.text.match(/^(.*?)\s*\(why:\s*(.*)\)\s*$/);
     d.append(el("b",null,(it.label==="idle moment"?"IDLE MOMENT · ":"OVERNIGHT · ")+fmt(it.time)));
     d.append(document.createTextNode(m?m[1]+" — "+m[2]:it.text));}
-  else if(BOT(it.who)&&it.text.length<=40&&!it.label&&/^(?:[A-Z][^.!?]{0,30}[.!?]|\.\.\.)$/.test(it.text)&&st.thinking){
-    d=el("div","fill",it.text)}
+  else if(BOT(it.who)&&(it.label==="filler"||(it.text.length<=40&&!it.label&&/^(?:[A-Z][^.!?]{0,30}[.!?]|\.\.\.)$/.test(it.text)&&busyFor(it.who.toLowerCase())))){
+    d=el("div","fill"+(it.who==="CASE"?" case":""),it.text)}
   else{const mine=!BOT(it.who);d=el("div","msg "+(mine?"g":"t")+(it.who==="CASE"?" case":""));
     const s=el("small",null,(mine?"YOU":it.who)+" · "+fmt(it.time));
     const v=VIA[it.label]??it.label; if(v)s.append(el("span","via"," · "+v.toUpperCase()));

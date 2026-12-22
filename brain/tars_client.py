@@ -126,8 +126,10 @@ class Tars:
         """Say goodbye, go limp and power the Pi off. It needs switching back on by hand."""
         return self._request("POST", "/shutdown", {"confirm": True})
 
-    def say(self, text, emotion=None, speed=None):
+    def say(self, text, emotion=None, speed=None, filler=False):
         body = {"text": text}
+        if filler:
+            body["filler"] = True
         if emotion:
             body["emotion"] = emotion
         if speed:

@@ -429,6 +429,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
         def _say(self):
             data = self._json()
             text, emotion, speed = data.get("text", ""), data.get("emotion"), data.get("speed")
+            kind = "filler" if data.get("filler") else "said"    # "One moment.": the chat shows it small
             if not isinstance(text, str):
                 raise BadRequest("text must be a string")
             if emotion is not None and not isinstance(emotion, str):
@@ -439,13 +440,15 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 from .audio import without_beats
                 text = without_beats(text)
                 if transcript and text.strip():
-                    transcript.add("TARS", text, "said")
+                    transcript.add("TARS", text, kind)
                 if display and text.strip():
                     try:
                         display.show_text(text, 15)
                     except Exception:  # noqa: BLE001
                         pass
                 return self._send(200, {"saying": False, "no_speaker": True})
+            if getattr(speaker, "records_kind", False):
+                return self._send(200, {"saying": speaker.say(text, emotion, speed, kind=kind)})
             self._send(200, {"saying": speaker.say(text, emotion, speed)})
 
         def _play(self):

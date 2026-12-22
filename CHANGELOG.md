@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.39.3 (2026-12-22)
+
+- Filler lines ("Working on it.", "One moment.") always show small in the chat window, from
+  either robot, in his colour, instead of as full messages. They're now marked as fillers where
+  they're written (the Pi's transcript, or the PC's when his body is off), so the window doesn't
+  have to guess from whether he looked busy at that moment. Lines from before this update
+  still show as they were.
+
 ## 0.39.2 (2026-12-22)
 
 - His own mind is preferred again in the chats. Since the chats started carrying their history,

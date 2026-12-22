@@ -53,11 +53,12 @@ def record_speech(speaker, transcript):
     """Wrap the speaker so every line it says lands in the transcript."""
     say = speaker.say
 
-    def say_and_record(text, emotion=None, speed=None):
+    def say_and_record(text, emotion=None, speed=None, kind="said"):
         from .audio import without_beats
-        transcript.add("TARS", without_beats(text), "said")   # [beat]s are timing, not words
+        transcript.add("TARS", without_beats(text), kind)   # [beat]s are timing, not words
         return say(text, emotion, speed) if speed else say(text, emotion)
     speaker.say = say_and_record
+    speaker.records_kind = True
     return speaker
 
 
