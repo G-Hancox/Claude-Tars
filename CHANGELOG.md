@@ -12,6 +12,10 @@ window and his self-check.
 
 
 
+
+## 0.25.1 (2026-12-21)
+- Local mind: the made-up-action check no longer trips on "I see." / "I see, ..." or on just mentioning the camera ("hold it in front of my camera"). It still catches "I see a spool of solder" without a look. About a third of today's catches were these figures of speech, each costing a retry or a Claude call.
+- Idle moments: with no picture, he's reminded that the time, his notebook, his wonderings and today's talk are senses too. All 19 of today's moments chose nothing because the camera was off.
 ## 0.25.0 (2026-12-21)
 - Local mind: **watch()** too, the short video clip (frames side by side plus the motion map), so "is the printer moving?" or "watch the door" no longer has to go to Claude.
 ## 0.24.0 (2026-12-21)

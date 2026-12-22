@@ -86,8 +86,9 @@ CLAIMS = re.compile(
     r"\b(confirmed|initiat\w*|diagnos\w*|all systems|systems? (are|is) |self-?check|"
     r"i(?:'ve| have| just)? (set|changed|turned|ran|run|checked|looked|saved|noted|cleared|adjusted|switched|updated)\b|"
     r"(set|changed|turned (up|down)) (it |that )?(to|at) \d|\d+ ?(percent|%)|"
-    r"i (can )?see\b|i'?m (looking|watching|observing|monitoring|scanning)|i am (looking|watching|observing|monitoring|scanning)|"
-    r"in front of me|the room|camera|noted\b|"
+    # "I see." / "I see, ..." is just talk; "I see a spool of solder" is a claim
+    r"i (can )?see\b(?!\s*[.,!?;:])|i'?m (looking|watching|observing|monitoring|scanning)|i am (looking|watching|observing|monitoring|scanning)|"
+    r"in front of me|the room|(my )?camera (shows|sees|is showing|picks up)|noted\b|"
     r"i (cannot|can'?t|am unable|'m unable|don'?t have the ability) (to )?(record|see|look|move|walk|"
     r"capture|take|hear|search|change|set|play|show|remember))", re.I)
 

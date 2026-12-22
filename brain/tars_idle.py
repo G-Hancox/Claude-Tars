@@ -418,7 +418,11 @@ class Idle:
                 if faces:
                     lines.append(faces)
         except Exception as e:  # noqa: BLE001 - asleep, no camera...: go on without it
-            lines.append(f"(Your camera didn't give a picture just now: {one_line(str(e), 80)}.)")
+            lines.append(f"(Your camera didn't give a picture just now: {one_line(str(e), 80)}.) "
+                         "That's one sense, not all of them: you still have the time of day, your "
+                         "notebook, what you've been wondering about and what you and G talked about "
+                         "today. Any of those is enough to say or ask something, if you want to. "
+                         "Just don't say what you see.")
         try:
             se = self.tars.status().get("sensors")
             if se:

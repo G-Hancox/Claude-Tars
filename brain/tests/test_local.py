@@ -83,6 +83,15 @@ class LocalMindTests(unittest.TestCase):
             self.assertEqual(self.ollama.bodies, [], text)
             self.assertEqual(len(self.claude.calls), 1, text)
 
+    def test_figures_of_speech_arent_claims(self):
+        import tars_local
+        for fine in ("I see. My apologies for the assumption.", "I see, if you mean Simon, sure.",
+                     "Please hold it in front of my camera.", "My camera is offline for a few days."):
+            self.assertFalse(tars_local.claims_action(fine), fine)
+        for claim in ("I see a spool of solder on the bench.", "My camera shows the door open.",
+                      "I am observing the layout of your tools.", "I have noted that."):
+            self.assertTrue(tars_local.claims_action(claim), claim)
+
     def test_clips_stay_with_his_own_mind(self):
         import tars_local
         import tars_local_tools
