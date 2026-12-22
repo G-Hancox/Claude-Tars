@@ -819,11 +819,24 @@ class Voice:
             emotion = emotion or tag
             print(f"TARS:   {reply}", flush=True)
             try:
-                self.tars.say(reply, emotion)
+                self.say_when_back(reply, emotion)
             except TarsError:
                 tars_transcript.write("TARS", reply, "said")   # couldn't reach him: still show it
                 raise
             return reply
+
+    def say_when_back(self, text, emotion=None, wait_s=120.0, every_s=5.0, sleep=time.sleep):
+        """Say it, and if he's mid-restart (both sides restart together after an update, and
+        the PC is often up first), wait for him to come back and say it then."""
+        waited = 0.0
+        while True:
+            try:
+                return self.tars.say(text, emotion)
+            except TarsError:
+                if waited >= wait_s:
+                    raise
+                sleep(every_s)
+                waited += every_s
 
     def wrap_up(self):
         """When a conversation ends, TARS writes a line or two about it in his diary, so he

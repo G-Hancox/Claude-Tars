@@ -73,6 +73,9 @@ class Config:
     edge_drop_mm: int = 60           # floor this much further than normal = an edge
     obstacle_mm: int = 120           # anything closer ahead blocks forward moves
     fall_deg: int = 35               # leaning more than this = tipped over
+    # Wi-Fi watchdog (netwatch.py): router unreachable this long -> turn Wi-Fi off and on
+    wifi_watchdog: bool = True
+    wifi_down_s: float = 60.0
     # Cooling fan on GPIO 13 (see fan.py): off under fan_quiet_c, full speed at fan_full_c.
     fan_enabled: bool = True
     fan_pwm_chip: int = 0

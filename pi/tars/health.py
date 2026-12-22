@@ -61,7 +61,7 @@ def _git_version(repo):
 
 def checks(cfg, startup, legs=None, camera=None, speaker=None, mic=None, listener=None,
            display=None, sensors=None, watcher=None, vitals=None, fan=None, test_camera=False,
-           repo=None):
+           repo=None, netwatch=None):
     out = []
     # legs
     if "Servo board" in startup:
@@ -141,6 +141,15 @@ def checks(cfg, startup, legs=None, camera=None, speaker=None, mic=None, listene
             hot = t is not None and t >= getattr(cfg, "fan_full_c", 70) + 5
             words = f"{t} °C, fan {'off' if not sp else f'{sp}%'}" if t is not None else f"fan {sp}%"
             out.append(_c("cooling fan", PROBLEM if hot else OK, words + (" (running hot)" if hot else "")))
+    # Wi-Fi watchdog: only worth a line once it has had to step in, or can't
+    if netwatch is not None:
+        w = netwatch.status()
+        if w.get("error"):
+            out.append(_c("Wi-Fi watchdog", PROBLEM, f"couldn't restart Wi-Fi: {w['error']} "
+                          "(run pi/install-service.sh again to allow it)"))
+        elif w.get("restarts_last_hour"):
+            out.append(_c("Wi-Fi watchdog", OK, f"restarted Wi-Fi {w['restarts_last_hour']} time(s) "
+                          f"in the last hour, last at {w['last_restart']}: the connection keeps dropping"))
     # vitals
     v = vitals.status() if vitals else {}
     p = v.get("power")

@@ -190,6 +190,26 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(v.greet(), "Morning. Bench looks busy.")
         self.assertEqual(tars.said[-1], "Morning. Bench looks busy.")
 
+    def test_hello_waits_for_him_to_come_back(self):
+        from tars_client import TarsError
+        tars = FakeTars()
+        real_say, tries = tars.say, []
+
+        def say(text, emotion=None):
+            tries.append(text)
+            if len(tries) < 3:
+                raise TarsError("Can't reach TARS (restarting)")
+            return real_say(text, emotion)
+        tars.say = say
+        v = Voice(tars, claude_cmd="claude", run=lambda *a, **k: None)
+        slept = []
+        v.say_when_back("Morning.", sleep=slept.append)
+        self.assertEqual(len(tries), 3)
+        self.assertEqual(len(slept), 2)
+        tars.say = lambda *a, **k: (_ for _ in ()).throw(TarsError("still off"))
+        with self.assertRaises(TarsError):
+            v.say_when_back("Morning.", wait_s=10, every_s=5, sleep=lambda s: None)
+
     def test_long_prompts_go_in_through_stdin(self):
         # Windows caps a command line near 32,000 characters: the nightly review was failing
         tars = FakeTars()

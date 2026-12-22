@@ -11,7 +11,10 @@ PY="$HOME/tars-venv/bin/python3"
 if [ "$1" = "remove" ]; then
     sudo systemctl disable --now claude-tars 2>/dev/null || true
     sudo rm -f /etc/systemd/system/claude-tars.service /etc/sudoers.d/claude-tars-poweroff
-    sudo systemctl daemon-reload
+    # Keep the system log across reboots, so a dropout can be looked into after a power-cycle.
+sudo mkdir -p /var/log/journal
+
+sudo systemctl daemon-reload
     echo "TARS will no longer start at boot."
     exit 0
 fi
@@ -38,9 +41,10 @@ RestartSec=5
 WantedBy=multi-user.target
 UNIT
 
-# Let TARS power the Pi off or reboot it when asked: those two commands only.
+# Let TARS power the Pi off or reboot it when asked, and let his Wi-Fi watchdog turn Wi-Fi
+# off and on (netwatch.py): those commands only.
 RULE=/etc/sudoers.d/claude-tars-poweroff
-printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot\n' "$(id -un)" | sudo tee "$RULE.tmp" >/dev/null
+printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot, /usr/bin/nmcli radio wifi off, /usr/bin/nmcli radio wifi on\n' "$(id -un)" | sudo tee "$RULE.tmp" >/dev/null
 sudo chmod 0440 "$RULE.tmp"
 if sudo visudo -cf "$RULE.tmp" >/dev/null; then sudo mv "$RULE.tmp" "$RULE"; else sudo rm -f "$RULE.tmp"; fi
 

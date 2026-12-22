@@ -216,6 +216,14 @@ def main():
                                         or (listener and listener.capturing)))
     if listener:
         listener.on_wake = sleeper.wake          # "Hey TARS" wakes him
+    netwatch = None
+    if getattr(cfg, "wifi_watchdog", True) and not mock:
+        def start_netwatch():
+            from .netwatch import NetWatch
+            w = NetWatch(down_s=cfg.wifi_down_s)
+            w.start()
+            return w
+        netwatch = optional("Wi-Fi watchdog", start_netwatch)
     fan = None
     if cfg.fan_enabled and not mock:
         def start_fan():
@@ -239,7 +247,7 @@ def main():
                          sensors=sensors, transcript=transcript, watcher=watcher,
                          vitals=None if mock else Vitals(cfg), cfg=cfg, startup=STARTUP,
                          levels=levels, wake_voice=wake_voice, mood_speeds=mood_speeds, pronounce=pronounce,
-                         mood_loudness=mood_loudness, fan=fan)
+                         mood_loudness=mood_loudness, fan=fan, netwatch=netwatch)
     booted = time.monotonic()
     # The 30 minutes count from boot, not from "never used": otherwise he'd doze off right away.
     sleeper.unused_for = lambda: min(server.unused_for(), time.monotonic() - booted)

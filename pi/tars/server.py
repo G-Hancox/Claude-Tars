@@ -71,7 +71,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 heard=None, persona=None, listener=None, power_off=None, sleeper=None,
                 restart=None, sensors=None, transcript=None, watcher=None, vitals=None,
                 cfg=None, startup=None, levels=None, wake_voice=None, mood_speeds=None,
-                pronounce=None, mood_loudness=None, fan=None):
+                pronounce=None, mood_loudness=None, fan=None, netwatch=None):
     token = token if token is not None else os.environ.get("TARS_TOKEN") or None
     index = (STATIC / "index.html").read_bytes()
     stopping = threading.Event()
@@ -105,6 +105,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             "asleep": bool(sleeper and sleeper.asleep),
             "sensors": sensors.status() if sensors else None,
             "fan": fan.status() if fan else None,
+            "wifi_watchdog": netwatch.status() if netwatch else None,
         }
 
     moves_list = [{"name": n, "about": m["about"], "travels": n in TRAVEL} for n, m in MOVES.items()]
@@ -193,7 +194,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 self._send(200, {"checks": health.checks(
                     cfg, startup or {}, legs=legs, camera=camera, speaker=speaker, mic=mic,
                     listener=listener, display=display, sensors=sensors, watcher=watcher,
-                    vitals=vitals, fan=fan, test_camera=test)})
+                    vitals=vitals, fan=fan, netwatch=netwatch, test_camera=test)})
             elif path == "/last.jpg":
                 last = camera.last_photo() if hasattr(camera, "last_photo") else None
                 if last:

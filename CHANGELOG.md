@@ -13,6 +13,11 @@ window and his self-check.
 
 
 
+
+## 0.26.0 (2026-12-21)
+- Pi: **Wi-Fi watchdog.** Every 15 s he pings the router; after a minute with no answer he turns his Wi-Fi off and on, then gives it 90 s to rejoin (at most 6 times an hour). Fixes the dropouts where he kept running ("Hey TARS" worked) but the PC couldn't find him until a power-cycle. The self-check mentions it once it has had to step in.
+- `install-service.sh`: allows `nmcli radio wifi off/on` for the watchdog, and keeps the system log across reboots so a dropout can be looked into afterwards. Run it once more.
+- PC: the hello after a restart waits up to 2 minutes for him to come back, so updates no longer end with a silent start.
 ## 0.25.1 (2026-12-21)
 - Local mind: the made-up-action check no longer trips on "I see." / "I see, ..." or on just mentioning the camera ("hold it in front of my camera"). It still catches "I see a spool of solder" without a look. About a third of today's catches were these figures of speech, each costing a retry or a Claude call.
 - Idle moments: with no picture, he's reminded that the time, his notebook, his wonderings and today's talk are senses too. All 19 of today's moments chose nothing because the camera was off.
