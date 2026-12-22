@@ -148,7 +148,7 @@ button:disabled{opacity:.4;cursor:default}
 const $=id=>document.getElementById(id), log=$("log");
 let day=null, after=0, st={};
 function fmt(hms){const [h,m]=hms.split(":").map(Number);return (h%12||12)+":"+String(m).padStart(2,"0")+(h<12?" AM":" PM")}
-let pending=0, sawThinking=false, typing=null;
+let pending=0, sawThinking=false, landed=false, typing=null;
 const WORDS=["PROCESSING","THINKING","COMPUTING","CONSIDERING"];
 function makeTyping(){const d=el("div","msg t typing");const b=el("div","bars");for(let i=0;i<4;i++)b.append(el("i"));
   d.append(b,el("span","word","PROCESSING"),el("div","sweep"));return d}
@@ -174,7 +174,8 @@ function echo(text){   // your message, shown the moment you send it; confirmed 
 }
 function add(it){
   if(it.who==="G"&&it.label==="chat"){const i=echoes.findIndex(e=>e.text===it.text);
-    if(i>=0){const e=echoes.splice(i,1)[0];e.d.classList.remove("sending","lost");e.s.textContent="YOU · "+fmt(it.time);return}}
+    if(i>=0){const e=echoes.splice(i,1)[0];e.d.classList.remove("sending","lost");e.s.textContent="YOU · "+fmt(it.time);
+      if(pending)landed=true;return}}
   const stick=nearBottom(); let d;
   if(it.who==="PC"){d=el("div","ev",it.text.replace(/\.$/,"").toUpperCase()+" · "+fmt(it.time))}
   else if(it.label==="idle moment"||it.label==="overnight"){
@@ -191,7 +192,10 @@ function add(it){
       b.onclick=()=>fixer(d,txt,it.text);s.append(b);}}
   if(typing&&typing.parentNode)log.insertBefore(d,typing);else log.append(d);
   if(stick)log.scrollTop=log.scrollHeight;
-  if(it.who==="TARS"&&pending&&!st.thinking&&Date.now()-pending>1500&&!d.classList.contains("fill")){pending=0;sawThinking=false;showTyping();}
+  // his answer is in: stop the "thinking" sign. (A fast answer can land before a status poll
+  // ever saw him thinking, so don't wait for one; "landed" means it came after your message.)
+  if(it.who==="TARS"&&pending&&(landed||Date.now()-pending>1500)&&!d.classList.contains("fill")){
+    pending=0;sawThinking=false;landed=false;showTyping();}
 }
 function fixer(d,txt,heard){   // correct a line he heard wrong; the brain learns the changed words
   if(d.querySelector(".fixta"))return;
@@ -229,7 +233,8 @@ async function state(){
   $("state").textContent=st.brain===false?"● PC BRAIN NOT RUNNING":!st.online?"○ BODY OFF · PC ONLY":st.shaky?"● ONLINE · WEAK SIGNAL":st.asleep?"● ONLINE · ASLEEP":st.busy?"● ONLINE · BUSY":"● ONLINE · AWAKE";
   $("state").style.color=!st.online?"var(--dim)":st.asleep?"var(--blue)":"var(--green)";
   if(st.thinking)sawThinking=true;
-  if(pending&&sawThinking&&!st.thinking){pending=0;sawThinking=false;}
+  if(pending&&sawThinking&&!st.thinking){pending=0;sawThinking=false;landed=false;}
+  if(pending&&landed&&!st.thinking&&Date.now()-pending>20000){pending=0;landed=false;}   // never stuck
   showTyping();
   $("mode").textContent=st.mode?st.mode.toUpperCase():"—"; pct("humor",st.humor); pct("honesty",st.honesty);
   const mi=st.mind||{}, who=mi.who==="local"?"OWN MIND":mi.who==="claude"?"CLAUDE":"";
@@ -261,7 +266,7 @@ function grow(){const t=$("text");t.style.height="auto";t.style.height=Math.min(
 $("text").oninput=()=>{err("");grow()};
 $("text").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("form").onsubmit=async e=>{e.preventDefault();const t=$("text").value.trim();if(!t){err("Type something first.");return}
-  $("text").value="";grow();echo(t.split(/\s+/).join(" ").slice(0,4000));pending=Date.now();sawThinking=false;showTyping();
+  $("text").value="";grow();echo(t.split(/\s+/).join(" ").slice(0,4000));pending=Date.now();sawThinking=false;landed=false;showTyping();
   const j=await post("/api/send",{text:t});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping();const e=echoes.pop();if(e)e.d.remove()}};
 const DOT={"ok":"var(--green)","problem":"#ff6b5e","not fitted":"var(--faint)","off":"var(--faint)"};
 let showAll=false;

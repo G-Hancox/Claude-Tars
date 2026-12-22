@@ -15,6 +15,9 @@ window and his self-check.
 
 
 
+
+## 0.26.2 (2026-12-21)
+- Chat window: the "PROCESSING / THINKING / COMPUTING" sign no longer hangs under his last answer for up to two minutes. A fast reply (his own mind, or a quick command) landed before the window ever saw him "thinking", so it never cleared.
 ## 0.26.1 (2026-12-21)
 - Local mind: never decides the camera is off from a note or an old failure; it calls look() and goes by the answer. (A "camera offline for a few days" note had him refusing to look while the camera worked.)
 ## 0.26.0 (2026-12-21)
