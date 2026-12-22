@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.41.1 (2026-12-22)
+
+- "Knock, knock" after every sentence: after the knock-knock game he'd written himself a lesson
+  saying "When humor level is 75%, end the response with a knock knock joke", and he follows
+  his lessons in every reply. That lesson was removed from his list, and lessons can no longer
+  be fixed scripts ("end every reply with...", "always tell a joke..."): lesson() refuses them,
+  the nightly review is told not to write them, and any that slip in are ignored.
+
 ## 0.41.0 (2026-12-22)
 
 - Darker humor at everyday levels (61-80%, where 75 sits): regular dry jokes now come with a

@@ -51,3 +51,12 @@ class LessonsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScriptTests(unittest.TestCase):
+    def test_a_fixed_script_is_not_a_lesson(self):
+        import tars_lessons
+        self.assertTrue(tars_lessons.scripted('When humor level is 75%, end the response with a "knock knock" joke.'))
+        self.assertTrue(tars_lessons.scripted("Always tell a joke after answering."))
+        self.assertFalse(tars_lessons.scripted("G enjoys playing joke games, like knock-knock."))
+        self.assertFalse(tars_lessons.scripted("Always look when G asks what I am doing."))

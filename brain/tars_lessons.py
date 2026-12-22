@@ -53,10 +53,24 @@ def _clean(text):
     return text[:MAX_CHARS].rstrip()
 
 
+# A lesson is about how to talk with G, never a fixed script: "end every reply with a knock-knock
+# joke" (written after a knock-knock game) had him saying "Knock, knock" after every sentence.
+SCRIPT = re.compile(r"\b(end|start|finish|close|open|begin)\w*\b.{0,40}\b(every|each|all|any|the|a|your)\s+"
+                    r"(response|reply|replies|responses|answer|answers|sentence|sentences|message|line)s?\b"
+                    r"|\balways (say|tell|end|start|add|include)\b.{0,30}\b(joke|knock)", re.I)
+
+
+def scripted(text):
+    return bool(SCRIPT.search(text or ""))
+
+
 def add(text, path=None):
     text = _clean(text)
     if not text:
         return "Nothing to add."
+    if scripted(text):
+        return ("Not added: a lesson is about how to talk with G, not a line to repeat every time "
+                "(that gets old fast). Note what worked instead, e.g. \"G enjoys playing joke games\".")
     with _lock:
         items = lessons(path)
         if any(text.lower() == x.lower() for x in items):
@@ -78,7 +92,7 @@ def drop(text, path=None):
 
 
 def for_prompt(path=None):
-    items = lessons(path)
+    items = [x for x in lessons(path) if not scripted(x)]    # a script that slipped in is ignored
     if not items:
         return ""
     return ("\n\nWhat you've learned about talking with G (follow these; lesson() adds one):\n"
@@ -102,7 +116,8 @@ Look for signs in the transcript, they're usually small:
 Then write your lessons again: keep the ones that still hold, add what today taught you, merge
 ones that say the same thing, and drop any that today showed were wrong. At most {max}, each
 one short, practical and about how to talk with G (facts about the world and the house belong
-in your notebook, not here). Keep lessons G asked you to keep. Don't invent anything that
+in your notebook, not here). Never a fixed script to repeat ("end every reply with a joke",
+"always say X"): that gets old in an hour. Keep lessons G asked you to keep. Don't invent anything that
 isn't in the transcript or your current lessons. If today taught nothing new, return them as
 they are.
 
