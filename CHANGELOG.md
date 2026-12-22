@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.33.0 (2026-12-22)
+
+- TARS / CASE / Both buttons above the chat box (shown when CASE is on), so you don't have
+  to type a name. The box and Send button turn teal for CASE. It remembers your pick, and a
+  name typed at the start ("CASE, ...") still wins.
+
 ## 0.32.0 (2026-12-22)
 
 - CASE gets his own column in the chat window when he's switched on: a mirror of TARS's,

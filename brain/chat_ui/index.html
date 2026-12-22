@@ -92,6 +92,16 @@ button:disabled{opacity:.4;cursor:default}
 .side.case{--amber:#5fb3c9;--amber2:#8fd0e0;--green:#5fd3c0}
 .side.case .name{color:#8fd0e0}
 @media (max-width:1100px){.app.two{grid-template-columns:300px 1fr}.side.case{display:none}}
+.who{display:flex;align-items:center;gap:6px;padding:8px 16px 0}
+.who .label{margin-right:4px}
+.who button{padding:4px 14px;font-size:11px}
+.who button.on{border-color:var(--amber);color:#1a1006;background:var(--amber)}
+.who button.c.on{border-color:#5fb3c9;background:#5fb3c9}
+.who button.b.on{border-color:#d9dde3;background:linear-gradient(90deg,var(--amber),#5fb3c9)}
+.who button.c:hover{border-color:#5fb3c9;color:#8fd0e0}
+.who button.on:hover{color:#1a1006}
+.input.case textarea{border-color:#5fb3c9}.input.case .send{background:#5fb3c9;border-color:#5fb3c9}
+.input.both .send{background:linear-gradient(90deg,var(--amber),#5fb3c9);border-color:#d9dde3}
 .msg.t.case{background:rgba(95,179,201,.08);border-color:rgba(95,179,201,.35);border-left:3px solid #5fb3c9}.msg.t.case small{color:#5fb3c9}
 </style>
 </head>
@@ -142,6 +152,10 @@ button:disabled{opacity:.4;cursor:default}
     <div class="head"><div class="label">Comms · <span id="day">today</span></div><div class="thinking" id="thinking" hidden><span id="thinkword">PROCESSING</span><i></i><i></i><i></i></div></div>
     <div class="log" id="log"></div>
     <div class="err" id="err" hidden></div>
+    <div class="who" id="who" hidden>
+      <span class="label">To</span>
+      <button type="button" data-to="tars" class="on">TARS</button><button type="button" data-to="case" class="c">CASE</button><button type="button" data-to="both" class="b">Both</button>
+    </div>
     <form class="input" id="form">
       <textarea id="text" placeholder="Talk to TARS" rows="1" maxlength="4000"></textarea>
       <button type="button" id="mic" title="He listens through his own mic for 7 seconds">Mic</button>
@@ -170,7 +184,6 @@ button:disabled{opacity:.4;cursor:default}
         <dt>TILT</dt><dd id="c_tilt">—</dd>
         <dt>IDLE NEXT</dt><dd id="c_idle">—</dd>
       </dl>
-      <div style="font-size:11px;opacity:.7;margin-top:8px">Start a message with “CASE,” to talk to him, or “You two” for both.</div>
     </div>
     <div class="frame tele">
       <div class="label">Wondering</div>
@@ -292,7 +305,8 @@ async function state(){
   $("usage").title=!u||u.saved_pct==null?"Nothing yet today":u.saved_pct+"% of today's answers and idle moments were free (his own mind)";
   $("thinkword").textContent=mi.busy&&who?"PROCESSING · "+who:"PROCESSING";
   const cs=(st.siblings||{}).CASE; $("caseside").hidden=!cs; document.querySelector(".app").classList.toggle("two",!!cs);
-  $("text").placeholder=cs?"Talk to TARS · start with “CASE,” for CASE · “You two” for both":"Talk to TARS";
+  $("who").hidden=!cs; if(!cs&&sendTo!=="tars")pickTo("tars",false);
+  $("text").placeholder=!cs||sendTo==="tars"?"Talk to TARS":sendTo==="case"?"Talk to CASE":"Talk to both";
   if(cs)caseSide(cs);
   const se=st.sensors;
   $("floor").textContent=!se?"not fitted":se.edge?"EDGE · "+mm(se.floor_mm):mm(se.floor_mm);
@@ -317,7 +331,7 @@ $("text").oninput=()=>{err("");grow()};
 $("text").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("form").onsubmit=async e=>{e.preventDefault();const t=$("text").value.trim();if(!t){err("Type something first.");return}
   $("text").value="";grow();echo(t.split(/\s+/).join(" ").slice(0,4000));pending=Date.now();sawThinking=false;landed=false;showTyping();
-  const j=await post("/api/send",{text:t});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping();const e=echoes.pop();if(e)e.d.remove()}};
+  const j=await post("/api/send",{text:t,to:sendTo});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping();const e=echoes.pop();if(e)e.d.remove()}};
 const DOT={"ok":"var(--green)","problem":"#ff6b5e","not fitted":"var(--faint)","off":"var(--faint)"};
 let showAll=false;
 function systems(boxId="systems",list=st.systems||[],flag=null){
@@ -349,6 +363,13 @@ function wonders(boxId="wonders",list=st.wonders||[]){
     bar.append(b); row.append(top,bar); box.append(row);
   }
 }
+let sendTo="tars"; try{sendTo=localStorage.getItem("sendTo")||"tars"}catch(e){}
+function pickTo(t,save=true){sendTo=t;if(save)try{localStorage.setItem("sendTo",t)}catch(e){}
+  document.querySelectorAll("#who button").forEach(b=>b.classList.toggle("on",b.dataset.to===t));
+  $("text").placeholder=t==="tars"?"Talk to TARS":t==="case"?"Talk to CASE":"Talk to both";
+  $("form").classList.toggle("case",t==="case"); $("form").classList.toggle("both",t==="both")}
+document.querySelectorAll("#who button").forEach(b=>b.onclick=()=>{pickTo(b.dataset.to);$("text").focus()});
+pickTo(sendTo,false);
 let shownPhoto=null, caseShown=null; const caseFlag={all:false};
 function caseSide(c){   // CASE's column: the same panels as TARS's, from his own brain
   $("c_ring").className="ring"+(!c.online?" off":c.asleep?" sleep":"")+(c.thinking?" think":"");

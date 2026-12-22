@@ -96,3 +96,30 @@ class CaseColumnTests(unittest.TestCase):
         self.assertIsNone(app.sibling_port_by_name("TARS"))      # not a sibling of himself
         app.sibling_on = lambda key: False
         self.assertIsNone(app.sibling_port_by_name("CASE"))      # off in the tray
+
+
+class ToButtonTests(unittest.TestCase):
+    """The TARS / CASE / Both buttons above the box, so you don't have to type names."""
+
+    def setUp(self):
+        self.sent = []
+        real = (app.sibling_on, app._local_json)
+        self.addCleanup(lambda: (setattr(app, "sibling_on", real[0]), setattr(app, "_local_json", real[1])))
+        app.sibling_on = lambda key: True
+        app._local_json = lambda port, path, body=None, timeout=2.0: self.sent.append(port) or {"ok": True}
+        self.chat = app.ChatApp(voice=None, tars=None)
+        self.here = []
+        self.chat._send_here = lambda text: self.here.append(text) or {"ok": True, "via": "body"}
+
+    def test_case_button(self):
+        self.assertEqual(self.chat.send("status?", to="case"), {"ok": True, "via": "case"})
+        self.assertEqual((self.sent, self.here), ([47822], []))
+
+    def test_both_button(self):
+        self.chat.send("lights out", to="both")
+        self.assertEqual((self.sent, self.here), ([47822], ["lights out"]))
+
+    def test_tars_button_and_a_typed_name_still_wins(self):
+        self.chat.send("hi", to="tars")
+        self.chat.send("CASE, you there?", to="tars")
+        self.assertEqual((self.sent, self.here), ([47822], ["hi"]))

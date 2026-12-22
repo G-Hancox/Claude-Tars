@@ -250,11 +250,15 @@ class ChatApp:
             out["sent"] = self.send(meant)
         return out
 
-    def send(self, text):
+    def send(self, text, to=None):
+        """`to` is the window's TARS / CASE / Both buttons; a name typed at the start still wins."""
         text = " ".join(str(text or "").split())[:MAX_TEXT]
         if not text:
             return {"ok": False, "error": "Type something first."}
-        to = addressed(text)
+        to_ = addressed(text)
+        if to_ == [tars_robot.KEY] and SIBLINGS and to in ("both", *SIBLINGS):
+            to_ = [tars_robot.KEY] + SIBLINGS if to == "both" else [to]
+        to = to_
         others = [k for k in to if k != tars_robot.KEY]
         for key in others:                         # "CASE, ..." goes to CASE's own brain
             if not sibling_on(key):
@@ -465,7 +469,7 @@ def make_server(app, port=PORT, host="127.0.0.1"):
             except ValueError:
                 return self._send(400, {"error": "bad JSON"})
             if self.path == "/api/send":
-                return self._send(200, app.send(body.get("text")))
+                return self._send(200, app.send(body.get("text"), body.get("to")))
             if self.path == "/api/fix":
                 return self._send(200, app.fix(body.get("heard"), body.get("meant"), bool(body.get("ask"))))
             if self.path.startswith("/api/sibling/") and self.path.endswith("/action"):
