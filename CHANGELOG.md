@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.32.0 (2026-12-22)
+
+- CASE gets his own column in the chat window when he's switched on: a mirror of TARS's,
+  in teal. It has his status light, last look, telemetry (mode, mind, today, humor, honesty,
+  floor, ahead, tilt, next idle moment), what he's wondering, his systems check and his own
+  buttons (Look, Snap, Sleep, mode, Stop, Shut down). On a narrow window his column hides,
+  and the chat keeps the room.
+
 ## 0.31.1 (2026-12-22)
 
 - Wi-Fi watchdog never gives up now. Before, after 6 restarts in an hour it stopped trying,

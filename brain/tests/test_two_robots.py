@@ -64,3 +64,35 @@ class TwoRobotTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CaseColumnTests(unittest.TestCase):
+    """CASE's column mirrors TARS's: all his panels come through, his camera and buttons too."""
+
+    def setUp(self):
+        self.real = (app.sibling_on, app._local_json, app._local_bytes)
+        self.addCleanup(self._restore)
+        app.sibling_on = lambda key: True
+
+    def _restore(self):
+        app.sibling_on, app._local_json, app._local_bytes = self.real
+
+    def test_all_his_details_come_through(self):
+        full = {"online": True, "asleep": False, "mode": "tars", "humor": 40, "honesty": 95,
+                "sensors": {"floor_mm": 120, "ahead_mm": 800, "tilt_deg": 2},
+                "photo": {"on": True, "last_photo": {"n": 3, "age_s": 12}},
+                "systems": [{"part": "camera", "state": "ok", "detail": "fine"}],
+                "wonders": [{"q": "Why lights?", "u": 5, "asked": False}],
+                "idle_on": True, "idle_next": "15:10", "siblings": {"TARS": {}}}
+        app._local_json = lambda port, path, body=None, timeout=2.0: dict(full)
+        got = app.ChatApp(voice=None, tars=None).siblings_state()["CASE"]
+        for k in ("sensors", "photo", "systems", "wonders", "honesty", "idle_next"):
+            self.assertEqual(got[k], full[k])
+        self.assertNotIn("siblings", got)          # no loop back to TARS
+
+    def test_his_camera_and_buttons_go_to_his_brain(self):
+        self.assertEqual(app.sibling_port_by_name("CASE"), 47822)
+        self.assertEqual(app.sibling_port_by_name("case"), 47822)
+        self.assertIsNone(app.sibling_port_by_name("TARS"))      # not a sibling of himself
+        app.sibling_on = lambda key: False
+        self.assertIsNone(app.sibling_port_by_name("CASE"))      # off in the tray

@@ -93,6 +93,22 @@ def addressed(text):
     return [tars_robot.KEY]
 
 
+def sibling_port_by_name(name):
+    """The chat port of a sibling shown in this window, by his name ("CASE"), if he's on."""
+    for key in SIBLINGS:
+        if tars_robot.ROBOTS[key]["name"].lower() == str(name).lower() and sibling_on(key):
+            return sibling_port(key)
+    return None
+
+
+def _local_bytes(port, path, timeout=3.0):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=timeout) as r:
+            return r.read(5_000_000)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _local_json(port, path, body=None, timeout=2.0):
     import urllib.request
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}",
@@ -178,8 +194,7 @@ class ChatApp:
                 continue
             try:
                 st = _local_json(sibling_port(key), "/api/state", timeout=1.5)
-                out[name] = {k: st.get(k) for k in ("online", "asleep", "brain", "mode", "humor",
-                                                    "honesty", "mind", "thinking", "usage")}
+                out[name] = {k: v for k, v in st.items() if k != "siblings"}   # all his panels
             except Exception:  # noqa: BLE001 - his brain's busy or just stopped
                 out[name] = {"online": False}
         return out
@@ -432,6 +447,10 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                 except ValueError:
                     return self._send(400, {"error": "bad numbers"})
                 return self._send(200, app.log(q.get("day"), after, wait))
+            if url.path.startswith("/api/sibling/") and url.path.endswith("/camera.jpg"):
+                port = sibling_port_by_name(url.path.split("/")[3])
+                jpg = _local_bytes(port, "/api/camera.jpg") if port else None
+                return self._send(200, jpg, "image/jpeg") if jpg else self._send(503, {"error": "no picture"})
             if url.path == "/api/camera.jpg":
                 jpg = app.camera()
                 return self._send(200, jpg, "image/jpeg") if jpg else self._send(503, {"error": "no picture"})
@@ -449,6 +468,15 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                 return self._send(200, app.send(body.get("text")))
             if self.path == "/api/fix":
                 return self._send(200, app.fix(body.get("heard"), body.get("meant"), bool(body.get("ask"))))
+            if self.path.startswith("/api/sibling/") and self.path.endswith("/action"):
+                port = sibling_port_by_name(self.path.split("/")[3])
+                if not port:
+                    return self._send(404, {"error": "no such robot here"})
+                try:
+                    return self._send(200, _local_json(port, "/api/action", {
+                        "name": str(body.get("name")), "confirmed": bool(body.get("confirmed"))}, timeout=20))
+                except Exception:  # noqa: BLE001
+                    return self._send(200, {"ok": False, "error": "Couldn't reach his brain. Is he switched on in the tray?"})
             if self.path == "/api/action":
                 return self._send(200, app.action(str(body.get("name")), bool(body.get("confirmed")),
                                                   person=body.get("person"), what=body.get("what")))
