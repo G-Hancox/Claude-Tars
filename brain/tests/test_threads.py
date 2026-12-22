@@ -132,12 +132,21 @@ class RobotTalkTests(unittest.TestCase):
         self.v.pass_on_group("Which part worries you?")
         self.assertEqual(self.sent[0]["turn"], 3)
 
-    def test_stops_at_the_turn_limit_and_on_interrupt(self):
+    def test_their_own_minds_go_on_and_on(self):
+        self.v.robot_turn, self.v.last_by_claude = 40, False
+        self.v.pass_on_group("CASE, one more thing.")
+        self.assertEqual(len(self.sent), 1)
+
+    def test_claude_turns_are_capped_and_interrupt_stops_it(self):
         import tars_voice
-        self.v.robot_turn = tars_voice.ROBOT_TURNS
+        self.v.robot_claude, self.v.last_by_claude = tars_voice.CLAUDE_ROBOT_TURNS - 1, True
         self.v.pass_on_group("CASE, one more thing.")
         self.assertEqual(self.sent, [])
-        self.v.robot_turn, self.v.hushed_at = 1, 6.0
+        self.v.robot_claude, self.v.last_by_claude = 1, True
+        self.v.pass_on_group("CASE, one more thing.")
+        self.assertEqual(self.sent[-1]["claude_turns"], 2)
+        self.sent.clear()
+        self.v.hushed_at = 6.0
         self.v.pass_on_group("CASE, one more thing.")
         self.assertEqual(self.sent, [])
 

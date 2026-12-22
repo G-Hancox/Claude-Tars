@@ -159,7 +159,8 @@ background brain serves on this PC only (http://127.0.0.1:47812), shown in an Ed
   and him) and **Both** (the group chat: a name at the start means only he answers, "you two"
   or "y'all" means both, TARS first). Each robot keeps each chat's conversation separate and
   is shown its recent lines, the other robot's too. A red count shows new messages elsewhere.
-  In Both they can talk to each other (up to 6 turns, or until one has nothing to add);
+  In Both they can talk to each other for as long as they like on their own minds (Claude
+  answers at most 6 of those turns), or until one has nothing to add;
   **Interrupt** above the box stops them. Each robot has his own thinking bubble.
 - **CASE's column** on the right, when he's on: a teal mirror of TARS's, with his own buttons.
 - **Typing** in a chat goes to him and he answers out loud too.

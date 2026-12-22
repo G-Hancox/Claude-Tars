@@ -275,11 +275,11 @@ class Voice:
         self.thread_hint = None        # (text, chat, when) from the chat window: what's coming next
 
     # -- separate chats ----------------------------------------------------------------------
-    def hint_chat(self, text, chat, note=None, who=None, turn=0):
+    def hint_chat(self, text, chat, note=None, who=None, turn=0, claude_turns=0):
         """The chat window says which chat the message it's about to send belongs to, anything
         he should know about it (said to both of them, who answers first), and, in the group
         chat, whether it's the other robot talking (`who`) and how many turns they've had."""
-        self.thread_hint = (" ".join(str(text).split()), chat, self.clock(), note, who, turn)
+        self.thread_hint = (" ".join(str(text).split()), chat, self.clock(), note, who, turn, claude_turns)
 
     def hush(self):
         """Interrupt from the chat window: stop the robots' back-and-forth."""
@@ -289,14 +289,14 @@ class Voice:
         """Switch to the chat this message belongs to: out loud is "live"; typed goes to the chat
         the window said, or his own. Each chat keeps its own conversation, Claude session too."""
         chat, note = tars_robot.KEY, None
-        self.from_robot, self.robot_turn, self.got_at = None, 0, self.clock()
+        self.from_robot, self.robot_turn, self.robot_claude, self.got_at = None, 0, 0, self.clock()
         if how == "voice":
             chat = "live"
         elif self.thread_hint:
-            hinted, hint_chat, when, hint_note, who, turn = self.thread_hint
+            hinted, hint_chat, when, hint_note, who, turn, claude_turns = self.thread_hint
             if hinted == " ".join(str(text).split()) and self.clock() - when < 300:
                 chat, note = hint_chat, hint_note
-                self.from_robot, self.robot_turn = who, int(turn or 0)
+                self.from_robot, self.robot_turn, self.robot_claude = who, int(turn or 0), int(claude_turns or 0)
                 self.thread_hint = None
         if chat != self.chat:
             self.chats[self.chat] = (self.recent, self.unseen_by_claude, self.session)
@@ -759,6 +759,7 @@ class Voice:
             tars_usage.count("claude" if by_claude else "local")
         except Exception:  # noqa: BLE001
             pass
+        self.last_by_claude = by_claude
         self.recent = (self.recent + [(g, reply)])[-tars_local.HISTORY_TURNS:]
         self.unseen_by_claude = [] if by_claude else (self.unseen_by_claude + [(g, reply)])[-tars_local.HISTORY_TURNS:]
 
@@ -960,14 +961,18 @@ class Voice:
 
     def pass_on_group(self, reply):
         """In the group chat, a reply to the other robot (his name in it, or a question back
-        when he spoke to us) goes to him, so they can talk among themselves: at most
-        ROBOT_TURNS turns, until one of them has nothing to add, or G presses Interrupt."""
+        when he spoke to us) goes to him, so they can talk among themselves for as long as they
+        like, until one of them has nothing to add or G presses Interrupt. Turns on their own
+        minds are free and unlimited; only Claude's are capped (CLAUDE_ROBOT_TURNS per
+        conversation), so they don't run through G's plan talking to each other."""
         if self.chat != "both" or not reply:
             return
         if getattr(self, "hushed_at", None) is not None and self.hushed_at >= self.got_at:
             return
         turn = getattr(self, "robot_turn", 0) + 1
-        if turn > ROBOT_TURNS:
+        claude = getattr(self, "robot_claude", 0) + (1 if getattr(self, "last_by_claude", False) else 0)
+        if claude >= CLAUDE_ROBOT_TURNS or turn > SAFETY_TURNS:
+            print(f"(robot chat stops: {claude} of {CLAUDE_ROBOT_TURNS} Claude turns used)", flush=True)
             return
         import tars_chat_app as chat_app
         for key, r in tars_robot.ROBOTS.items():
@@ -977,10 +982,11 @@ class Voice:
             if not (named or (getattr(self, "from_robot", None) == r["name"] and "?" in reply)):
                 continue
             body = {"text": reply, "chat": "both", "via": "group", "who": tars_robot.NAME, "turn": turn,
-                    "note": f"{tars_robot.NAME} and you are talking in the group chat (turn {turn} of at most "
-                            f"{ROBOT_TURNS}); G is reading and can join in. Reply to {tars_robot.NAME} if you "
-                            "have something to say, briefly. If the conversation has run its course, reply "
-                            "with just NOTHING."}
+                    "claude_turns": claude,
+                    "note": f"{tars_robot.NAME} and you are talking in the group chat (turn {turn}); G is "
+                            f"reading and can join in or interrupt. Reply to {tars_robot.NAME} if you have "
+                            "something to say; go wherever the conversation takes you. If it has run its "
+                            "course, reply with just NOTHING."}
 
             def go(key=key, body=body):
                 time.sleep(1.5)                       # a beat, so it reads like a conversation
@@ -1024,7 +1030,8 @@ class Voice:
                 pass                              # older body code: just the wake word, as before
 
 
-ROBOT_TURNS = 6          # robot-to-robot turns in the group chat before they leave it to G
+CLAUDE_ROBOT_TURNS = 6   # robot-to-robot turns Claude may answer per conversation (their own minds: no limit)
+SAFETY_TURNS = 500       # only so a stuck loop can't run forever unnoticed
 
 
 def quiet(reply):

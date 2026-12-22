@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.39.1 (2026-12-22)
+
+- No turn limit when TARS and CASE talk to each other on their own minds: they carry on as long
+  as they like, until one has nothing to add or you press Interrupt. Only turns Claude answers
+  are capped, at 6 per conversation, so they don't use up the plan talking to each other.
+
 ## 0.39.0 (2026-12-22)
 
 - One chat knows what was said in another. Before answering, each robot is shown the last few

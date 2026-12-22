@@ -110,8 +110,9 @@ who's who: G built them both, TARS is the deadpan one, CASE is the quiet one, an
 only for himself. A name at the start ("CASE, ...") means only that robot answers. "You two" or
 "y'all" means both, TARS first and CASE after, so they don't talk over each other. In the
 Both chat they can also talk to each other: when one names the other (or answers him with a
-question), it goes to the other, for up to 6 turns, until one of them has nothing to add, or
-you press **Interrupt** (above the text box). Each has his own thinking bubble. Private chats
+question), it goes to the other. On their own minds there's no limit: they go wherever the
+conversation takes them until one has nothing to add, or you press **Interrupt** (above the
+text box). Turns Claude answers are capped at 6 per conversation, to save your plan. Each has his own thinking bubble. Private chats
 stay private: TARS never sees your CASE-only chat.
 
 ## Where it's all kept

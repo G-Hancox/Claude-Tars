@@ -303,7 +303,8 @@ class ChatApp:
             out["sent"] = self.send(meant)
         return out
 
-    def send(self, text, to=None, chat=None, via=None, wait_for=None, note=None, who=None, turn=0):
+    def send(self, text, to=None, chat=None, via=None, wait_for=None, note=None, who=None, turn=0,
+             claude_turns=0):
         """A typed message. `to` is the window's tab: this robot's own chat, another robot's, or
         "both" (the group chat). In the group chat a name at the start ("CASE, ...") means only
         he answers, and "you two" / "y'all" (or no name) means both; the other still sees it.
@@ -316,7 +317,7 @@ class ChatApp:
             if who and self.hushed_since(turn):
                 return {"ok": True, "via": "hushed"}        # G pressed Interrupt: the chain stops
             return self._deliver(text, chat, via or ("voice" if chat == "live" else "group"),
-                                 wait_for, note, who, int(turn or 0))
+                                 wait_for, note, who, int(turn or 0), int(claude_turns or 0))
         if to is None:                                     # older pages: a typed name picks
             to = "both" if len(addressed(text)) > 1 else addressed(text)[0]
         if to == "both" and SIBLINGS:
@@ -352,7 +353,7 @@ class ChatApp:
             return {"ok": True, "via": to}
         return self._deliver(text, tars_robot.KEY, "chat")
 
-    def _deliver(self, text, chat, via, wait_for=None, note=None, who=None, turn=0):
+    def _deliver(self, text, chat, via, wait_for=None, note=None, who=None, turn=0, claude_turns=0):
         """Hand a message to this robot's body (or brain, if the body's off), in a given chat.
         `who` is the other robot when it's him talking (the group chat), `turn` how many
         robot-to-robot turns came before."""
@@ -360,7 +361,7 @@ class ChatApp:
             self.hushed_at = None               # G spoke: a new conversation, Interrupt resets
         hint = getattr(self.voice, "hint_chat", None)
         if hint:
-            hint(text, chat, note, who=who, turn=turn)   # the right chat, with its context
+            hint(text, chat, note, who=who, turn=turn, claude_turns=claude_turns)   # the right chat
         if wait_for:
             threading.Thread(target=self._after, args=(wait_for, text, via), daemon=True).start()
             return {"ok": True, "via": "queued"}
@@ -599,7 +600,8 @@ def make_server(app, port=PORT, host="127.0.0.1"):
             if self.path == "/api/send":
                 return self._send(200, app.send(body.get("text"), body.get("to"), body.get("chat"), body.get("via"),
                                                   body.get("wait_for"), body.get("note"),
-                                                  body.get("who"), body.get("turn") or 0))
+                                                  body.get("who"), body.get("turn") or 0,
+                                                  body.get("claude_turns") or 0))
             if self.path == "/api/fix":
                 return self._send(200, app.fix(body.get("heard"), body.get("meant"), bool(body.get("ask"))))
             if self.path.startswith("/api/sibling/") and self.path.endswith("/action"):
