@@ -27,6 +27,8 @@ PORT = tars_robot.CHAT_PORT   # each robot's chat window has its own
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, "chat_ui")
 LINE = re.compile(r"^(\d\d:\d\d:\d\d)  (\S+?)(?: \(([^)]*)\))?: (.*)$")
+OFFLINE_CHECK_S = 10      # with his body off, look for it this often (not every 2 seconds)
+SIBLING_STALE_S = 30      # the other robot's panel keeps its last answer this long
 OFF_AFTER_S = 20          # only call his body "off" after this long without an answer
 OPEN_FOR_S = 10            # a page that's asked for news this recently counts as "open"
 MAX_TEXT = 4000
@@ -157,6 +159,8 @@ class ChatApp:
     # -- what he's up to --------------------------------------------------------------------
     def status(self, max_age=2.0):
         with self._state_lock:
+            if not self.state.get("online"):
+                max_age = max(max_age, OFFLINE_CHECK_S)     # no body: don't keep searching for it
             if self.clock() - self.state_at >= max_age:
                 self._refresh()
             s = dict(self.state)
@@ -204,20 +208,44 @@ class ChatApp:
                 s["shaky"] = True
             else:
                 s = {"online": False, "url": self.tars.url}
+                persona = getattr(self.voice, "last_persona", None)
+                if persona:                       # his settings still show with the body off
+                    s.update({"mode": persona.get("mode"), "humor": persona.get("humor"),
+                              "honesty": persona.get("honesty")})
         self.state, self.state_at = s, self.clock()
 
     def siblings_state(self):
+        """The other robots' panels. Asked in the background and kept, so a slow answer from
+        his brain never blanks his panel: it only shows him off after SIBLING_STALE_S."""
+        if not hasattr(self, "_sibs"):
+            self._sibs, self._sib_busy = {}, set()
         out = {}
         for key in SIBLINGS:
             name = tars_robot.ROBOTS[key]["name"]
             if not sibling_on(key):
+                self._sibs.pop(key, None)
                 continue
-            try:
-                st = _local_json(sibling_port(key), "/api/state", timeout=1.5)
-                out[name] = {k: v for k, v in st.items() if k != "siblings"}   # all his panels
-            except Exception:  # noqa: BLE001 - his brain's busy or just stopped
+            got_at, data = self._sibs.get(key, (None, None))
+            now = time.monotonic()
+            if (got_at is None or now - got_at > 1.5) and key not in self._sib_busy:
+                self._sib_busy.add(key)
+                threading.Thread(target=self._fetch_sibling, args=(key,), daemon=True).start()
+            if data is not None and now - got_at < SIBLING_STALE_S:
+                out[name] = data
+            elif got_at is None and data is None:
+                out[name] = {"online": False, "brain": True}     # first look still on its way
+            else:
                 out[name] = {"online": False}
         return out
+
+    def _fetch_sibling(self, key):
+        try:
+            st = _local_json(sibling_port(key), "/api/state", timeout=8)
+            self._sibs[key] = (time.monotonic(), {k: v for k, v in st.items() if k != "siblings"})
+        except Exception:  # noqa: BLE001 - his brain's busy or just stopped: keep the last one
+            pass
+        finally:
+            self._sib_busy.discard(key)
 
     def seen(self):
         self.last_seen = self.clock()

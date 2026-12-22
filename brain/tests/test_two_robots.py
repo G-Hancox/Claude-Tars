@@ -85,10 +85,20 @@ class CaseColumnTests(unittest.TestCase):
                 "wonders": [{"q": "Why lights?", "u": 5, "asked": False}],
                 "idle_on": True, "idle_next": "15:10", "siblings": {"TARS": {}}}
         app._local_json = lambda port, path, body=None, timeout=2.0: dict(full)
-        got = app.ChatApp(voice=None, tars=None).siblings_state()["CASE"]
+        chat = app.ChatApp(voice=None, tars=None)
+        chat.siblings_state()                       # asks in the background
+        import time as _t
+        for _ in range(50):
+            if chat._sibs.get("case"):
+                break
+            _t.sleep(0.02)
+        got = chat.siblings_state()["CASE"]
         for k in ("sensors", "photo", "systems", "wonders", "honesty", "idle_next"):
             self.assertEqual(got[k], full[k])
         self.assertNotIn("siblings", got)          # no loop back to TARS
+        app._local_json = lambda *a, **k: (_ for _ in ()).throw(OSError("slow"))
+        chat._sibs["case"] = (chat._sibs["case"][0] - 2, chat._sibs["case"][1])
+        self.assertEqual(chat.siblings_state()["CASE"]["humor"], full["humor"])   # a slow answer keeps the panel
 
     def test_his_camera_and_buttons_go_to_his_brain(self):
         self.assertEqual(app.sibling_port_by_name("CASE"), 47822)

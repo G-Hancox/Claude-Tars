@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.38.1 (2026-12-22)
+
+- CASE's panel no longer blinks. TARS's window used to ask CASE's brain for his details on
+  every refresh and gave up after 1.5 s; CASE's brain was often slower than that, because it
+  kept searching for a body he doesn't have yet. Now the window asks in the background and
+  keeps his last answer (for up to 30 s), and a robot with his body off only looks for it
+  every 10 s.
+- With his body off, a robot's mode, humor and honesty still show (from his brain).
+
 ## 0.38.0 (2026-12-22)
 
 - TARS and CASE can talk to each other in the Both chat. When one names the other in a reply
