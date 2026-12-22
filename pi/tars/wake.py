@@ -26,6 +26,8 @@ from collections import deque
 
 RATE = 16000
 CHUNK = RATE // 10          # 100 ms
+FINISH_GAP_S = 0.3      # after the wake word: this much quiet means "Hey TARS" is done
+KEEP_TALKING_S = 1.0    # still talking this long after it: it's the question, no "Yes?"
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.join(HERE, "wakeword", "hey_tars.onnx")
 
@@ -472,22 +474,43 @@ class WakeListener:
         np = self.np
         return np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
 
+    def _loud(self, pcm, floor):
+        return float(self.np.sqrt(self.np.mean(self._floats(pcm) ** 2))) > floor
+
+    def _let_finish(self, floor):
+        """Right after the wake word: he often hears "Hey TAR..." before the "-S" is out. Wait
+        for a short gap before answering, like a person who heard their name. Returns the
+        audio read meanwhile if G kept talking straight on ("Hey TARS, what time is it"), so
+        that's recorded as the question with no "Yes?"; None once there's a gap."""
+        read, gap, t = [], 0.0, 0.0
+        while t < KEEP_TALKING_S:
+            pcm = self._stream.read(CHUNK)
+            read.append(pcm)
+            t += CHUNK / RATE
+            gap = 0.0 if self._loud(pcm, floor) else gap + CHUNK / RATE
+            if gap >= FINISH_GAP_S:
+                return None
+        return read
+
     def _capture(self, start_timeout=5.0, end_silence=0.9, max_s=12.0, acknowledge=True):
         """Record until the speaker stops. Queues a WAV, or nothing if no one spoke."""
-        if self._beep and acknowledge:
+        floor = max(0.008, self._detector.noise_floor * 3)
+        lead = None
+        if acknowledge:
+            lead = self._let_finish(floor)
+        if self._beep and acknowledge and lead is None:
             self._beep()
             t0 = self._clock()
             while self._busy() and self._clock() - t0 < 5:   # let him finish answering
                 self._stream.read(CHUNK)
         self.capturing = True
         try:
-            floor = max(0.008, self._detector.noise_floor * 3)
-            chunks, started, silent, total = [], False, 0.0, 0.0
+            chunks, started, silent, total = list(lead or []), bool(lead), 0.0, 0.0
             pre = deque(maxlen=3)
             while total < max_s:
                 pcm = self._stream.read(CHUNK)
                 total += 0.1
-                loud = float(self.np.sqrt(self.np.mean(self._floats(pcm) ** 2))) > floor
+                loud = self._loud(pcm, floor)
                 if not started:
                     pre.append(pcm)
                     if loud:

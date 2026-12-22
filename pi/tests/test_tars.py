@@ -850,6 +850,27 @@ class WakeTests(unittest.TestCase):
         self.assertGreater(secs, 1.5)    # the command, not the wake phrase
         self.assertLess(secs, 4.0)       # stopped after the silence
 
+    def test_keeps_talking_after_the_wake_word_means_no_yes(self):
+        # "Hey TARS, what time is it" in one breath: the question is recorded, no "Yes?" first
+        import numpy as np
+        steady = np.concatenate([speechy(0.6, seed=7) + 0.05 * np.sin(np.arange(int(RATE * 0.6)) / 3)
+                                 for _ in range(5)]).astype(np.float32)
+        heard, beeps = self.run_listener([self.silence(1.0), steady, self.silence(2.0)])
+        self.assertEqual(beeps, [])
+        item = heard.wait_after(0, 0)
+        self.assertIsNotNone(item)
+        with wave.open(io.BytesIO(item[2])) as w:
+            self.assertGreater(w.getnframes() / w.getframerate(), 1.5)
+
+    def test_waits_for_the_end_of_the_word_before_answering(self):
+        # a gap after "Hey TARS" (as in the test above it) gets the "Yes?"; it isn't said
+        # until that gap has passed
+        import tars.wake as wk
+        self.assertGreaterEqual(wk.FINISH_GAP_S, 0.2)
+        heard, beeps = self.run_listener([self.silence(1.0), speechy(0.6), self.silence(0.6),
+                                          speechy(2.0, seed=5), self.silence(2.0)])
+        self.assertEqual(len(beeps), 1)
+
     def test_no_one_speaks_after_wake_means_nothing_queued(self):
         heard, beeps = self.run_listener([self.silence(1.0), speechy(0.6), self.silence(7.0)])
         self.assertEqual(len(beeps), 1)

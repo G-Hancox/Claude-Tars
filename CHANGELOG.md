@@ -16,6 +16,9 @@ window and his self-check.
 
 
 
+
+## 0.27.0 (2026-12-21)
+- "Hey TARS" feels more natural. He often recognizes "Hey TAR..." before the "-S" is out; now he waits for a short gap (0.3 s) before his "Yes?", so he doesn't answer over you. If you keep talking straight on ("Hey TARS, what time is it"), there's no "Yes?" at all: what you said is taken as the question.
 ## 0.26.2 (2026-12-21)
 - Chat window: the "PROCESSING / THINKING / COMPUTING" sign no longer hangs under his last answer for up to two minutes. A fast reply (his own mind, or a quick command) landed before the window ever saw him "thinking", so it never cleared.
 ## 0.26.1 (2026-12-21)
