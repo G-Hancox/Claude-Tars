@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.34.0 (2026-12-22)
+
+- Separate chats, like group chats on a phone: TARS, CASE, Both and Live tabs at the top of the
+  chat window. Each shows only its own conversation; the tab you're on is who you're talking
+  to (replaces the To buttons). Live is everything said out loud and the answers, with a Mic
+  button instead of a text box. A red count shows new messages in the other tabs. CASE and
+  Both only appear while CASE is on.
+
 ## 0.33.0 (2026-12-22)
 
 - TARS / CASE / Both buttons above the chat box (shown when CASE is on), so you don't have

@@ -83,6 +83,51 @@ def merged_day(day=None, siblings=None):
     return [(key, ln) for _, _, _, key, ln in rows]
 
 
+def threads(rows):
+    """Which chat each line belongs to, like group chats on a phone: "tars", "case" (just him),
+    "both" (said to both of them) or "live" (said out loud, and the answers to it). A message
+    to both is in both robots' transcripts: the second copy is "skip", so it shows once.
+    Replies go in the chat of the last thing said to that robot; idle moments and events stay
+    in his own."""
+    names = {r["name"]: k for k, r in tars_robot.ROBOTS.items()}
+    parsed = [parse(line) for _, line in rows]
+    out, last, seen = [], {}, []           # seen: (seconds, text, key, index) of typed messages
+    for i, ((key, _), it) in enumerate(zip(rows, parsed)):
+        if not it:
+            out.append(key)
+            continue
+        if it["who"] == "G":
+            if it["label"] == "voice":
+                t = "live"
+                last[key] = t
+            else:
+                secs = _secs(it["time"])
+                twin = next((j for (s_, tx, k, j) in seen
+                             if tx == it["text"] and k != key and abs(secs - s_) <= 3), None)
+                if twin is not None:          # the same words went to the other one too
+                    out[twin] = "both"
+                    for k in names.values():
+                        last[k] = "both"
+                    out.append("skip")
+                    continue
+                t = key
+                last[key] = t
+                seen = [x for x in seen if secs - x[0] <= 3] + [(secs, it["text"], key, i)]
+            out.append(t)
+        elif it["who"] in names and it["label"] not in ("idle moment", "overnight"):
+            out.append(last.get(key, key))
+        else:
+            if it["who"] == "PC":
+                last.pop(key, None)            # switched on, restarted: a fresh start
+            out.append(key)
+    return out
+
+
+def _secs(hms):
+    h, m, s = (int(x) for x in hms.split(":"))
+    return h * 3600 + m * 60 + s
+
+
 def addressed(text):
     """Who a typed message is for: [this robot], [a sibling], or both."""
     if SIBLINGS and TO_BOTH.match(text):
@@ -219,10 +264,13 @@ class ChatApp:
                 break
             time.sleep(0.4)
         out = []
+        tags = threads(rows)
         for n, (key, line) in enumerate(rows[after:], start=after + 1):
             item = parse(line)
-            if item and item["text"] not in ("…", "..."):
+            thread = tags[n - 1]
+            if item and item["text"] not in ("…", "...") and thread != "skip":
                 item["n"] = n
+                item["thread"] = thread
                 if key != tars_robot.KEY:
                     if item["who"] == "G":
                         item["to"] = tars_robot.ROBOTS[key]["name"]     # said to CASE

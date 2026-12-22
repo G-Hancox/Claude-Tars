@@ -123,3 +123,29 @@ class ToButtonTests(unittest.TestCase):
         self.chat.send("hi", to="tars")
         self.chat.send("CASE, you there?", to="tars")
         self.assertEqual((self.sent, self.here), ([47822], ["hi"]))
+
+
+class ThreadTests(unittest.TestCase):
+    """Separate chats, like group chats on a phone: TARS, CASE, Both, and Live (out loud)."""
+
+    def tag(self, rows):
+        return app.threads([(k, ln) for k, ln in rows])
+
+    def test_each_chat_keeps_its_own(self):
+        rows = [("tars", "10:00:01  G (chat): hi TARS"), ("tars", "10:00:03  TARS: Hello."),
+                ("case", "10:00:05  G (chat): hi CASE"), ("case", "10:00:06  CASE: Hi."),
+                ("tars", "10:00:10  G (chat): lights out"), ("case", "10:00:10  G (chat): lights out"),
+                ("tars", "10:00:12  TARS: Done."), ("case", "10:00:13  CASE: Okay."),
+                ("tars", "10:01:00  G (voice): what time is it"), ("tars", "10:01:02  TARS: Ten."),
+                ("tars", "10:05:00  TARS (idle moment): Chose nothing.")]
+        self.assertEqual(self.tag(rows), ["tars", "tars", "case", "case", "both", "skip",
+                                          "both", "both", "live", "live", "tars"])
+
+    def test_a_switch_on_starts_fresh(self):
+        rows = [("tars", "10:01:00  G (voice): hey"), ("tars", "10:02:00  PC: TARS switched on."),
+                ("tars", "10:02:05  TARS: Back online.")]
+        self.assertEqual(self.tag(rows), ["live", "tars", "tars"])
+
+    def test_same_words_later_are_not_both(self):
+        rows = [("tars", "10:00:01  G (chat): ok"), ("case", "10:05:00  G (chat): ok")]
+        self.assertEqual(self.tag(rows), ["tars", "case"])
