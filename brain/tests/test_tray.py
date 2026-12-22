@@ -90,6 +90,31 @@ class TrayTests(unittest.TestCase):
         self.t.shut_down(ask=lambda q: True)
         self.assertIn("shutdown", self.tars.calls)
 
+    def test_case_switches_on_and_off_and_is_remembered(self):
+        started, saved = [], []
+
+        class FakeBrain:
+            _stopping = False
+
+            def stop(self):
+                self._stopping = True
+        import tars_start
+        real = tars_start.load_settings
+        tars_start.load_settings = lambda: {"robots": saved[-1]["robots"] if saved else ["tars"]}
+        try:
+            self.assertFalse(self.t.robot_on("case"))
+            self.assertTrue(self.t.robot_on("tars"))
+            self.t.toggle_robot("case", start=lambda k: started.append(k) or FakeBrain(),
+                                save=saved.append)
+            self.assertEqual(started, ["case"])
+            self.assertTrue(self.t.robot_on("case"))
+            self.assertEqual(saved[-1], {"robots": ["tars", "case"]})
+            self.t.toggle_robot("case", save=saved.append)
+            self.assertFalse(self.t.robot_on("case"))
+            self.assertEqual(saved[-1], {"robots": ["tars"]})
+        finally:
+            tars_start.load_settings = real
+
     def test_reboot_asks_first(self):
         self.t.reboot_pi(ask=lambda q: False)
         self.assertNotIn("reboot", self.tars.calls)

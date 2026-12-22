@@ -19,6 +19,9 @@ window and his self-check.
 
 
 
+
+## 0.30.0 (2026-12-21)
+- Tray: a **Robots** menu. TARS is always on; **CASE** is a checkbox that starts or stops his own brain (his own folder and log, `.claude_case\brain.log`), remembered for next time, plus "Talk to CASE (chat window)". His Pi's address is `case_url` in settings.json (default `http://case.local:8080`); until his body exists, his brain just waits for it.
 ## 0.29.0 (2026-12-21)
 - CASE's character, ready for when he's built: his own personality (the quieter one: earnest, steady, practical, with dry understated humor, leaving the sarcasm to TARS), his own humor examples and humor-up lines, and his name in every prompt both minds read. His Claude gets its own folder (`brain/robots/case`, made at start) with a CLAUDE.md built from TARS's, so how the body and tools work never drifts apart. "CASE mode" puts him in character. His brain and chat window run on their own ports, so both robots can run at once.
 - Chat window: lines from either robot show as the robot, not as you.

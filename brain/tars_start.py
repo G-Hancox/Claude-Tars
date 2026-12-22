@@ -224,7 +224,10 @@ SETTINGS = {"open_chat_on_power_on": True,        # open the chat window when he
             # speech to text: "small.en" (default), "medium.en" more accurate, "base.en" fastest
             "whisper_model": "small.en",
             # nightly copy of his memory; blank: OneDrive\TARS backups
-            "backup_folder": ""}
+            "backup_folder": "",
+            # which robots' brains run (the tray's Robots menu): "tars", and "case" once he's built
+            "robots": ["tars"],
+            "case_url": "http://case.local:8080"}
 
 
 def load_settings():
@@ -420,6 +423,10 @@ def run_always(tray=True):
     def relaunch():
         # The tray icon runs from this process, so new code (new menu items) only shows if this
         # process starts over too. Start a fresh copy, then leave.
+        try:
+            state.stop_others()      # CASE's brain too: the fresh copy starts him again
+        except NameError:
+            pass
         start_brain_in_background()
         os._exit(0)
     brain = tars_tray.Brain(log, relaunch=relaunch)
@@ -428,6 +435,9 @@ def run_always(tray=True):
         return brain.run()
     from tars_client import Tars
     state = tars_tray.TrayState(Tars(idle=True), brain, DATA)
+    for key in load_settings().get("robots") or []:
+        if key != "tars" and key in __import__("tars_robot").ROBOTS:
+            state.toggle_robot(key)            # robots switched on last time come back on
     threading = __import__("threading")
     threading.Thread(target=brain.run, daemon=True).start()
     try:

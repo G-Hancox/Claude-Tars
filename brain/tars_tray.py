@@ -30,8 +30,11 @@ class Brain:
     """Keeps the voice program (tars_voice.py --always) running, and lets the tray restart or
     stop it."""
 
-    def __init__(self, log, popen=subprocess.Popen, sleep=time.sleep, on_exit=None, relaunch=None):
+    def __init__(self, log, popen=subprocess.Popen, sleep=time.sleep, on_exit=None, relaunch=None,
+                 robot="tars", url=None):
         self.log = log
+        self.robot = robot          # which robot this brain is for (tars_robot.py)
+        self.url = url              # his Pi, if not the default
         self.relaunch = relaunch    # after an update: start the whole thing (tray too) afresh
         self.popen = popen
         self.sleep = sleep
@@ -44,9 +47,12 @@ class Brain:
         runs = 0
         while not self._stopping and (max_runs is None or runs < max_runs):
             runs += 1
+            env = {**os.environ, "TARS_ROBOT": self.robot}
+            if self.url:
+                env["TARS_URL"] = self.url
             self.proc = self.popen([sys.executable, os.path.join(HERE, "tars_voice.py"), "--always"],
                                    cwd=HERE, stdout=self.log, stderr=subprocess.STDOUT,
-                                   creationflags=NO_WINDOW)
+                                   creationflags=NO_WINDOW, env=env)
             code = self.proc.wait()
             if self._stopping:
                 break
@@ -82,6 +88,19 @@ class Brain:
     def _kill(self):
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()
+
+
+def start_robot(key):
+    """Start another robot's brain in the background, logging to his own folder."""
+    import tars_robot
+    import tars_start
+    folder = os.path.join(os.path.expanduser("~"), tars_robot.ROBOTS[key]["folder"])
+    os.makedirs(folder, exist_ok=True)
+    log = open(os.path.join(folder, "brain.log"), "a", encoding="utf-8", buffering=1)
+    url = tars_start.load_settings().get(f"{key}_url") or None
+    b = Brain(log, robot=key, url=url)
+    threading.Thread(target=b.run, daemon=True).start()
+    return b
 
 
 def ensure_pystray(log):
@@ -321,6 +340,45 @@ class TrayState:
         if ask(f"Forget {name}'s voice and face? They'd have to be learned again."):
             self._brain({"name": "forget", "person": name, "what": "both"})
 
+    # -- which robots run --------------------------------------------------------------------
+    others = None                     # {"case": Brain}: brains besides TARS's, started from here
+
+    def robot_on(self, key):
+        if key == "tars":
+            return True               # his brain is the tray's own; it always runs
+        b = (self.others or {}).get(key)
+        return bool(b and not b._stopping)
+
+    def toggle_robot(self, key, start=None, save=None):
+        """Switch a second robot's brain on or off (CASE). Remembered for next time."""
+        import tars_start
+        self.others = self.others or {}
+        save = save or tars_start.save_settings
+        names = list(tars_start.load_settings().get("robots") or ["tars"])
+        if self.robot_on(key):
+            self.others.pop(key).stop()
+            names = [n for n in names if n != key]
+            self.message = f"{key.upper()}'s brain stopped"
+        else:
+            self.others[key] = (start or start_robot)(key)
+            names = names + [key] if key not in names else names
+            self.message = f"{key.upper()}'s brain started"
+        save({"robots": names})
+
+    def chat_with(self, key):
+        """A robot's own chat window (each has his own until they share one)."""
+        import tars_chat_app
+        import tars_robot
+        port = tars_robot.ROBOTS[key]["chat_port"]
+        if not tars_chat_app.serving(port):
+            self.message = f"{key.upper()}'s brain isn't answering yet"
+            return
+        tars_chat_app.open_window(port=port)
+
+    def stop_others(self):
+        for b in (self.others or {}).values():
+            b.stop()
+
     def gaming(self):
         import tars_gaming
         return tars_gaming.is_on()
@@ -396,6 +454,12 @@ def run_tray(pystray, state, brain):
         Item("Gaming mode (frees the graphics card)", act(state.toggle_gaming),
              checked=lambda item: state.gaming()),
         Item("People", Menu(lambda: people_items())),
+        Item("Robots", Menu(
+            Item("TARS (always on)", None, checked=lambda item: True, enabled=False),
+            Item("CASE", act(lambda: state.toggle_robot("case")),
+                 checked=lambda item: state.robot_on("case")),
+            Item("Talk to CASE (chat window)", act(lambda: state.chat_with("case")),
+                 enabled=lambda item: state.robot_on("case")))),
         Menu.SEPARATOR,
         Item("Update everything now (PC and TARS)", act(state.update_brain)),
         Item("Restart the PC brain", act(state.restart_brain)),
