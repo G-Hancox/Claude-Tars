@@ -600,6 +600,7 @@ class Voice:
             reply, _ = split_emotion(reply or "")
             if not reply or quiet(reply):
                 return None
+            self.wait_for_others()
             tars_transcript.write(tars_robot.NAME, reply, "pc")
             self.pass_on_group(reply)
             return reply
@@ -962,6 +963,7 @@ class Voice:
                 self.keep_listening()
             return reply, emotion
         print(f"TARS:   {reply}", flush=True)
+        self.wait_for_others()
         try:
             self.say_as("replies", reply, emotion)
         except TarsError:
@@ -972,6 +974,25 @@ class Voice:
             self.keep_listening()
         self.pass_on_group(reply)
         return reply, emotion
+
+    def wait_for_others(self, limit_s=45.0):
+        """In a shared chat (Both, Live), wait until the other robot has finished speaking
+        before he talks, so they never talk over each other. His body reports when its speaker
+        is done; a robot with no body yet is never "speaking"."""
+        if getattr(self, "chat", None) not in ("both", "live"):
+            return
+        import tars_chat_app as chat_app
+        others = [k for k in tars_robot.ROBOTS if k != tars_robot.KEY and chat_app.sibling_on(k)]
+        deadline = time.monotonic() + limit_s
+        for key in others:
+            while time.monotonic() < deadline:
+                try:
+                    if not chat_app._local_json(chat_app.sibling_port(key), "/api/speaking",
+                                                timeout=3).get("speaking"):
+                        break
+                except Exception:  # noqa: BLE001 - his brain's not answering: don't hold up
+                    break
+                time.sleep(0.4)
 
     def pass_on_group(self, reply):
         """In the group chat, a reply to the other robot (his name in it, or a question back

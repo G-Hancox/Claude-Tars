@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.40.0 (2026-12-22)
+
+- They take turns speaking. In the Both and Live chats, before a robot speaks he asks the
+  other robot's brain whether his speaker is still playing (`/api/speaking`, from the Pi's own
+  "speaker done" report) and waits until it's finished, for up to 45 s. A robot with no body
+  yet (CASE, for now) never counts as speaking, so nothing waits on him.
+
 ## 0.39.3 (2026-12-22)
 
 - Filler lines ("Working on it.", "One moment.") always show small in the chat window, from

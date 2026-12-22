@@ -112,7 +112,9 @@ only for himself. A name at the start ("CASE, ...") means only that robot answer
 Both chat they can also talk to each other: when one names the other (or answers him with a
 question), it goes to the other. On their own minds there's no limit: they go wherever the
 conversation takes them until one has nothing to add, or you press **Interrupt** (above the
-text box). Turns Claude answers are capped at 6 per conversation, to save your plan. Each has his own thinking bubble. Private chats
+text box). Turns Claude answers are capped at 6 per conversation, to save your plan. Each has his own thinking bubble. Before one speaks in Both or Live, he
+checks the other's body: if its speaker is still playing, he waits until it's done, so they
+never talk over each other. Private chats
 stay private: TARS never sees your CASE-only chat.
 
 ## Where it's all kept

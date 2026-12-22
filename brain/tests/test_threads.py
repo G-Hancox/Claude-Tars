@@ -206,3 +206,26 @@ class RoutingTests(unittest.TestCase):
             tars_local.needs_claude = real
         self.assertEqual(seen[0], "Fair enough, a draw it is.")
         self.assertFalse(real(seen[0]))
+
+
+class TakeTurnsTests(unittest.TestCase):
+    def test_waits_until_the_other_has_finished_speaking(self):
+        import tars_chat_app as app
+        import tars_voice
+        answers = [True, True, False]
+        asked = []
+        real = (app.sibling_on, app._local_json, tars_voice.time.sleep)
+        app.sibling_on = lambda key: True
+        app._local_json = lambda port, path, body=None, timeout=2.0: asked.append(path) or {"speaking": answers.pop(0)}
+        tars_voice.time.sleep = lambda s: None
+        try:
+            v = tars_voice.Voice.__new__(tars_voice.Voice)
+            v.chat = "both"
+            v.wait_for_others()
+            self.assertEqual(asked, ["/api/speaking"] * 3)
+            asked.clear()
+            v.chat = "tars"                        # his own chat: no waiting
+            v.wait_for_others()
+            self.assertEqual(asked, [])
+        finally:
+            app.sibling_on, app._local_json, tars_voice.time.sleep = real

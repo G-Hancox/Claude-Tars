@@ -214,6 +214,15 @@ class ChatApp:
                               "honesty": persona.get("honesty")})
         self.state, self.state_at = s, self.clock()
 
+    def speaking(self):
+        """Is his speaker still playing? The other robot asks before he speaks, so they take
+        turns. No body (or no answer): not speaking."""
+        try:
+            st = self.tars.status()
+        except Exception:  # noqa: BLE001
+            return False
+        return bool((st.get("speaker") or {}).get("speaking"))
+
     def siblings_state(self):
         """The other robots' panels. Asked in the background and kept, so a slow answer from
         his brain never blanks his panel: it only shows him off after SIBLING_STALE_S."""
@@ -570,6 +579,8 @@ def make_server(app, port=PORT, host="127.0.0.1"):
             if url.path == "/api/state":
                 app.seen()
                 return self._send(200, app.status())
+            if url.path == "/api/speaking":
+                return self._send(200, {"speaking": app.speaking()})
             if url.path == "/api/open":
                 return self._send(200, {"open": app.is_open()})
             if url.path == "/api/log":
