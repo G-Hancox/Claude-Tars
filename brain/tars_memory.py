@@ -12,11 +12,12 @@ import datetime
 import json
 import datetime as dt
 import os
+import tars_robot  # noqa: E402
 import shutil
 import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FOLDER = os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
+FOLDER = tars_robot.DATA
 PATH = os.environ.get("TARS_MEMORY_FILE", os.path.join(FOLDER, "memory.md"))
 DIARY = os.environ.get("TARS_DIARY_FILE", os.path.join(FOLDER, "diary.md"))
 OLD_PATH = os.path.join(HERE, "memory.md")   # where the notebook used to live

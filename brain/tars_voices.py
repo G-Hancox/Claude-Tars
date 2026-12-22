@@ -7,6 +7,7 @@ and the one for replies that don't pick. Kept in %USERPROFILE%\\.claude_tars\\vo
 
 import json
 import os
+import tars_robot  # noqa: E402
 import threading
 
 MOODS = ("neutral", "joy", "curiosity", "surprise", "fear", "sadness", "anger", "love")
@@ -21,7 +22,7 @@ PARTS = {"fillers": "his filler lines while he thinks",
          "replies": "replies that don't pick a mood themselves",
          "wake": 'his "Yes?" / "You called?" after "Hey TARS" (kept on the body)'}
 FILE = os.environ.get("TARS_VOICES_FILE", os.path.join(
-    os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars")), "voices.json"))
+    tars_robot.DATA, "voices.json"))
 _lock = threading.Lock()
 
 

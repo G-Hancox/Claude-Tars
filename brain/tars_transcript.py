@@ -8,11 +8,12 @@ brain collects them here, with what happens only on the PC (his nightly tidy, po
 """
 import datetime as dt
 import os
+import tars_robot  # noqa: E402
 import re
 import threading
 import time
 
-FOLDER = os.path.join(os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars")),
+FOLDER = os.path.join(tars_robot.DATA,
                       "transcripts")
 _lock = threading.Lock()
 LABELS = {"said": "", "screen": " (screen)", "voice": " (voice)", "phone": " (phone page)", "chat": " (chat)",

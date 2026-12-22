@@ -12,6 +12,7 @@ he starts.
 import copy
 import json
 import os
+import tars_robot  # noqa: E402
 import random
 import threading
 import time
@@ -44,7 +45,7 @@ LINES = {
 KINDS = ("wait", "wait_dry", "long", "look", "web", "move")
 MAX_LINE = 60
 FILE = os.environ.get("TARS_FILLERS_FILE", os.path.join(
-    os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars")), "fillers.json"))
+    tars_robot.DATA, "fillers.json"))
 _lock = threading.Lock()
 
 

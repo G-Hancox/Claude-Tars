@@ -13,11 +13,12 @@ import datetime as dt
 import io
 import json
 import os
+import tars_robot  # noqa: E402
 import threading
 import time
 import urllib.request
 
-DATA = os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
+DATA = tars_robot.SHARED
 FILE = os.environ.get("TARS_PEOPLE_FILE", os.path.join(DATA, "people.json"))
 MODELS = os.path.join(DATA, "models")
 

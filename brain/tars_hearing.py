@@ -10,10 +10,11 @@
 """
 import json
 import os
+import tars_robot  # noqa: E402
 import re
 
 FILE = os.environ.get("TARS_HEARING_FILE",
-                      os.path.join(os.path.expanduser("~"), ".claude_tars", "hearing.json"))
+                      tars_robot.shared("hearing.json"))
 DEFAULT_MODEL = "small.en"
 BASE_WORDS = ["Hey TARS", "TARS", "G", "Claude", "Gemma", "humor", "honesty", "percent",
               "PETG", "Cura", "3D printer", "servo", "Raspberry Pi", "diagnose"]

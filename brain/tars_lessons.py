@@ -15,10 +15,11 @@ short (MAX lessons) so it's cheap to read every time.
 import datetime as dt
 import json
 import os
+import tars_robot  # noqa: E402
 import re
 import threading
 
-FOLDER = os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
+FOLDER = tars_robot.DATA
 PATH = os.environ.get("TARS_LESSONS_FILE", os.path.join(FOLDER, "lessons.md"))
 STATE = os.path.join(FOLDER, "lessons-state.json")
 MAX = 20                  # lessons kept; the nightly review merges and trims to this

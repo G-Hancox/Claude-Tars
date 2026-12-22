@@ -5,11 +5,12 @@ Every 30 seconds while his body's on, the new lines are fetched (GET /log) and a
 When the Pi program restarts its line numbers start again, and that's noted in the file.
 """
 import os
+import tars_robot  # noqa: E402
 import time
 
 from tars_client import TarsError
 
-DATA = os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
+DATA = tars_robot.DATA
 EVERY_S = 30
 MAX_BYTES = 5 * 1024 * 1024
 

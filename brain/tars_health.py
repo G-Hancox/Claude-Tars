@@ -6,11 +6,12 @@ and the alerts that make him speak up when something stops working.
 import datetime as dt
 import json
 import os
+import tars_robot  # noqa: E402
 import shutil
 import time
 
 OK, PROBLEM, NOT_FITTED, OFF = "ok", "problem", "not fitted", "off"
-DATA = os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
+DATA = tars_robot.SHARED
 CLAUDE_STATUS = os.path.join(DATA, "claude-status.json")
 
 

@@ -17,6 +17,9 @@ window and his self-check.
 
 
 
+
+## 0.28.0 (2026-12-21)
+- Groundwork for CASE: the PC brain now knows which robot it's running for (`tars_robot.py`, `TARS_ROBOT=case`). Each robot keeps his own notebook, diary, lessons, wondering list, voices, idle moments, transcripts, usage and training examples in his own folder (`.claude_case` for CASE); the PC's shared things (gaming mode, hearing fixes, the people they know, sound effects, Claude's status, PC settings) stay in `.claude_tars`. Nothing moves or changes for TARS.
 ## 0.27.0 (2026-12-21)
 - "Hey TARS" feels more natural. He often recognizes "Hey TAR..." before the "-S" is out; now he waits for a short gap (0.3 s) before his "Yes?", so he doesn't answer over you. If you keep talking straight on ("Hey TARS, what time is it"), there's no "Yes?" at all: what you said is taken as the question.
 ## 0.26.2 (2026-12-21)

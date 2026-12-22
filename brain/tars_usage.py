@@ -3,10 +3,11 @@ chat window's TODAY line. Kept by day in .claude_tars\\usage.json (the last 60 d
 import datetime as dt
 import json
 import os
+import tars_robot  # noqa: E402
 import threading
 
 FILE = os.environ.get("TARS_USAGE_FILE",
-                      os.path.join(os.path.expanduser("~"), ".claude_tars", "usage.json"))
+                      tars_robot.path("usage.json"))
 KEEP_DAYS = 60
 _lock = threading.Lock()
 

@@ -21,6 +21,7 @@ no-auto-update in %USERPROFILE%\\.claude_tars.
 import io
 import json
 import os
+import tars_robot  # noqa: E402
 import shutil
 import subprocess
 import sys
@@ -31,7 +32,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                       # the folder the ZIP was extracted into
-DATA = os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
+DATA = tars_robot.SHARED
 REPO = "G-Hancox/Claude-Tars"
 LATEST_URL = f"https://api.github.com/repos/{REPO}/commits/main"
 ZIP_URL = f"https://github.com/{REPO}/archive/{{sha}}.zip"

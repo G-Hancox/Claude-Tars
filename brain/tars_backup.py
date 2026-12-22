@@ -12,9 +12,10 @@ settings.json), once a day after 3 AM, the last 14 kept. To restore, unzip into
 import datetime as dt
 import json
 import os
+import tars_robot  # noqa: E402
 import zipfile
 
-DATA = os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
+DATA = tars_robot.SHARED
 KEEP = 14
 FILES = ("memory.md", "diary.md", "lessons.md", "wonders.json", "looks.json", "fillers.json",
          "voices.json", "hearing.json", "idle.json", "idle-log.txt", "settings.json",

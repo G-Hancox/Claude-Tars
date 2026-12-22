@@ -13,10 +13,11 @@ Plain numpy; nothing to install.
 import datetime as dt
 import json
 import os
+import tars_robot  # noqa: E402
 
 import numpy as np
 
-FOLDER = os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
+FOLDER = tars_robot.DATA
 STATE = os.path.join(FOLDER, "wake-learn.json")
 MIN_YES, MIN_NO = 15, 30
 KS = (0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3)

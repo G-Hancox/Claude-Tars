@@ -9,10 +9,11 @@ mode" / "normal mode") or the chat window's button, and remembered across restar
 import datetime as dt
 import json
 import os
+import tars_robot  # noqa: E402
 import urllib.request
 
 FILE = os.environ.get("TARS_GAMING_FILE",
-                      os.path.join(os.path.expanduser("~"), ".claude_tars", "gaming.json"))
+                      tars_robot.shared("gaming.json"))
 ON_LINE = "Gaming mode. My own mind is off your graphics card, and Claude's covering. Good hunting."
 OFF_LINE = "Normal mode. My own mind is back on duty."
 

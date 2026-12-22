@@ -8,11 +8,12 @@ converted here first).
 
 import io
 import os
+import tars_robot  # noqa: E402
 import re
 import wave
 
 FOLDER = os.environ.get("TARS_SOUNDS_DIR", os.path.join(
-    os.environ.get("TARS_DATA_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars")), "sounds"))
+    tars_robot.SHARED, "sounds"))
 KINDS = (".wav", ".mp3", ".ogg", ".flac", ".m4a", ".aac", ".opus")
 MAX_SECONDS = 60          # sound effects, not albums
 

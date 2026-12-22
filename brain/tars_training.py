@@ -14,9 +14,10 @@ month, and nowhere else. Setting "save_training": false in settings.json stops i
 import datetime as dt
 import json
 import os
+import tars_robot  # noqa: E402
 
 FOLDER = os.environ.get("TARS_TRAINING_DIR",
-                        os.path.join(os.path.expanduser("~"), ".claude_tars", "training"))
+                        tars_robot.path("training"))
 MAX_BYTES = 50 * 1024 * 1024      # stop saving past 50 MB in all (years of talk)
 READY_AT = 300                    # usable examples before training is worth trying
 

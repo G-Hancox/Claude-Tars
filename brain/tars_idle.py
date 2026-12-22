@@ -14,6 +14,7 @@ Try one right now, whatever the settings say:  python tars_voice.py --idle-now
 import datetime as dt
 import json
 import os
+import tars_robot  # noqa: E402
 import random
 import re
 import subprocess
@@ -23,7 +24,7 @@ import tars_wonder
 import tars_settings
 from tars_client import TarsError
 
-FOLDER = os.environ.get("TARS_IDLE_DIR", os.path.join(os.path.expanduser("~"), ".claude_tars"))
+FOLDER = os.environ.get("TARS_IDLE_DIR", tars_robot.DATA)
 DEFAULTS = {
     "enabled": True,          # on from the start: TARS decides for himself
     "min_minutes": 45,        # each wait is picked at random between these two
