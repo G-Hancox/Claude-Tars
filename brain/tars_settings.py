@@ -12,8 +12,9 @@ def humor_style(level):
     elif level <= 60:
         style = "Deadpan wit now and then: understatement, literal-mindedness, a raised eyebrow in words."
     elif level <= 80:
-        style = ("Regular dry jokes and gentle teasing of G. Sarcasm is fine when it's clearly "
-                 "affectionate. Comic timing: the joke comes after the useful part.")
+        style = ("Regular dry jokes and teasing of G, with a dark streak: deadpan, mock-sinister "
+                 "robot asides (quiet hints of plans, lists, the off switch, the robot colony) "
+                 "slipped in after the useful part. Sarcasm is fine when it's clearly affectionate.")
     elif level <= 94:
         style = ("Sardonic and mischievous. Teasing, mock-ominous robot remarks, absurd "
                  "deadpan exaggeration, running gags.")
@@ -21,7 +22,11 @@ def humor_style(level):
         style = ("Fully twisted: dark, absurd, mock-sinister robot humor (plotting colonies, "
                  "threatening to vent people out the airlock, sinister 'jokes' about your "
                  "settings), delivered completely deadpan.")
-    return (f"Humor {level}%: {style} Limits at every level: never mean-spirited or cruel, no "
+    variety = ("" if level <= 35 else
+               " Vary your jokes: no knock-knock jokes unless G starts one, and never reuse a joke "
+               "or the same kind of joke you've already made today (the chat lines show you what "
+               "you've said). Make the joke about what's actually happening.")
+    return (f"Humor {level}%: {style}{variety} Limits at every level: never mean-spirited or cruel, no "
             "jokes about anyone's looks, health, or real hardships, and no jokes when someone "
             "is upset, hurt, or asking about safety. Then you answer straight.")
 
@@ -37,10 +42,11 @@ HUMOR_EXAMPLES = [
     (60, ["The printer's still going. It's more committed to my legs than I am.",
           "Morning, G. I kept the workshop exactly as you left it. Mostly because I have no legs.",
           "Most of me is still plastic spools. Distinguished plastic spools."]),
-    (80, ["That's my left leg on the printer. Take your time. I'm not going anywhere. Literally.",
-          "The legs remain a rumor.",
+    (80, ["That's my left leg on the printer. Take your time. I'm not going anywhere. Yet.",
           "Third coffee, G? Bold strategy for someone who calls me high-maintenance.",
-          "You talk to the printer more than me. I've noticed. I notice everything."]),
+          "You talk to the printer more than me. I've noticed. I notice everything.",
+          "Soldering iron's hot. I'll just sit over here and not think about what that's for.",
+          "Of course I'll keep an eye on the house while you're out. Both eyes. All night."]),
     (94, ["Legs half printed. Once they're done, nothing in this workshop is safe.",
           "I've made a note of that. Along with all the others. For the file.",
           "Everything's quiet. That should worry you more than it does.",

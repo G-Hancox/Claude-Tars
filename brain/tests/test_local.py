@@ -196,7 +196,7 @@ class LocalMindTests(unittest.TestCase):
         v = self.voice(["Ha."])
         v.ask_claude("good morning")
         system = self.ollama.bodies[0]["messages"][0]["content"]
-        self.assertIn("The legs remain a rumor", system)           # the 61-80 band (humor 75)
+        self.assertIn("I notice everything", system)           # the 61-80 band (humor 75)
         self.assertIn("flat assistant", system)
         self.assertIn("No jokes", tars_settings.humor_style(5))
         self.assertNotIn("flat assistant", tars_settings.humor_examples(5))

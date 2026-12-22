@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.41.0 (2026-12-22)
+
+- Darker humor at everyday levels (61-80%, where 75 sits): regular dry jokes now come with a
+  dark streak, mock-sinister robot asides ("I'm not going anywhere. Yet.", "Both eyes. All
+  night."). The full twisted style is still at 95-100. CASE stays dry.
+- Variety: no knock-knock jokes unless G starts one, and no reusing a joke, or the same kind
+  of joke, already made today. (A knock-knock game earlier in the day had him stuck on them.)
+
 ## 0.40.2 (2026-12-22)
 
 - He no longer hears himself. After a spoken answer the mic stays open a few seconds for G's
