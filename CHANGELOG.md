@@ -20,6 +20,9 @@ window and his self-check.
 
 
 
+
+## 0.31.0 (2026-12-21)
+- **TARS and CASE in one chat window.** While CASE's brain runs, TARS's window shows both: one conversation in time order, CASE's lines in teal, and a CASE panel in the side bar (state, mode, mind, today's count, humor). Start a message with "CASE," to talk to him, or "You two" for both; anything else goes to TARS. Your lines to CASE are marked "YOU → CASE". CASE's own window stays his alone.
 ## 0.30.0 (2026-12-21)
 - Tray: a **Robots** menu. TARS is always on; **CASE** is a checkbox that starts or stops his own brain (his own folder and log, `.claude_case\brain.log`), remembered for next time, plus "Talk to CASE (chat window)". His Pi's address is `case_url` in settings.json (default `http://case.local:8080`); until his body exists, his brain just waits for it.
 ## 0.29.0 (2026-12-21)

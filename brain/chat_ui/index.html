@@ -88,6 +88,7 @@ font:14px var(--sans);padding:11px 14px;outline:none}
 .err{font:12px var(--mono);color:#ff8a80;padding:0 16px 8px}
 button:disabled{opacity:.4;cursor:default}
 @media (max-width:820px){.app{grid-template-columns:1fr;height:auto}.side{display:none}.main{height:calc(100vh - 28px)}}
+.msg.t.case{background:rgba(95,179,201,.08);border-color:rgba(95,179,201,.35);border-left:3px solid #5fb3c9}.msg.t.case small{color:#5fb3c9}
 </style>
 </head>
 <body>
@@ -114,6 +115,16 @@ button:disabled{opacity:.4;cursor:default}
         <dt>TILT</dt><dd id="tilt">—</dd>
         <dt>IDLE NEXT</dt><dd id="idle">—</dd>
       </dl>
+    </div>
+    <div class="frame tele" id="casebox" hidden>
+      <div class="label">CASE <span id="casestate" style="float:right"></span></div>
+      <dl>
+        <dt>MODE</dt><dd id="casemode">—</dd>
+        <dt>MIND</dt><dd id="casemind">—</dd>
+        <dt>TODAY</dt><dd id="caseusage">—</dd>
+        <dt>HUMOR</dt><dd><span id="casehumor">—</span><div class="bar"><b id="casehumorbar" style="width:0;background:#5fb3c9"></b></div></dd>
+      </dl>
+      <div style="font-size:11px;opacity:.7;margin-top:6px">Start a message with “CASE,” to talk to him, or “You two” for both.</div>
     </div>
     <div class="frame tele" id="wonderbox">
       <div class="label">Wondering</div>
@@ -186,7 +197,7 @@ function add(it){
   else if(BOT(it.who)&&it.text.length<=40&&!it.label&&/^(?:[A-Z][^.!?]{0,30}[.!?]|\.\.\.)$/.test(it.text)&&st.thinking){
     d=el("div","fill",it.text)}
   else{const mine=!BOT(it.who);d=el("div","msg "+(mine?"g":"t")+(it.who==="CASE"?" case":""));
-    const s=el("small",null,(mine?"YOU":it.who)+" · "+fmt(it.time));
+    const s=el("small",null,(mine?"YOU":it.who)+(mine&&it.to?" → "+it.to:"")+" · "+fmt(it.time));
     const v=VIA[it.label]??it.label; if(v)s.append(el("span","via"," · "+v.toUpperCase()));
     const txt=document.createTextNode(it.text); d.append(s,txt);
     if(mine&&it.label==="voice"){const b=el("button","fixbtn","FIX");b.title="Heard wrong? Correct it, and he learns the words";
@@ -245,6 +256,13 @@ async function state(){
   const u=st.usage; $("usage").textContent=!u||u.saved_pct==null?"—":u.local+" OWN · "+u.claude+" CLAUDE";
   $("usage").title=!u||u.saved_pct==null?"Nothing yet today":u.saved_pct+"% of today's answers and idle moments were free (his own mind)";
   $("thinkword").textContent=mi.busy&&who?"PROCESSING · "+who:"PROCESSING";
+  const cs=(st.siblings||{}).CASE; $("casebox").hidden=!cs;
+  $("text").placeholder=cs?"Talk to TARS · start with “CASE,” for CASE · “You two” for both":"Talk to TARS";
+  if(cs){$("casestate").textContent=cs.brain===false?"BRAIN OFF":!cs.online?"BODY OFF":cs.asleep?"ASLEEP":cs.thinking?"THINKING":"AWAKE";
+    $("casemode").textContent=cs.mode?(cs.mode==="tars"?"CASE":cs.mode.toUpperCase()):"—";
+    const cm=cs.mind||{}; $("casemind").textContent=cm.gaming?"CLAUDE · gaming mode":cm.who==="local"?"OWN MIND"+(cm.model?" · "+cm.model:""):cm.who==="claude"?"CLAUDE":"—";
+    const cu=cs.usage; $("caseusage").textContent=!cu||cu.saved_pct==null?"—":cu.local+" OWN · "+cu.claude+" CLAUDE";
+    pct("casehumor",cs.humor);}
   const se=st.sensors;
   $("floor").textContent=!se?"not fitted":se.edge?"EDGE · "+mm(se.floor_mm):mm(se.floor_mm);
   $("ahead").textContent=!se?"not fitted":mm(se.ahead_mm);

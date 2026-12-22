@@ -57,6 +57,13 @@ DATA = _override or os.path.join(_HOME, ROBOTS[KEY]["folder"])
 SHARED = _override or os.path.join(_HOME, ROBOTS["tars"]["folder"])
 
 
+def folder_of(key):
+    """Another robot's own folder (his transcript, for the shared chat window)."""
+    if key == KEY:
+        return DATA
+    return os.path.join(os.environ.get("TARS_SIBLINGS_HOME") or _HOME, ROBOTS[key]["folder"])
+
+
 def path(*parts):
     """A file of this robot's own."""
     return os.path.join(DATA, *parts)

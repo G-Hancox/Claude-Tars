@@ -46,6 +46,63 @@ def read_day(day=None):
         return []
 
 
+# ---- both robots in one window ---------------------------------------------------------------
+# TARS's window shows any other robot whose brain is running too (CASE): his lines join the same
+# conversation, labelled, and his telemetry sits beside TARS's. CASE's own window stays his alone.
+SIBLINGS = [k for k in tars_robot.ROBOTS if k != tars_robot.KEY] if tars_robot.KEY == "tars" else []
+TO_SIBLING = {k: re.compile(rf"^\s*(?:hey\s+|ok\s+|okay\s+)?{k}\b", re.I) for k in SIBLINGS}
+TO_BOTH = re.compile(r"^\s*(?:hey\s+)?(?:you two|both of you|guys|y'?all|everyone|"
+                     r"tars and case|case and tars)\b", re.I)
+
+
+def sibling_port(key):
+    return tars_robot.ROBOTS[key]["chat_port"]
+
+
+def sibling_on(key):
+    return serving(sibling_port(key))
+
+
+def sibling_lines(key, day=None):
+    p = os.path.join(tars_robot.folder_of(key), "transcripts",
+                     f"{(day or dt.date.today()).isoformat()}.txt")
+    try:
+        with open(p, encoding="utf-8") as f:
+            return f.read().splitlines()
+    except OSError:
+        return []
+
+
+def merged_day(day=None, siblings=None):
+    """Today's lines from this robot and his running siblings, in time order, each tagged with
+    whose transcript it came from."""
+    rows = [(ln[:8], 0, i, tars_robot.KEY, ln) for i, ln in enumerate(read_day(day))]
+    for o, key in enumerate(siblings if siblings is not None else SIBLINGS, start=1):
+        rows += [(ln[:8], o, i, key, ln) for i, ln in enumerate(sibling_lines(key, day))]
+    rows.sort(key=lambda r: (r[0], r[1], r[2]))   # by time; ties keep each file's own order
+    return [(key, ln) for _, _, _, key, ln in rows]
+
+
+def addressed(text):
+    """Who a typed message is for: [this robot], [a sibling], or both."""
+    if SIBLINGS and TO_BOTH.match(text):
+        return [tars_robot.KEY] + SIBLINGS
+    for key, rx in TO_SIBLING.items():
+        if rx.match(text):
+            return [key]
+    return [tars_robot.KEY]
+
+
+def _local_json(port, path, body=None, timeout=2.0):
+    import urllib.request
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}",
+                                 data=None if body is None else json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"},
+                                 method="GET" if body is None else "POST")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
 class ChatApp:
     """Everything the page can ask for. `voice` is the brain's tars_voice.Voice; `tars` a
     client that marks its calls as idle, so watching him isn't "using" him."""
@@ -68,6 +125,7 @@ class ChatApp:
                 self._refresh()
             s = dict(self.state)
         s["thinking"] = bool(getattr(self.voice, "thinking", False))
+        s["siblings"] = self.siblings_state()
         try:
             import tars_usage
             s["usage"] = tars_usage.today()
@@ -112,6 +170,20 @@ class ChatApp:
                 s = {"online": False, "url": self.tars.url}
         self.state, self.state_at = s, self.clock()
 
+    def siblings_state(self):
+        out = {}
+        for key in SIBLINGS:
+            name = tars_robot.ROBOTS[key]["name"]
+            if not sibling_on(key):
+                continue
+            try:
+                st = _local_json(sibling_port(key), "/api/state", timeout=1.5)
+                out[name] = {k: st.get(k) for k in ("online", "asleep", "brain", "mode", "humor",
+                                                    "honesty", "mind", "thinking", "usage")}
+            except Exception:  # noqa: BLE001 - his brain's busy or just stopped
+                out[name] = {"online": False}
+        return out
+
     def seen(self):
         self.last_seen = self.clock()
 
@@ -125,18 +197,28 @@ class ChatApp:
         if day and day != today:
             after = 0                       # midnight passed: start the new day's page
         deadline = self.clock() + wait
+        sibs = [k for k in SIBLINGS if self.sibling_shown(k)]
         while True:
-            lines = read_day()
-            if len(lines) > after or self.clock() >= deadline:
+            rows = merged_day(siblings=sibs) if sibs else [(tars_robot.KEY, ln) for ln in read_day()]
+            if len(rows) > after or self.clock() >= deadline:
                 break
             time.sleep(0.4)
         out = []
-        for n, line in enumerate(lines[after:], start=after + 1):
+        for n, (key, line) in enumerate(rows[after:], start=after + 1):
             item = parse(line)
             if item and item["text"] not in ("…", "..."):
                 item["n"] = n
+                if key != tars_robot.KEY:
+                    if item["who"] == "G":
+                        item["to"] = tars_robot.ROBOTS[key]["name"]     # said to CASE
+                    elif item["who"] == "PC":
+                        item["text"] = f"{tars_robot.ROBOTS[key]['name']}: {item['text']}"
                 out.append(item)
-        return {"day": today, "total": len(lines), "items": out}
+        return {"day": today, "total": len(rows), "items": out}
+
+    def sibling_shown(self, key):
+        """His lines join the window while his brain runs, and for the rest of the day after."""
+        return sibling_on(key) or bool(sibling_lines(key))
 
     def fix(self, heard, meant, ask=False):
         """G corrected something he said that was heard wrong."""
@@ -157,6 +239,21 @@ class ChatApp:
         text = " ".join(str(text or "").split())[:MAX_TEXT]
         if not text:
             return {"ok": False, "error": "Type something first."}
+        to = addressed(text)
+        others = [k for k in to if k != tars_robot.KEY]
+        for key in others:                         # "CASE, ..." goes to CASE's own brain
+            if not sibling_on(key):
+                return {"ok": False, "error": f"{tars_robot.ROBOTS[key]['name']}'s brain isn't running "
+                                              "(tray: Robots)."}
+            try:
+                _local_json(sibling_port(key), "/api/send", {"text": text})
+            except Exception as e:  # noqa: BLE001
+                return {"ok": False, "error": f"Couldn't reach {key.upper()}: {e}"}
+        if tars_robot.KEY not in to:
+            return {"ok": True, "via": others[0]}
+        return self._send_here(text)
+
+    def _send_here(self, text):
         if self.status(max_age=3)["online"]:      # recent enough; no extra round trip per message
             for _ in range(3):                    # ride out a Wi-Fi blip before giving up on him
                 try:
