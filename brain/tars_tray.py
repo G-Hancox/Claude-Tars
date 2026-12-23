@@ -432,7 +432,7 @@ class TrayState:
         with open(bat, "w", encoding="ascii", errors="replace", newline="") as f:   # exactly \r\n
             f.write("@echo off\r\n"
                     f"title {title}\r\n"
-                    f'wsl.exe -d "{distro}" -e bash "{lin}" {" ".join(args)}\r\n'
+                    f'wsl.exe -d {distro} -e bash "{lin}" {" ".join(args)}\r\n'
                     "echo.\r\necho Finished. You can close this window.\r\n")
         subprocess.Popen(["cmd.exe", "/c", "start", "", "cmd.exe", "/k", bat])
         self.message = f"{title.lower()} started in its own window"

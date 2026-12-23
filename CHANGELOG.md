@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.45.5 (2026-12-23)
+- Voice training buttons in the tray: the distro name is no longer in quotes (wsl.exe read the quotes as part of the name, so it said "no distribution").
+
 ## 0.45.4 (2026-12-23)
 - Voice training setup shows download progress for the big PyTorch install instead of sitting silent.
 
