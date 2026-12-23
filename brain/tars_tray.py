@@ -385,6 +385,31 @@ class TrayState:
         webbrowser.open(tars_chat_app.url(tars_chat_app.PORT) + f"voice?robot={robot}")
         self.message = "voice training page opened"
 
+    def voice_job(self, script, *args):
+        """Run a voice-training script (brain\\voice_train) in WSL, in its own console window so
+        G can watch it and close it to stop."""
+        import shutil
+        import subprocess
+        if os.name != "nt" or not shutil.which("wsl.exe"):
+            self.message = "voice training needs WSL: in PowerShell (as admin) run  wsl --install  and restart"
+            return
+        try:
+            distros = subprocess.run(["wsl.exe", "-l", "-q"], capture_output=True, timeout=20).stdout
+            if not distros.replace(b"\x00", b"").strip():
+                self.message = "WSL has no Linux yet: in PowerShell (as admin) run  wsl --install  and restart"
+                return
+            win = os.path.join(HERE, "voice_train", script)
+            lin = subprocess.run(["wsl.exe", "wslpath", "-a", win], capture_output=True, text=True,
+                                 timeout=20).stdout.strip()
+        except Exception as e:  # noqa: BLE001
+            self.message = f"couldn't start WSL: {e}"
+            return
+        cmd = f"bash '{lin}' {' '.join(args)}; echo; read -p 'Press Enter to close this window. '"
+        title = {"setup.sh": "Voice training setup", "train.sh": "Voice training",
+                 "export.sh": "Making the voice"}[script]
+        subprocess.Popen(["cmd.exe", "/c", "start", title, "wsl.exe", "-e", "bash", "-lc", cmd])
+        self.message = f"{title.lower()} started in its own window"
+
     def stop_others(self):
         for b in (self.others or {}).values():
             b.stop()
@@ -472,8 +497,14 @@ def run_tray(pystray, state, brain):
                  enabled=lambda item: state.robot_on("case")),
             Menu.SEPARATOR,
             Item("Voice training", Menu(
-                Item("CASE's voice...", act(lambda: state.voice_training("case"))),
-                Item("TARS's voice (retrain)...", act(lambda: state.voice_training("tars"))))))),
+                Item("CASE's clips (drop, review, export)...", act(lambda: state.voice_training("case"))),
+                Item("TARS's clips (to retrain him)...", act(lambda: state.voice_training("tars"))),
+                Menu.SEPARATOR,
+                Item("Set up voice training (one time)...", act(lambda: state.voice_job("setup.sh"))),
+                Item("Train CASE's voice (overnight)...", act(lambda: state.voice_job("train.sh", "case"))),
+                Item("Make CASE's voice from training so far", act(lambda: state.voice_job("export.sh", "case"))),
+                Item("Train TARS's voice (overnight)...", act(lambda: state.voice_job("train.sh", "tars"))),
+                Item("Make TARS's voice from training so far", act(lambda: state.voice_job("export.sh", "tars"))))))),
         Menu.SEPARATOR,
         Item("Update everything now (PC and TARS)", act(state.update_brain)),
         Item("Restart the PC brain", act(state.restart_brain)),

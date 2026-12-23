@@ -1,0 +1,42 @@
+#!/bin/bash
+# Train (fine-tune) a robot's voice on the clips exported from the voice page.
+#   train.sh case [epochs]      (tray: Robots -> Voice training -> "Train CASE's voice")
+# Overnight on the graphics card. Close the window to stop; "Export" makes a voice from the
+# newest checkpoint any time, and a new Train picks up where this one stopped.
+set -e
+ROBOT="${1:-case}"; EPOCHS="${2:-1500}"
+ROOT="$HOME/voice-train"; PIPER="$ROOT/piper1-gpl"; RUN="$ROOT/$ROBOT"
+WINHOME=$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")
+SRC="$WINHOME/.claude_$ROBOT/voice-training/dataset"
+[ -f "$SRC/metadata.csv" ] || { echo "No exported clips at $SRC. Press 'Export for training' on the voice page first."; exit 1; }
+[ -d "$PIPER/.venv" ] || { echo "Voice training isn't set up yet: tray -> Voice training -> Set up (one time)."; exit 1; }
+echo "== Copying $(wc -l < "$SRC/metadata.csv") clips into WSL (faster to train from) =="
+mkdir -p "$RUN/data" "$RUN/cache"
+rsync -a --delete "$SRC/" "$RUN/data/" 2>/dev/null || { rm -rf "$RUN/data"; cp -r "$SRC" "$RUN/data"; }
+cp "$ROOT/base/config.json" "$RUN/config.json"
+cd "$PIPER"; . .venv/bin/activate
+NAME="en_US-$ROBOT-medium"
+RESUME=$(ls -t "$RUN"/lightning_logs/version_*/checkpoints/*.ckpt 2>/dev/null | head -1 || true)
+if [ -n "$RESUME" ]; then
+  echo "== Carrying on from $RESUME =="; START=(--ckpt_path "$RESUME")
+else
+  echo "== Fine-tuning from the starting voice =="; START=(--model.warmstart_ckpt "$ROOT/base/base.ckpt")
+fi
+echo "Up to $EPOCHS epochs. Watch it: progress below. Close this window to stop."
+python3 -m piper.train fit \
+  --data.voice_name "$NAME" \
+  --data.csv_path "$RUN/data/metadata.csv" \
+  --data.audio_dir "$RUN/data/wavs" \
+  --model.sample_rate 22050 \
+  --data.espeak_voice "en-us" \
+  --data.cache_dir "$RUN/cache" \
+  --data.config_path "$RUN/config.json" \
+  --data.batch_size 16 \
+  --data.num_workers 4 \
+  --data.validation_split 0.0 \
+  --trainer.accelerator gpu --trainer.devices 1 \
+  --trainer.precision 16-mixed \
+  --trainer.max_epochs "$EPOCHS" \
+  --trainer.default_root_dir "$RUN" \
+  "${START[@]}"
+bash "$(dirname "$0")/export.sh" "$ROBOT"

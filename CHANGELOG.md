@@ -21,6 +21,19 @@ window and his self-check.
 
 
 
+## 0.45.0 (2026-12-23)
+
+- **Voice training, step two: the training itself, from the tray.** Robots → Voice training:
+  - **Set up voice training (one time)**: installs Piper's trainer (piper1-gpl) in WSL, builds
+    it, checks the graphics card, and downloads the English voice it fine-tunes from.
+  - **Train CASE's voice (overnight)**: copies the exported clips into WSL and fine-tunes on the
+    graphics card (`--model.warmstart_ckpt`, up to 1,500 epochs), in its own window; closing it
+    stops, and training again carries on from the newest checkpoint.
+  - **Make CASE's voice from training so far**: exports `CASE.onnx` + `.onnx.json` and a
+    `sample.wav` to listen to, into `.claude_case\voice-training\model`.
+  - The same for TARS, if his voice is ever retrained. Scripts in `brain/voice_train`.
+- Shell scripts always check out with Linux line endings (`.gitattributes`), so they run in WSL.
+
 ## 0.44.0 (2026-12-23)
 
 - Voice training works for TARS too, ready if his voice is ever retrained: tray → Robots →
