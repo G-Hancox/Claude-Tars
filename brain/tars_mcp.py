@@ -330,6 +330,18 @@ async def wonder(question: str, urgency: int, why: str = "", asked: bool = False
 
 
 @mcp.tool()
+async def group_message(text: str) -> str:
+    """Say something to the other robot (TARS or CASE) in the group chat you share with G, out
+    of the blue: start a conversation, pass on news, ask him something. It shows in the Both
+    chat for G too, and the other robot gets it and can answer. Name him in it."""
+    import tars_threads
+    try:
+        return tars_threads.post_group(text)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+
+
+@mcp.tool()
 async def wondering() -> str:
     """Your wondering list: what you want to know, most wanted first."""
     return tars_wonder.describe()

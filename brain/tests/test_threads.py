@@ -263,3 +263,31 @@ class EchoOfHimselfTests(unittest.TestCase):
         self.assertFalse(v.heard_himself("No, you're literally talking to yourself"))
         self.assertFalse(v.heard_himself("interrupting cow"))
         self.assertFalse(v.heard_himself("yes"))            # G answering his "Yes?"
+
+
+class GroupStartTests(unittest.TestCase):
+    def test_he_can_start_the_group_chat(self):
+        import tars_chat_app as app
+        sent, wrote = [], []
+        real = (app.sibling_on, app._local_json, tars_threads.tars_transcript.write)
+        app.sibling_on = lambda key: True
+        app._local_json = lambda port, path, body=None, timeout=2.0: sent.append(body) or {"ok": True}
+        tars_threads.tars_transcript.write = lambda who, text, kind="said": wrote.append((who, kind))
+        try:
+            self.assertIn("CASE", tars_threads.post_group("CASE, the legs ship Thursday."))
+        finally:
+            app.sibling_on, app._local_json, tars_threads.tars_transcript.write = real
+        self.assertEqual(wrote, [("TARS", "group")])
+        self.assertEqual((sent[0]["who"], sent[0]["chat"]), ("TARS", "both"))
+
+    def test_his_own_group_line_is_in_the_group_chat(self):
+        rows = [("tars", "19:20:00  TARS (group): CASE, the legs ship Thursday."),
+                ("case", "19:20:01  TARS (group): CASE, the legs ship Thursday."),
+                ("case", "19:20:05  CASE: Good news, TARS.")]
+        self.assertEqual(tars_threads.threads(rows), ["both", "skip", "both"])
+
+    def test_case_reads_about_tars_as_the_other_robot(self):
+        import re as _re
+        text = "## The group chat with CASE. TARS talks to CASE."
+        out = _re.sub(r"\b(TARS|CASE)\b(?!-AI)", lambda m: "CASE" if m.group(1) == "TARS" else "TARS", text)
+        self.assertEqual(out, "## The group chat with TARS. CASE talks to TARS.")

@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.42.0 (2026-12-22)
+
+- TARS and CASE can start a conversation in the group chat themselves: a new tool,
+  group_message(text), for both minds. It goes in the Both chat for G to see and to the other
+  robot, who can answer, and on they go as usual. Before, they could only answer when someone
+  spoke to them there ("I have no tool for the group chat", TARS, 19:16).
+- CASE's instructions are made from TARS's: mentions of CASE in them now become TARS in his
+  copy, so he reads "the group chat with TARS", not with himself.
+
 ## 0.41.1 (2026-12-22)
 
 - "Knock, knock" after every sentence: after the knock-knock game he'd written himself a lesson

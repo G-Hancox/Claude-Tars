@@ -56,6 +56,9 @@ def threads(rows):
                     continue
                 seen.append((secs, it["text"], t, key, i))
             out.append(t)
+        elif it["who"] in names and it["label"] == "group" and names[it["who"]] == key:
+            last[key] = "both"                 # he started something in the group chat himself
+            out.append("both")
         elif it["who"] in names and it["label"] == "group" and names[it["who"]] != key:
             last[key] = "both"                 # the other robot's line, passed to this one: a copy
             out.append("skip")
@@ -173,3 +176,27 @@ def elsewhere(current, n=ELSEWHERE_LINES, rows=None):
         return ""
     return ("[Earlier today in your other chats (you were there and remember it; bring it up only "
             "if it helps):\n" + "\n".join(parts) + "]\n\n")
+
+
+def post_group(text):
+    """This robot starts (or adds to) the group chat by himself: the line goes in his own
+    transcript as a group message, and to the other robot, who can answer as usual."""
+    import tars_chat_app as chat_app
+    text = " ".join(str(text or "").split())[:1000]
+    if not text:
+        raise ValueError("Nothing to say.")
+    others = [k for k in tars_robot.ROBOTS if k != tars_robot.KEY and chat_app.sibling_on(k)]
+    if not others:
+        raise ValueError("The other robot's brain isn't running, so there's no group chat right now.")
+    tars_transcript.write(tars_robot.NAME, text, "group")
+    sent = []
+    for key in others:
+        try:
+            chat_app._local_json(chat_app.sibling_port(key), "/api/send", timeout=15, body={
+                "text": text, "chat": "both", "via": "group", "who": tars_robot.NAME, "turn": 1,
+                "note": f"{tars_robot.NAME} started this in the group chat; G may be reading. Reply to "
+                        f"{tars_robot.NAME} if you want to, or reply NOTHING."})
+            sent.append(tars_robot.ROBOTS[key]["name"])
+        except Exception as e:  # noqa: BLE001
+            raise ValueError(f"Couldn't reach {tars_robot.ROBOTS[key]['name']}: {e}") from None
+    return f"Sent to {', '.join(sent)} in the group chat."

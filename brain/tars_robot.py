@@ -100,7 +100,8 @@ def claude_home():
                         "at full strength. Don't quote the film; be TARS in your own words.",
                         f"If it's **tars** (in character), play {NAME} from *Interstellar* as a fun character: "
                         + " ".join(CHARACTER[KEY].split()))
-    text = re.sub(r"\bTARS\b(?!-AI)", NAME, text)
+    # TARS's lines become this robot's, and mentions of CASE (the other robot) become TARS
+    text = re.sub(r"\b(TARS|CASE)\b(?!-AI)", lambda m: NAME if m.group(1) == "TARS" else "TARS", text)
     text += (f"\n## TARS\n\nTARS is the other robot in G's home: a separate person with his own "
              f"memory and diary, sharing the PC with you. You don't know what he knows unless he "
              f"tells you. Get along; let him have the sarcasm.\n")
