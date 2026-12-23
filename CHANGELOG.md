@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.45.2 (2026-12-23)
+
+- Voice training buttons always use Ubuntu in WSL, not Docker Desktop's own small Linux
+  (docker-desktop), which is often the default and has no bash: that's why nothing ran. If
+  something's missing, a message box now says what, instead of failing silently.
+
 ## 0.45.1 (2026-12-23)
 
 - Voice training buttons: the window now stays open (it runs from a small .bat with `cmd /k`),

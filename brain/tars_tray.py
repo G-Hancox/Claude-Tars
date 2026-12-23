@@ -390,24 +390,38 @@ class TrayState:
         G can watch it and close it to stop."""
         import shutil
         import subprocess
+        def tell(msg):
+            self.message = msg
+            try:                                   # say it where G will see it
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(None, msg, "Voice training", 0x40)
+            except Exception:  # noqa: BLE001
+                pass
         if os.name != "nt" or not shutil.which("wsl.exe"):
-            self.message = "voice training needs WSL: in PowerShell (as admin) run  wsl --install  and restart"
+            tell("Voice training needs WSL: in PowerShell (as admin) run  wsl --install  and restart.")
             return
         hidden = getattr(subprocess, "CREATE_NO_WINDOW", 0)       # no flashing consoles
         try:
-            distros = subprocess.run(["wsl.exe", "-l", "-q"], capture_output=True, timeout=20,
-                                     creationflags=hidden).stdout
-            if not distros.replace(b"\x00", b"").strip():
-                self.message = "WSL has no Linux yet: in PowerShell (as admin) run  wsl --install  and restart"
+            raw = subprocess.run(["wsl.exe", "-l", "-q"], capture_output=True, timeout=20,
+                                 creationflags=hidden).stdout
+            names = [n.strip() for n in raw.decode("utf-16-le", errors="ignore").replace("\x00", "").splitlines()
+                     if n.strip()]
+            # Docker Desktop adds its own tiny Linux (docker-desktop), often as the default: it has
+            # no bash, so always pick a real one (Ubuntu first).
+            real = [n for n in names if not n.lower().startswith("docker")]
+            distro = next((n for n in real if "ubuntu" in n.lower()), real[0] if real else None)
+            if not distro:
+                tell("WSL has no Ubuntu yet: in PowerShell (as admin) run  wsl --install -d Ubuntu  , "
+                     "then open Ubuntu once to set a username and password.")
                 return
             win = os.path.join(HERE, "voice_train", script)
-            lin = subprocess.run(["wsl.exe", "wslpath", "-a", win], capture_output=True, text=True,
-                                 timeout=20, creationflags=hidden).stdout.strip()
+            lin = subprocess.run(["wsl.exe", "-d", distro, "-e", "wslpath", "-a", win.replace("\\", "/")],
+                                 capture_output=True, text=True, timeout=30, creationflags=hidden).stdout.strip()
         except Exception as e:  # noqa: BLE001
-            self.message = f"couldn't start WSL: {e}"
+            tell(f"Couldn't start WSL: {e}")
             return
         if not lin:
-            self.message = "couldn't find the voice training scripts from WSL"
+            tell(f"Couldn't find the voice training scripts from WSL ({distro}). Looked for: {win}")
             return
         title = {"setup.sh": "Voice training setup", "train.sh": "Voice training",
                  "export.sh": "Making the voice"}[script]
@@ -418,7 +432,7 @@ class TrayState:
         with open(bat, "w", encoding="ascii", errors="replace") as f:
             f.write("@echo off\r\n"
                     f"title {title}\r\n"
-                    f'wsl.exe -e bash "{lin}" {" ".join(args)}\r\n'
+                    f'wsl.exe -d "{distro}" -e bash "{lin}" {" ".join(args)}\r\n'
                     "echo.\r\necho Finished. You can close this window.\r\n")
         subprocess.Popen(["cmd.exe", "/c", "start", "", "cmd.exe", "/k", bat])
         self.message = f"{title.lower()} started in its own window"
