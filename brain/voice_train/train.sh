@@ -4,7 +4,7 @@
 # Overnight on the graphics card. Close the window to stop; "Export" makes a voice from the
 # newest checkpoint any time, and a new Train picks up where this one stopped.
 set -e
-ROBOT="${1:-case}"; EPOCHS="${2:-1500}"
+ROBOT="${1:-case}"; EPOCHS="${2:-3000}"
 ROOT="$HOME/voice-train"; PIPER="$ROOT/piper1-gpl"; RUN="$ROOT/$ROBOT"
 WINHOME=$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")
 SRC="$WINHOME/.claude_$ROBOT/voice-training/dataset"
@@ -33,7 +33,7 @@ python3 -m piper.train fit \
   --data.config_path "$RUN/config.json" \
   --data.batch_size 16 \
   --data.num_workers 4 \
-  --data.validation_split 0.0 \
+  --data.validation_split 0.05 \
   --trainer.accelerator gpu --trainer.devices 1 \
   --trainer.precision 16-mixed \
   --trainer.max_epochs "$EPOCHS" \

@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.45.7 (2026-12-23)
+- Voice training: holds back 5% of clips for checking, so Piper has the `val_mel` score it saves checkpoints by (with none held back it warned it couldn't find it).
+- Default run is 3000 epochs (~7 hours on an RTX 4070 with ~350 clips), since Piper warned 1500 was too few vocoder passes.
+
 ## 0.45.6 (2026-12-23)
 - Voice training setup: comments out Piper's `@torch.jit.script` decorators, which PyTorch doesn't have on Python 3.14 (only a speed-up).
 
