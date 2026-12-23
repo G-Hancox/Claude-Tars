@@ -244,9 +244,21 @@ def load_settings():
 
 
 def save_settings(values):
+    """Change some settings, keeping the rest. Read first, then write to a temporary file and
+    swap it in: opening settings.json for writing empties it, so reading it after that (as this
+    used to) found nothing and put every setting back to its default."""
     os.makedirs(DATA, exist_ok=True)
-    with open(os.path.join(DATA, "settings.json"), "w", encoding="utf-8") as f:
-        json.dump({**load_settings(), **values}, f, indent=2)
+    path = os.path.join(DATA, "settings.json")
+    merged = {**load_settings(), **values}
+    try:                                   # keep keys this version doesn't know (other tools' own)
+        with open(path, encoding="utf-8") as f:
+            merged = {**json.load(f), **merged}
+    except (OSError, ValueError):
+        pass
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(merged, f, indent=2)
+    os.replace(tmp, path)
 
 
 # ---- the chat window ---------------------------------------------------------------------------

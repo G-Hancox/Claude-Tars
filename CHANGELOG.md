@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.54.2 (2026-12-23)
+- **Settings stopped resetting themselves (the real reason CASE kept switching off):** saving one setting opened settings.json for writing (which empties it) before reading it back, so it read nothing and wrote every other setting back to its default. Any save (switching a robot on, the shortcuts note after an update) reset the robots list to just TARS, and Whisper to small.en. Now it reads first, keeps everything, and swaps the new file in whole. G's settings were put back.
+
 ## 0.54.1 (2026-12-23)
 - **CASE starts quicker after an update:** an old copy holding his lock is asked to quit straight away (it used to wait 30 s, long enough for his card to look stuck and invite a click that switched him off for good). Each time a robot's brain is switched on or off, the log says so, with the list of robots that will start next time.
 

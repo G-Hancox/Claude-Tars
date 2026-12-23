@@ -324,3 +324,24 @@ class EnduranceRenameTests(unittest.TestCase):
         self.assertEqual(n, 1)
         self.assertIn("start-Endurance.lnk", made[0])
         self.assertFalse(os.path.exists(os.path.join(d, "start-TARS Control.lnk")))
+
+
+class SaveSettingsTests(unittest.TestCase):
+    def test_saving_one_setting_keeps_the_others(self):
+        import json, os, tempfile, tars_start
+        d = tempfile.mkdtemp()
+        real = tars_start.DATA
+        tars_start.DATA = d
+        try:
+            with open(os.path.join(d, "settings.json"), "w") as f:
+                json.dump({"robots": ["tars", "case"], "whisper_model": "large-v3-turbo",
+                           "voice_here": True}, f)
+            tars_start.save_settings({"endurance_shortcuts": True})
+            with open(os.path.join(d, "settings.json")) as f:
+                got = json.load(f)
+        finally:
+            tars_start.DATA = real
+        self.assertEqual(got["robots"], ["tars", "case"])
+        self.assertEqual(got["whisper_model"], "large-v3-turbo")
+        self.assertTrue(got["voice_here"])                  # another tool's own setting stays too
+        self.assertTrue(got["endurance_shortcuts"])
