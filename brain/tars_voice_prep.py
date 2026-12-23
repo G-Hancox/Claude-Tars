@@ -9,7 +9,7 @@
 
 "Prepare new recordings" (the chat app's voice page, or `python tars_voice_prep.py`) cuts each
 new recording into sentence-sized clips (2-15 s) at the pauses, transcribes them on this PC,
-and marks clips that don't sound like the rest. G listens, fixes the text and unticks what
+and splits by voice: in an interview only his stretches become clips (him = whoever talks most, or matched against clips G has already checked), and any clip that still sounds unlike the rest is flagged. "Redo this recording" cuts one again. G listens, fixes the text and unticks what
 isn't the right voice on the voice page, then exports. Nothing leaves this PC.
 
 Personal use only: a voice trained on a real actor stays on G's robot.
@@ -153,6 +153,72 @@ def plan_clips(segments):
     return [(s, e, t) for s, e, t in clips if e - s >= MIN_S and t]
 
 
+def _unit(v):
+    import numpy as np
+    v = np.asarray(v, dtype=np.float32).reshape(-1)
+    return v / (np.linalg.norm(v) + 1e-9)
+
+
+def reference_voice(data, robot="case", most=20):
+    """His voiceprint from clips G has already checked and kept, if there are enough to trust
+    (a movie clip with two voices is then split by who he really is, not by who talks most)."""
+    import numpy as np
+    import tars_people
+    ok = [c for c in data["clips"] if c.get("keep") and c.get("checked")][-most:]
+    if len(ok) < 8:
+        return None
+    vecs = []
+    for c in ok:
+        try:
+            vecs.append(_unit(tars_people.voice_embed(decode(os.path.join(paths(robot)["clips"], c["clip"]), 16000))))
+        except Exception:  # noqa: BLE001 - an exported clip may have gone
+            pass
+    return _unit(np.median(np.stack(vecs), axis=0)) if len(vecs) >= 8 else None
+
+
+def his_runs(segs, audio16, ref=None, cutoff=0.5, rate=16000):
+    """Split a recording's sentences by voice: only the stretches that are him, so an
+    interviewer's questions never end up inside his clips. Without a reference, "him" is
+    whoever talks most. Returns ([run of segments, ...], seconds left out)."""
+    import numpy as np
+    import tars_people
+    vecs = []
+    for s, e, _t, _w in segs:
+        a = audio16[int(s * rate): int(e * rate)]
+        vecs.append(_unit(tars_people.voice_embed(a)) if len(a) >= 0.8 * rate else None)
+    known = [(v, seg[1] - seg[0]) for v, seg in zip(vecs, segs) if v is not None]
+    if ref is None:
+        if len(known) < 3:
+            return [list(segs)], 0.0
+        keep = known
+        for _ in range(3):                    # settle on the main voice, not a blend of two
+            centre = _unit(sum(v * d for v, d in keep))
+            ranked = sorted(known, key=lambda vd: -float(vd[0] @ centre))
+            total, keep, got = sum(d for _v, d in known), [], 0.0
+            for v, d in ranked:
+                if got < 0.6 * total:
+                    keep.append((v, d))
+                    got += d
+        ref = _unit(sum(v * d for v, d in keep))
+    labels, last = [], True
+    for v in vecs:
+        if v is not None:
+            last = float(v @ ref) >= cutoff
+        labels.append(last)                   # too short to tell: same as the one before
+    runs, cur, left_out = [], [], 0.0
+    for seg, him in zip(segs, labels):
+        if him:
+            cur.append(seg)
+        else:
+            left_out += seg[1] - seg[0]
+            if cur:
+                runs.append(cur)
+                cur = []
+    if cur:
+        runs.append(cur)
+    return runs, left_out
+
+
 def transcribe_segments(audio16):
     import tars_hearing
     segs, _ = tars_hearing.model().transcribe(audio16, vad_filter=True, beam_size=5, word_timestamps=True)
@@ -172,7 +238,7 @@ def prepare(robot="case", progress=print):
     if not new:
         progress("No new recordings in the drop folder.")
         return 0
-    made = 0
+    made, ref = 0, False
     for i, name in enumerate(new, 1):
         progress(f"({i}/{len(new)}) Reading {name}...")
         try:
@@ -181,10 +247,25 @@ def prepare(robot="case", progress=print):
             progress(f"  couldn't read {name}: {e}")
             continue
         progress(f"  transcribing {len(audio) / RATE / 60:.1f} min...")
-        segs = transcribe_segments(resample(audio, RATE, 16000))
+        audio16 = resample(audio, RATE, 16000)
+        segs = transcribe_segments(audio16)
+        runs = [segs]
+        try:
+            if ref is False:
+                ref = reference_voice(data, robot)
+            runs, left_out = his_runs(segs, audio16, ref)
+            if left_out >= 1:
+                progress(f"  left out {left_out / 60:.1f} min of someone else talking")
+        except Exception as e:  # noqa: BLE001 - the voiceprint model is a nice-to-have
+            progress(f"  (couldn't split by voice: {e})")
         stem = os.path.splitext(name)[0][:40].replace(" ", "_")
-        for n, (s, e, text) in enumerate(plan_clips(segs), 1):
+        planned = [c for run in runs for c in plan_clips(run)]
+        used, n = {c["clip"] for c in data["clips"]}, 0
+        for s, e, text in sorted(planned):
             a = audio[max(0, int((s - PAD_S) * RATE)): int((e + PAD_S) * RATE)]
+            n += 1
+            while f"{stem}_{n:04d}.wav" in used:     # a redo never overwrites an exported clip
+                n += 1
             clip = f"{stem}_{n:04d}.wav"
             write_wav(os.path.join(p["clips"], clip), even_loudness(a))
             data["clips"].append({"clip": clip, "source": name, "start": round(s, 2), "end": round(e, 2),
@@ -222,6 +303,23 @@ def mark_other_voices(data, robot="case", cutoff=0.55):
         c["likeness"] = round(sim, 2)
         if sim < cutoff and not c.get("checked"):
             c["keep"], c["other_voice"] = False, True
+
+
+def redo(source, robot="case"):
+    """Prepare one recording again (say, to split out a second voice): its clips that haven't
+    been exported yet are removed, and it goes back to waiting in the drop folder."""
+    p = paths(robot)
+    data = load(robot)
+    gone = [c for c in data["clips"] if c.get("source") == source and not c.get("done")]
+    for c in gone:
+        try:
+            os.remove(os.path.join(p["clips"], c["clip"]))
+        except OSError:
+            pass
+    data["clips"] = [c for c in data["clips"] if c not in gone]
+    data["done"] = [n for n in data["done"] if n != source]
+    save(data, robot)
+    return len(gone)
 
 
 def update(clip, text=None, keep=None, robot="case"):

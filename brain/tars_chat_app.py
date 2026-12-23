@@ -640,6 +640,11 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                             str(body.get("clip")), body.get("text"), body.get("keep"), robot=robot)})
                     if what == "export":
                         return self._send(200, {"ok": True, **vp.export(robot)})
+                    if what == "redo":
+                        if vp._job["running"]:
+                            return self._send(200, {"ok": False, "error": "still preparing: try again when it's done"})
+                        n = vp.redo(os.path.basename(str(body.get("source") or "")), robot)
+                        return self._send(200, {"ok": True, "removed": n, "started": vp.prepare_in_background(robot)})
                     if what == "open":
                         vp.ensure(robot)
                         if hasattr(os, "startfile"):

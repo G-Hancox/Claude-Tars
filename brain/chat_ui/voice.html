@@ -39,6 +39,7 @@ color:var(--text);font:inherit;padding:6px 8px}
 .meta .ok{color:var(--green)}
 input[type=checkbox]{width:18px;height:18px;accent-color:var(--teal)}
 .empty{color:var(--dim);padding:30px 0}
+.redo{padding:1px 8px;font-size:10px;opacity:.6}.redo:hover{opacity:1}
 </style>
 </head>
 <body>
@@ -96,6 +97,11 @@ function render(){
     const save=async(extra)=>{const j=await post("/api/voice/item",{clip:c.clip,...extra});if(j.ok){Object.assign(c,j.item);await get();stats()}};
     k.onchange=()=>{save({keep:k.checked});d.classList.toggle("off",!k.checked);d.classList.remove("flag")};
     t.onchange=()=>save({text:t.value});
+    const r=document.createElement("button");r.className="redo";r.textContent="Redo this recording";
+    r.title="Cut "+c.source+" again, leaving out anyone who isn't him (its clips here are replaced; exported ones stay)";
+    r.onclick=async()=>{if(!confirm(`Prepare "${c.source}" again?\n\nIts clips on this page are replaced by new ones cut only where it's him talking. Fixes you made to them are lost; exported clips stay.`))return;
+      const j=await post("/api/voice/redo",{source:c.source});$("log").textContent=j.ok?`Redoing ${c.source} (${j.removed} clips removed)...`:("Couldn't: "+j.error);poll()};
+    m.append(" · ",r);
     d.append(k,a,t,m); box.append(d);
   }
 }

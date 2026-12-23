@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.47.0 (2026-12-23)
+- Voice training: recordings with two people (an interviewer and him) are split by voice when prepared, so only his stretches become clips and nobody else's lines end up inside them. "Him" is whoever talks most, or, once you've checked 8 or more clips, whoever matches those.
+- New **Redo this recording** button on each clip: cuts that recording again the new way. Its unexported clips are replaced; exported ones are kept.
+
 ## 0.46.1 (2026-12-23)
 - People: renaming G keeps him marked as the owner, so he isn't listed twice (as G and by his new name). Fixed on G's PC too, where Gabe had lost the mark.
 
