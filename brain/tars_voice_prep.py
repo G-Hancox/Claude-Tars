@@ -1,0 +1,292 @@
+"""Getting a robot's voice ready to train: drop recordings in, get clean clips with transcripts.
+
+    %USERPROFILE%\\.claude_case\\voice-training\\
+        raw\\        drop recordings here (wav, mp3, m4a, mp4, flac, ogg...; one speaker is best)
+        clips\\      the cut clips, 22,050 Hz mono WAV, even loudness
+        clips.json  each clip: where it came from, its transcript, keep or not, how much it
+                    sounds like the rest (to catch an interviewer's lines)
+        dataset\\    "Export for training": wavs\\ + metadata.csv (clip|text), what Piper trains on
+
+"Prepare new recordings" (the chat app's voice page, or `python tars_voice_prep.py`) cuts each
+new recording into sentence-sized clips (2-15 s) at the pauses, transcribes them on this PC,
+and marks clips that don't sound like the rest. G listens, fixes the text and unticks what
+isn't the right voice on the voice page, then exports. Nothing leaves this PC.
+
+Personal use only: a voice trained on a real actor stays on G's robot.
+"""
+import json
+import os
+import threading
+import wave
+
+import tars_robot
+
+RATE = 22050                 # what Piper trains on
+MIN_S, MAX_S, JOIN_GAP_S = 1.5, 15.0, 0.6
+PAD_S = 0.12
+AUDIO = (".wav", ".mp3", ".m4a", ".mp4", ".flac", ".ogg", ".opus", ".aac", ".webm", ".mkv", ".mov")
+
+
+def folder(robot="case"):
+    return os.path.join(tars_robot.folder_of(robot), "voice-training")
+
+
+def paths(robot="case"):
+    root = folder(robot)
+    return {"root": root, "raw": os.path.join(root, "raw"), "clips": os.path.join(root, "clips"),
+            "list": os.path.join(root, "clips.json"), "dataset": os.path.join(root, "dataset")}
+
+
+def ensure(robot="case"):
+    p = paths(robot)
+    for k in ("raw", "clips"):
+        os.makedirs(p[k], exist_ok=True)
+    readme = os.path.join(p["raw"], "PUT RECORDINGS HERE.txt")
+    if not os.path.exists(readme):
+        with open(readme, "w", encoding="utf-8") as f:
+            f.write("Drop recordings of the voice here (interviews, podcasts: him talking, no music if you "
+                    "can help it). Then press 'Prepare new recordings' on the voice page.\n")
+    return p
+
+
+def load(robot="case"):
+    try:
+        with open(paths(robot)["list"], encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"clips": [], "done": []}
+
+
+def save(data, robot="case"):
+    p = paths(robot)
+    tmp = p["list"] + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1)
+    os.replace(tmp, p["list"])
+
+
+# ---- reading any recording ---------------------------------------------------------------------
+
+def decode(path, rate=RATE):
+    """Mono float32 samples at `rate`, from any file PyAV (installed with faster-whisper) reads."""
+    import numpy as np
+    if path.lower().endswith(".wav"):
+        try:
+            with wave.open(path) as w:
+                ch, width, sr = w.getnchannels(), w.getsampwidth(), w.getframerate()
+                raw = w.readframes(w.getnframes())
+            if width == 2:
+                a = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+                if ch > 1:
+                    a = a.reshape(-1, ch).mean(axis=1)
+                return resample(a, sr, rate)
+        except wave.Error:
+            pass                         # a WAV PyAV can read but wave can't (float, 24-bit...)
+    import av
+    out = []
+    with av.open(path) as c:
+        stream = next(s for s in c.streams if s.type == "audio")
+        res = av.AudioResampler(format="flt", layout="mono", rate=rate)
+        for frame in c.decode(stream):
+            for f in res.resample(frame):
+                out.append(f.to_ndarray().reshape(-1))
+        for f in res.resample(None) or []:
+            out.append(f.to_ndarray().reshape(-1))
+    return np.concatenate(out).astype(np.float32) if out else np.zeros(0, np.float32)
+
+
+def resample(a, sr, rate):
+    import numpy as np
+    if sr == rate or not len(a):
+        return a.astype(np.float32)
+    n = int(round(len(a) * rate / sr))
+    return np.interp(np.linspace(0, len(a) - 1, n), np.arange(len(a)), a).astype(np.float32)
+
+
+def write_wav(path, a, rate=RATE):
+    import numpy as np
+    pcm = (np.clip(a, -1, 1) * 32767).astype("<i2").tobytes()
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm)
+
+
+def even_loudness(a, target_rms=0.08, peak=0.95):
+    import numpy as np
+    rms = float(np.sqrt(np.mean(a ** 2))) if len(a) else 0.0
+    if rms < 1e-5:
+        return a
+    a = a * (target_rms / rms)
+    top = float(np.max(np.abs(a)))
+    return a * (peak / top) if top > peak else a
+
+
+# ---- cutting at the pauses -----------------------------------------------------------------
+
+def plan_clips(segments):
+    """Whisper's segments [(start, end, text, words)] -> clips [(start, end, text)]: short
+    segments joined across small pauses, long ones split at word boundaries, 1.5 to 15 s each."""
+    pieces = []
+    for start, end, text, words in segments:
+        if end - start <= MAX_S or not words:
+            pieces.append((start, end, text.strip()))
+            continue
+        cur, cur_start = [], None
+        for ws, we, w in words:                      # split a long one between words
+            if cur_start is None:
+                cur_start = ws
+            if we - cur_start > MAX_S and cur:
+                pieces.append((cur_start, cur[-1][1], "".join(x[2] for x in cur).strip()))
+                cur, cur_start = [], ws
+            cur.append((ws, we, w))
+        if cur:
+            pieces.append((cur_start, cur[-1][1], "".join(x[2] for x in cur).strip()))
+    clips = []
+    for s, e, t in pieces:
+        if clips and s - clips[-1][1] <= JOIN_GAP_S and e - clips[-1][0] <= 10.0:
+            ps, _, pt = clips[-1]
+            clips[-1] = (ps, e, (pt + " " + t).strip())
+        else:
+            clips.append((s, e, t))
+    return [(s, e, t) for s, e, t in clips if e - s >= MIN_S and t]
+
+
+def transcribe_segments(audio16):
+    import tars_hearing
+    segs, _ = tars_hearing.model().transcribe(audio16, vad_filter=True, beam_size=5, word_timestamps=True)
+    out = []
+    for s in segs:
+        words = [(w.start, w.end, w.word) for w in (s.words or [])]
+        out.append((s.start, s.end, s.text, words))
+    return out
+
+
+def prepare(robot="case", progress=print):
+    """Cut and transcribe every recording in raw\\ that hasn't been done yet."""
+    p = ensure(robot)
+    data = load(robot)
+    new = [f for f in sorted(os.listdir(p["raw"]))
+           if f.lower().endswith(AUDIO) and f not in data["done"]]
+    if not new:
+        progress("No new recordings in the drop folder.")
+        return 0
+    made = 0
+    for i, name in enumerate(new, 1):
+        progress(f"({i}/{len(new)}) Reading {name}...")
+        try:
+            audio = decode(os.path.join(p["raw"], name))
+        except Exception as e:  # noqa: BLE001 - one bad file mustn't stop the rest
+            progress(f"  couldn't read {name}: {e}")
+            continue
+        progress(f"  transcribing {len(audio) / RATE / 60:.1f} min...")
+        segs = transcribe_segments(resample(audio, RATE, 16000))
+        stem = os.path.splitext(name)[0][:40].replace(" ", "_")
+        for n, (s, e, text) in enumerate(plan_clips(segs), 1):
+            a = audio[max(0, int((s - PAD_S) * RATE)): int((e + PAD_S) * RATE)]
+            clip = f"{stem}_{n:04d}.wav"
+            write_wav(os.path.join(p["clips"], clip), even_loudness(a))
+            data["clips"].append({"clip": clip, "source": name, "start": round(s, 2), "end": round(e, 2),
+                                  "text": text, "keep": True, "checked": False})
+            made += 1
+        data["done"].append(name)
+        save(data, robot)
+    progress("Checking which clips sound like the same voice...")
+    try:
+        mark_other_voices(data, robot)
+    except Exception as e:  # noqa: BLE001 - the voiceprint model is a nice-to-have
+        progress(f"  (skipped: {e})")
+    save(data, robot)
+    progress(f"Done: {made} new clips. Listen and fix them on the voice page.")
+    return made
+
+
+def mark_other_voices(data, robot="case", cutoff=0.55):
+    """Compare every clip's voiceprint with the typical one; a clip that sounds unlike the rest
+    (the interviewer, say) is unticked and flagged for G to check."""
+    import numpy as np
+    import tars_people
+    p = paths(robot)
+    vecs = []
+    for c in data["clips"]:
+        a = decode(os.path.join(p["clips"], c["clip"]), 16000)
+        v = tars_people.voice_embed(a)
+        vecs.append(v / (np.linalg.norm(v) + 1e-9))
+    if len(vecs) < 3:
+        return
+    centre = np.median(np.stack(vecs), axis=0)
+    centre /= np.linalg.norm(centre) + 1e-9
+    for c, v in zip(data["clips"], vecs):
+        sim = float(v @ centre)
+        c["likeness"] = round(sim, 2)
+        if sim < cutoff and not c.get("checked"):
+            c["keep"], c["other_voice"] = False, True
+
+
+def update(clip, text=None, keep=None, robot="case"):
+    data = load(robot)
+    for c in data["clips"]:
+        if c["clip"] == clip:
+            if text is not None:
+                c["text"] = " ".join(str(text).split())
+            if keep is not None:
+                c["keep"] = bool(keep)
+            c["checked"] = True
+            save(data, robot)
+            return c
+    raise KeyError(clip)
+
+
+def export(robot="case"):
+    """dataset\\wavs + metadata.csv (clip|text): the kept clips, ready for Piper's trainer."""
+    import shutil
+    p = paths(robot)
+    data = load(robot)
+    wavs = os.path.join(p["dataset"], "wavs")
+    if os.path.isdir(wavs):
+        shutil.rmtree(wavs)
+    os.makedirs(wavs)
+    lines, secs = [], 0.0
+    for c in data["clips"]:
+        if c.get("keep") and c.get("text"):
+            shutil.copy2(os.path.join(p["clips"], c["clip"]), os.path.join(wavs, c["clip"]))
+            lines.append(f"{os.path.splitext(c['clip'])[0]}|{c['text'].replace('|', ' ')}")
+            secs += c["end"] - c["start"]
+    with open(os.path.join(p["dataset"], "metadata.csv"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return {"clips": len(lines), "minutes": round(secs / 60, 1), "folder": p["dataset"]}
+
+
+def summary(robot="case"):
+    data = load(robot)
+    kept = [c for c in data["clips"] if c.get("keep")]
+    return {"clips": len(data["clips"]), "kept": len(kept),
+            "checked": sum(1 for c in data["clips"] if c.get("checked")),
+            "flagged": sum(1 for c in data["clips"] if c.get("other_voice") and not c.get("checked")),
+            "minutes": round(sum(c["end"] - c["start"] for c in kept) / 60, 1),
+            "folder": paths(robot)["raw"], "running": _job["running"], "log": _job["log"][-12:]}
+
+
+_job = {"running": False, "log": []}
+
+
+def prepare_in_background(robot="case"):
+    if _job["running"]:
+        return False
+    _job["running"], _job["log"] = True, []
+
+    def run():
+        try:
+            prepare(robot, progress=lambda m: _job["log"].append(m))
+        except Exception as e:  # noqa: BLE001
+            _job["log"].append(f"Stopped: {e!r}")
+        finally:
+            _job["running"] = False
+    threading.Thread(target=run, daemon=True).start()
+    return True
+
+
+if __name__ == "__main__":
+    import sys
+    prepare(sys.argv[1] if len(sys.argv) > 1 else "case")

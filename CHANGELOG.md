@@ -21,6 +21,20 @@ window and his self-check.
 
 
 
+## 0.43.0 (2026-12-22)
+
+- **CASE's voice training, step one: the clips.** Tray → Robots → "CASE's voice training..."
+  opens a page that does the busy work:
+  - **Open drop folder**: `.claude_case\voice-training\raw`. Drop recordings of the voice in
+    (wav, mp3, m4a, mp4 and more).
+  - **Prepare new recordings**: each new recording is cut at the pauses into 2-15 s clips,
+    evened out in loudness, and transcribed on this PC. Clips whose voice sounds unlike the
+    rest (an interviewer) are unticked and flagged, using the voiceprint model from People.
+  - **Review**: listen to each clip, fix its line so it matches exactly, untick bad ones;
+    filters for "Not him?", "Not checked" and "Kept", and a running total of minutes kept.
+  - **Export for training**: `dataset\wavs` + `metadata.csv`, the format Piper trains on.
+  Training the voice itself (on the graphics card, in WSL) comes next. Personal use only.
+
 ## 0.42.0 (2026-12-22)
 
 - TARS and CASE can start a conversation in the group chat themselves: a new tool,

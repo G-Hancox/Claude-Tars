@@ -540,6 +540,7 @@ class ChatApp:
 
 def make_server(app, port=PORT, host="127.0.0.1"):
     files = {"/": ("index.html", "text/html; charset=utf-8"),
+             "/voice": ("voice.html", "text/html; charset=utf-8"),
              "/favicon.png": (os.path.join("..", "icons", "tars-tray.png"), "image/png")}
 
     class Handler(BaseHTTPRequestHandler):
@@ -579,6 +580,18 @@ def make_server(app, port=PORT, host="127.0.0.1"):
             if url.path == "/api/state":
                 app.seen()
                 return self._send(200, app.status())
+            if url.path == "/api/voice":
+                import tars_voice_prep as vp
+                vp.ensure()
+                return self._send(200, {**vp.summary(), "items": vp.load()["clips"]})
+            if url.path == "/api/voice/clip":
+                import tars_voice_prep as vp
+                name = os.path.basename(q.get("name", ""))
+                try:
+                    with open(os.path.join(vp.paths()["clips"], name), "rb") as f:
+                        return self._send(200, f.read(), "audio/wav")
+                except OSError:
+                    return self._send(404, {"error": "no such clip"})
             if url.path == "/api/speaking":
                 return self._send(200, {"speaking": app.speaking()})
             if url.path == "/api/open":
@@ -613,6 +626,25 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                                                   body.get("wait_for"), body.get("note"),
                                                   body.get("who"), body.get("turn") or 0,
                                                   body.get("claude_turns") or 0))
+            if self.path.startswith("/api/voice/"):
+                import tars_voice_prep as vp
+                what = self.path.rsplit("/", 1)[-1]
+                try:
+                    if what == "prepare":
+                        return self._send(200, {"ok": vp.prepare_in_background()})
+                    if what == "item":
+                        return self._send(200, {"ok": True, "item": vp.update(
+                            str(body.get("clip")), body.get("text"), body.get("keep"))})
+                    if what == "export":
+                        return self._send(200, {"ok": True, **vp.export()})
+                    if what == "open":
+                        vp.ensure()
+                        if hasattr(os, "startfile"):
+                            os.startfile(vp.paths()["raw"])       # Explorer on the drop folder
+                        return self._send(200, {"ok": True, "folder": vp.paths()["raw"]})
+                except (KeyError, OSError) as e:
+                    return self._send(200, {"ok": False, "error": str(e)})
+                return self._send(404, {"error": "not found"})
             if self.path == "/api/fix":
                 return self._send(200, app.fix(body.get("heard"), body.get("meant"), bool(body.get("ask"))))
             if self.path.startswith("/api/sibling/") and self.path.endswith("/action"):
