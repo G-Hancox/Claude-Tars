@@ -196,12 +196,12 @@ function draw(){
   const on=S.power==="awake"||S.power==="asleep";
   document.querySelectorAll("[data-needs=tars]").forEach(b=>b.disabled=!on);
   $("tsleep").disabled=!on;$("tsleep").textContent=S.power==="asleep"?"Wake":"Sleep";$("tsleep").dataset.a=S.power==="asleep"?"wake":"sleep";
-  const cs=C.state;$("cring").className="ring "+(!C.brain||!cs?"off":cs.online&&cs.asleep?"sleep":"c")+(cs&&cs.thinking?" think":"");
+  const cs=C.state;$("cring").className="ring "+(!C.brain||!cs||!cs.online?"off":cs.asleep?"sleep":"c")+(cs&&cs.thinking?" think":"");
   const con=!!(C.brain&&cs&&cs.online);
   document.querySelectorAll("[data-needs=case]").forEach(b=>b.disabled=!con);
   $("csleep").textContent=cs&&cs.asleep?"Wake":"Sleep";$("csleep").dataset.a=cs&&cs.asleep?"body_wake":"body_sleep";
   $("cstate").textContent=!C.brain?"● BRAIN OFF":!cs?"● STARTING":cs.online?(cs.asleep?"● ASLEEP":"● AWAKE"):"● BODY OFF · PC ONLY";
-  $("cstate").style.color=!C.brain||!cs?"var(--dim)":cs.online?(cs.asleep?"var(--blue)":"var(--green)"):"var(--case2)";
+  $("cstate").style.color=!C.brain||!cs?"var(--dim)":cs.online?(cs.asleep?"var(--blue)":"var(--green)"):"var(--dim)";
   $("cmode").textContent=cs&&cs.mode?(cs.mode==="tars"?"CASE":cs.mode.toUpperCase())+" MODE":"";
   $("cmind").textContent=mind(cs);$("chumor").textContent=pct(cs&&cs.humor);$("chonesty").textContent=pct(cs&&cs.honesty);
   $("cbody").textContent=!C.brain?"—":cs&&cs.online?(cs.asleep?"asleep":"awake"):"off / not built yet";
