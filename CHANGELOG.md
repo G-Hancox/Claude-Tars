@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.49.4 (2026-12-23)
+- **CASE stays on through updates and restarts:** after an update the new copy of CASE's brain could start while the old one was still closing, see it, and quit, while the tray still thought he was on. One click then "turned him off" and forgot him. Now the new copy waits and tries again, a brain that stopped by itself shows as off, and one click turns him on. (G's settings were set back to start CASE.)
+- **Cards don't flicker or stay empty:** looking for a switched-off body (CASE's `case.local`, or TARS's address) could take longer than the Control Center waited, so TARS's card blinked out and CASE's never filled. The chat app now looks for the body in the background, and the Control Center keeps each robot's last answer for 30 seconds.
+- **Control Center looks:** a black hole drawn behind see-through cards (drawn once, so nothing runs while you game), TARS's name in his amber like CASE's in teal, and TARS first on the voice-training switch.
+- Logs name the right robot ("Waiting for CASE to be switched on...").
+
 ## 0.49.3 (2026-12-23)
 - **Control Center:** CASE's "BODY OFF · PC ONLY" and eye now dim like TARS's when his body is off, the same as in the chat window. They light up when his body answers.
 

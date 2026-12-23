@@ -159,11 +159,18 @@ class ChatApp:
     # -- what he's up to --------------------------------------------------------------------
     def status(self, max_age=2.0):
         with self._state_lock:
-            if not self.state.get("online"):
+            offline = not self.state.get("online")
+            if offline:
                 max_age = max(max_age, OFFLINE_CHECK_S)     # no body: don't keep searching for it
-            if self.clock() - self.state_at >= max_age:
+            stale = self.clock() - self.state_at >= max_age
+            if stale and not (offline and self.state_at > -1e8):
                 self._refresh()
             s = dict(self.state)
+        if stale and offline and self.state_at > -1e8:
+            # Looking for a switched-off body can take seconds (an unknown name like case.local,
+            # or an address nobody answers). Look in the background and answer with what we
+            # know, so his panel never blanks while we wait.
+            self._refresh_soon()
         s["thinking"] = bool(getattr(self.voice, "thinking", False))
         import tars_pc_voice
         vs = tars_pc_voice.settings()
@@ -196,6 +203,18 @@ class ChatApp:
             s["idle_on"] = bool(idle.settings.get("enabled"))
             s["idle_next"] = idle.next_at.strftime("%H:%M") if idle.next_at and s["idle_on"] else None
         return s
+
+    def _refresh_soon(self):
+        if getattr(self, "_looking", False):
+            return
+        self._looking = True
+
+        def look():
+            try:
+                self._refresh()            # not under the lock: the panel keeps answering
+            finally:
+                self._looking = False
+        threading.Thread(target=look, daemon=True).start()
 
     def _refresh(self):
         try:

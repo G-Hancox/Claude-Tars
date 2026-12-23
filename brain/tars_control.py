@@ -76,11 +76,35 @@ def training(robot, now=None, home=None):
 
 # ---- what the page shows -----------------------------------------------------------------------
 
-def _robot_state(port):
-    """A robot's panel, from his own chat app (his brain). None if his brain isn't answering."""
+_seen = {}            # port -> (panel, when): the last good answer from each robot's brain
+_asking = set()
+KEEP_S = 30          # a robot's panel stays up this long without a fresh answer
+
+
+def _robot_state(port, now=None):
+    """A robot's panel, from his own chat app (his brain), asked in the background so a slow
+    answer never blanks the card. None once his brain hasn't answered for KEEP_S."""
+    import threading
+    now = time.time() if now is None else now
+    if port not in _asking:
+        _asking.add(port)
+
+        def ask():
+            try:
+                st = _fetch_state(port)
+                if st is not None:
+                    _seen[port] = (st, time.time())
+            finally:
+                _asking.discard(port)
+        threading.Thread(target=ask, daemon=True).start()
+    panel, at = _seen.get(port, (None, 0))
+    return panel if now - at < KEEP_S else None
+
+
+def _fetch_state(port):
     import urllib.request
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=4) as r:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=15) as r:
             st = json.loads(r.read())
     except Exception:  # noqa: BLE001
         return None

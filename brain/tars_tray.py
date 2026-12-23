@@ -62,6 +62,10 @@ class Brain:
                 continue
             if code == 0:                              # asked to quit (Stop TARS always.bat)
                 break
+            if code == 4:                              # tars_voice.ALREADY_EXIT: the old copy
+                self.log.write("--- the old copy is still closing; trying again in 15 s ---\n")
+                self.sleep(15)                         # (after an update) hasn't let go yet
+                continue
             if code == 3:                              # tars_voice.UPDATED_EXIT
                 if self.relaunch:
                     self.log.write("--- new code installed: restarting everything, tray icon too ---\n")
@@ -72,6 +76,7 @@ class Brain:
                 continue
             self.log.write(f"--- voice program stopped unexpectedly (code {code}); restarting in 30 s ---\n")
             self.sleep(30)
+        self.finished = True
         self.log.write("--- stopped ---\n")
         if self.on_exit:
             self.on_exit()
@@ -421,7 +426,7 @@ class TrayState:
         if key == "tars":
             return True               # his brain is the tray's own; it always runs
         b = (self.others or {}).get(key)
-        return bool(b and not b._stopping)
+        return bool(b and not b._stopping and not getattr(b, "finished", False))
 
     def toggle_robot(self, key, start=None, save=None):
         """Switch a second robot's brain on or off (CASE). Remembered for next time."""
@@ -429,6 +434,8 @@ class TrayState:
         self.others = self.others or {}
         save = save or tars_start.save_settings
         names = list(tars_start.load_settings().get("robots") or ["tars"])
+        if not self.robot_on(key):
+            self.others.pop(key, None)            # one that stopped by itself: start afresh
         if self.robot_on(key):
             self.others.pop(key).stop()
             names = [n for n in names if n != key]

@@ -189,3 +189,29 @@ class RelaunchAfterUpdateTests(unittest.TestCase):
         brain.run(max_runs=5)
         self.assertEqual(len(runs), 1)              # didn't just loop the brain
         self.assertEqual(relaunched, [True])
+
+
+import io  # noqa: E402
+
+
+class AlreadyRunningTests(unittest.TestCase):
+    def test_old_copy_still_closing_is_retried_and_a_stopped_brain_counts_as_off(self):
+        codes = [4, 4, 0]
+
+        class Proc:
+            def __init__(self, code):
+                self.code = code
+
+            def wait(self):
+                return self.code
+
+            def poll(self):
+                return self.code
+        brain = tars_tray.Brain(io.StringIO(), popen=lambda cmd, **kw: Proc(codes.pop(0)),
+                                sleep=lambda s: None)
+        brain.run(max_runs=5)
+        self.assertEqual(codes, [])                  # tried again until it really started
+        self.assertTrue(brain.finished)
+        state = tars_tray.TrayState.__new__(tars_tray.TrayState)
+        state.others = {"case": brain}
+        self.assertFalse(state.robot_on("case"))     # shows off, so one click turns him on

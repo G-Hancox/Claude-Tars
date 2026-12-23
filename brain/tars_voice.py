@@ -1150,6 +1150,7 @@ LEVEL_COMMAND = (r"(?:(?:set|change|turn|put|make) )?(?:your |the )?"
 LOCK_PORT = tars_robot.LOCK_PORT    # only one voice program per robot (see single_instance)
 OFF_AFTER_S = 60                   # this long without reaching TARS means his power is off
 UPDATED_EXIT = 3                   # "new code installed, start me again"
+ALREADY_EXIT = 4                   # "another copy still has the lock": the tray tries again
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0   # run Claude Code without flashing a window
 
 
@@ -1208,7 +1209,7 @@ def wait_for_tars(tars, quiet=False, meanwhile=None):
             return after
         except TarsError as e:
             if not said:
-                print("Waiting for TARS to be switched on..." if quiet else f"  {e}  Retrying.", flush=True)
+                print(f"Waiting for {tars_robot.ROBOTS[tars_robot.KEY]['name']} to be switched on..." if quiet else f"  {e}  Retrying.", flush=True)
                 said = True
             if meanwhile:
                 try:
@@ -1246,9 +1247,10 @@ def main(argv=None):
         return 0
     lock = single_instance()
     if lock is None:
-        print("TARS's voice program is already running (in the background, if you set him to run\n"
-              "always). He's listening already; there's nothing more to start.")
-        return 0
+        name = tars_robot.ROBOTS[tars_robot.KEY]["name"]
+        print(f"{name}'s voice program is already running (in the background, if you set him to run\n"
+              "always). He's listening already; there's nothing more to start.", flush=True)
+        return ALREADY_EXIT if always else 0
     voice.restore_conversation()     # a conversation the brain was in when it last stopped
     import tars_pc_voice
     tars_pc_voice.install()          # body off: he talks through the PC's speakers instead
@@ -1261,7 +1263,7 @@ def main(argv=None):
     except ImportError:
         print("Note: speech-to-text isn't installed, so only typed questions from the phone page\n"
               "will work. To use your voice: pip install faster-whisper\n")
-    print(f"Connecting to TARS at {tars.url} ...", flush=True)
+    print(f"Connecting to {tars_robot.ROBOTS[tars_robot.KEY]['name']}'s body at {tars.url} ...", flush=True)
     first = True
     while True:
         def meanwhile():                 # while his body's off: chats on the PC still get diaried
@@ -1306,7 +1308,7 @@ def main(argv=None):
         result = run_session(tars, voice, after, stop_when_off=always)
         if result != "off":
             return result
-        print("TARS is switched off. Waiting for him to come back.", flush=True)
+        print(f"{tars_robot.ROBOTS[tars_robot.KEY]['name']} is switched off. Waiting for him to come back.", flush=True)
         tars_transcript.write("PC", "TARS switched off (lost touch for a minute).", "event")
 
 
