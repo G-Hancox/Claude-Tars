@@ -211,7 +211,8 @@ def find_claude():
 # ---- small PC settings (%USERPROFILE%\.claude_tars\settings.json) ----------------------------
 
 SETTINGS = {"open_chat_on_power_on": True,        # open the chat window when he's switched on
-            "control_shortcuts": False,          # the "TARS Control" shortcuts were made once
+            "control_shortcuts": False,          # the old "TARS Control" shortcuts were made once
+            "endurance_shortcuts": False,        # ...and renamed "Endurance" once
             "voice_model": "",   # "sonnet" or "haiku" for quicker replies; blank: Claude Code's default
             # The chat window shows the transcript now, so the old separate window stays shut.
             "open_transcript_window_on_power_on": False,
@@ -421,12 +422,12 @@ def run_always(tray=True):
         start_brain_in_background()
         return 0
     sys.path.insert(0, HERE)
-    if os.name == "nt" and not load_settings().get("control_shortcuts"):
+    if os.name == "nt" and not load_settings().get("endurance_shortcuts"):
         try:                              # once: if G deletes one, it stays deleted
-            make_app_shortcuts()          # "TARS Control" in the Start menu and on the desktop
-            save_settings({"control_shortcuts": True})
+            rename_old_shortcuts(load_settings().get("control_shortcuts"))
+            save_settings({"endurance_shortcuts": True, "control_shortcuts": True})
         except Exception as e:  # noqa: BLE001
-            log.write(f"(Couldn't add the TARS Control shortcuts: {e})\n")
+            log.write(f"(Couldn't add the Endurance shortcuts: {e})\n")
     import tars_tray
     def relaunch():
         # The tray icon runs from this process, so new code (new menu items) only shows if this
@@ -459,7 +460,7 @@ def run_always(tray=True):
 
 
 def open_control(wait=40.0, popen=subprocess.Popen, sleep=None):
-    """The "TARS Control" shortcut: the Control Center window, starting the brain (and tray)
+    """The "Endurance" shortcut: the Endurance window, starting the brain (and tray)
     first if it isn't running."""
     import time as _t
     sys.path.insert(0, HERE)
@@ -477,29 +478,43 @@ def open_control(wait=40.0, popen=subprocess.Popen, sleep=None):
     return 0
 
 
-def app_shortcuts():
-    """Where the "TARS Control" shortcuts go: the Start menu and the desktop."""
+APP_NAME = "Endurance"
+
+
+def app_shortcuts(name=APP_NAME):
+    """Where the "Endurance" shortcuts go: the Start menu and the desktop."""
     start = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Start Menu", "Programs",
-                         "TARS Control.lnk")
+                         name + ".lnk")
     desk = os.path.join(os.path.expanduser("~"), "Desktop")
     one = os.path.join(os.path.expanduser("~"), "OneDrive", "Desktop")    # OneDrive moves the desktop
     desk = one if os.path.isdir(one) else desk
-    return [start, os.path.join(desk, "TARS Control.lnk")]
+    return [start, os.path.join(desk, name + ".lnk")]
 
 
-def make_app_shortcuts(run=subprocess.call, force=False):
-    """Add the "TARS Control" shortcuts (TARS icon) if they're missing. Returns how many were made."""
+def rename_old_shortcuts(had_old, run=subprocess.call):
+    """The window was "TARS Control" before it was Endurance. Where an old shortcut still
+    stands, swap it for an Endurance one; one G deleted stays gone. First time ever: make both."""
+    olds = app_shortcuts("TARS Control")
+    keep = [new for old, new in zip(olds, app_shortcuts()) if not had_old or os.path.exists(old)]
+    for old in olds:
+        if os.path.exists(old):
+            os.remove(old)
+    return make_app_shortcuts(run=run, paths=keep)
+
+
+def make_app_shortcuts(run=subprocess.call, force=False, paths=None):
+    """Add the "Endurance" shortcuts (TARS icon) if they're missing. Returns how many were made."""
     q = lambda v: v.replace("'", "''")   # noqa: E731 - PowerShell single-quote escaping
     icon = os.path.join(HERE, "icons", "tars-icon.ico")
     made = 0
-    for path in app_shortcuts():
+    for path in (app_shortcuts() if paths is None else paths):
         if (os.path.exists(path) and not force) or not os.path.isdir(os.path.dirname(path)):
             continue
         script = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{q(path)}');"
                   f"$s.TargetPath='{q(pythonw())}';"
                   f"$s.Arguments='\"{q(os.path.abspath(__file__))}\" control';"
                   f"$s.WorkingDirectory='{q(HERE)}';$s.IconLocation='{q(icon)}';"
-                  f"$s.Description='TARS Control Center';$s.Save()")
+                  f"$s.Description='Endurance: TARS and CASE';$s.Save()")
         if run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
                creationflags=0x08000000 if os.name == "nt" else 0) == 0:
             made += 1

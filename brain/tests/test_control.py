@@ -135,7 +135,7 @@ class ServerTests(unittest.TestCase):
             return resp.read()
 
     def test_page_and_state(self):
-        self.assertIn(b"TARS // CTRL", self.req("/"))
+        self.assertIn(b"ENDURANCE", self.req("/"))
         st = json.loads(self.req("/api/control/state"))
         self.assertEqual(st["power"], "awake")
         self.assertIn("case", st["training"])

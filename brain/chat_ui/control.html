@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>TARS Control</title>
+<title>Endurance</title>
 <link rel="icon" href="/favicon.png">
 <style>
 :root{--bg:#0b0d10;--panel:#12151a;--line:#232831;--line2:#2f3540;--text:#d9dde3;--dim:#8a919c;--faint:#565d68;
@@ -73,7 +73,7 @@ input:focus{border-color:var(--amber)}
 <canvas id="space" aria-hidden="true"></canvas>
 <div class="app">
 <nav class="frame">
-  <div class="brand">TARS // CTRL</div>
+  <div class="brand">ENDURANCE</div>
   <a data-go="units" class="on">Robots</a><a data-go="power">Power</a><a data-go="training">Voice training</a>
   <a data-go="behavior">Behavior</a><a data-go="people">People</a><a data-go="maint">Maintenance</a>
   <a id="openchat">Open chat ↗</a>
@@ -272,7 +272,13 @@ load();setInterval(()=>{if($("modal").hidden&&document.activeElement.tagName!=="
     const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);
     v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(0,0,0,.55)");g.fillStyle=v;g.fillRect(0,0,W,H);
   }
-  let t;addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(draw,150)});draw();
+  // A picture of G's own (backdrop.jpg in .claude_tars) takes its place when there is one.
+  const pic=new Image();
+  pic.onload=()=>{cv.remove();const b=document.body.style;
+    b.backgroundImage="radial-gradient(ellipse at center,rgba(0,0,0,.15),rgba(0,0,0,.6)),url(/backdrop)";
+    b.backgroundSize="cover";b.backgroundPosition="center";b.backgroundAttachment="fixed"};
+  pic.onerror=()=>{let t;addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(draw,150)});draw()};
+  pic.src="/backdrop";
 })();
 </script>
 </body>

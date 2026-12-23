@@ -1,9 +1,9 @@
-"""The Control Center: everything in the tray menu, as an app window (chat_ui/control.html).
+"""Endurance (the Control Center): everything in the tray menu, as an app window (chat_ui/control.html).
 
 It's served by the tray's own process (not the brain), on 127.0.0.1:CONTROL_PORT, so it keeps
 working while the brain restarts. Closing the window only closes the window: the tray, the
 brain and the robots carry on. Open it from the tray, the gear in the chat window, or the
-"TARS Control" shortcut (Start menu and desktop), which starts the brain first if it isn't
+"Endurance" shortcut (Start menu and desktop), which starts the brain first if it isn't
 running.
 
 Risky buttons (shut down, reboot, forget someone) ask in the page before they get here, so
@@ -256,6 +256,22 @@ def _post_local(port, path, body):
 
 # ---- the server --------------------------------------------------------------------------------
 
+BACKDROPS = (("backdrop.jpg", "image/jpeg"), ("backdrop.jpeg", "image/jpeg"),
+             ("backdrop.png", "image/png"), ("backdrop.webp", "image/webp"))
+
+
+def backdrop(folder=None):
+    """A picture of G's own for behind the cards, kept in .claude_tars (never in the repo).
+    (path, type), or None: then the page draws its own black hole."""
+    import tars_robot
+    folder = folder or tars_robot.SHARED
+    for name, ctype in BACKDROPS:
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            return path, ctype
+    return None
+
+
 def make_server(state, port=CONTROL_PORT, host="127.0.0.1", opener=None):
     files = {"/": ("control.html", "text/html; charset=utf-8"),
              "/favicon.png": (os.path.join("..", "icons", "tars-tray.png"), "image/png")}
@@ -294,6 +310,12 @@ def make_server(state, port=CONTROL_PORT, host="127.0.0.1", opener=None):
                     return self._send(404, {"error": "missing"})
             if path == "/api/control/state":
                 return self._send(200, snapshot(state))
+            if path == "/backdrop":
+                found = backdrop()
+                if not found:
+                    return self._send(404, {"error": "no backdrop picture"})
+                with open(found[0], "rb") as f:
+                    return self._send(200, f.read(), found[1])
             self._send(404, {"error": "not found"})
 
         def do_POST(self):

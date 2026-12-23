@@ -303,3 +303,24 @@ class ControlShortcutTests(__import__("unittest").TestCase):
         self.assertEqual(made, 1)                         # no folder, no shortcut
         self.assertIn("tars-icon.ico", scripts[0])
         self.assertIn('" control', scripts[0])
+
+
+class EnduranceRenameTests(unittest.TestCase):
+    def test_old_shortcut_swapped_deleted_one_stays_gone(self):
+        import os, tempfile, tars_start
+        d = tempfile.mkdtemp()
+        real = tars_start.app_shortcuts
+        made = []
+        try:
+            tars_start.app_shortcuts = lambda name=tars_start.APP_NAME: [
+                os.path.join(d, "start-" + name + ".lnk"), os.path.join(d, "desk-" + name + ".lnk")]
+            open(os.path.join(d, "start-TARS Control.lnk"), "w").close()     # desktop one was deleted
+            def run(args, **k):
+                made.append(args[-1])
+                return 0
+            n = tars_start.rename_old_shortcuts(True, run=run)
+        finally:
+            tars_start.app_shortcuts = real
+        self.assertEqual(n, 1)
+        self.assertIn("start-Endurance.lnk", made[0])
+        self.assertFalse(os.path.exists(os.path.join(d, "start-TARS Control.lnk")))

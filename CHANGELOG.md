@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.50.0 (2026-12-23)
+- **The Control Center is now Endurance:** window title, sidebar, tray item, the chat window's button and the shortcuts. The old "TARS Control" shortcuts are swapped for "Endurance" ones by themselves (one you'd deleted stays gone).
+- **Your own backdrop:** save a picture as `backdrop.jpg` (or .png/.webp) in `.claude_tars` and Endurance shows it behind the cards instead of its drawn black hole. It stays on the PC, never in the repo.
+
 ## 0.49.4 (2026-12-23)
 - **CASE stays on through updates and restarts:** after an update the new copy of CASE's brain could start while the old one was still closing, see it, and quit, while the tray still thought he was on. One click then "turned him off" and forgot him. Now the new copy waits and tries again, a brain that stopped by itself shows as off, and one click turns him on. (G's settings were set back to start CASE.)
 - **Cards don't flicker or stay empty:** looking for a switched-off body (CASE's `case.local`, or TARS's address) could take longer than the Control Center waited, so TARS's card blinked out and CASE's never filled. The chat app now looks for the body in the background, and the Control Center keeps each robot's last answer for 30 seconds.
