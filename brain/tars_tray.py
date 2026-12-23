@@ -44,7 +44,7 @@ class Brain:
         self._stopping = False
 
     def run(self, max_runs=None):
-        runs = 0
+        runs, already = 0, 0
         while not self._stopping and (max_runs is None or runs < max_runs):
             runs += 1
             env = {**os.environ, "TARS_ROBOT": self.robot}
@@ -62,9 +62,13 @@ class Brain:
                 continue
             if code == 0:                              # asked to quit (Stop TARS always.bat)
                 break
-            if code == 4:                              # tars_voice.ALREADY_EXIT: the old copy
-                self.log.write("--- the old copy is still closing; trying again in 15 s ---\n")
-                self.sleep(15)                         # (after an update) hasn't let go yet
+            if code == 4:                              # tars_voice.ALREADY_EXIT: an old copy
+                already += 1                           # still has his lock
+                if already >= 2 and self._ask_old_copy_to_quit():
+                    self.log.write("--- an old copy was still running: asked it to quit ---\n")
+                else:
+                    self.log.write("--- the old copy is still closing; trying again in 15 s ---\n")
+                self.sleep(15)
                 continue
             if code == 3:                              # tars_voice.UPDATED_EXIT
                 if self.relaunch:
@@ -92,7 +96,31 @@ class Brain:
 
     def _kill(self):
         if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
+            if os.name == "nt":
+                # A venv's pythonw.exe is a small launcher that runs the real Python as its
+                # child; terminate() only ends the launcher and leaves the brain running (and
+                # holding his lock, so the next copy can't start). Take the whole tree.
+                try:
+                    subprocess.call(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"],
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                    creationflags=NO_WINDOW)
+                except OSError:
+                    pass
+            if self.proc.poll() is None:
+                self.proc.terminate()
+
+    def _ask_old_copy_to_quit(self):
+        """A copy left behind by an earlier tray still has his lock: ask it to quit (the lock
+        port understands "quit"), so this tray's copy can take over."""
+        import socket
+        import tars_robot
+        try:
+            with socket.create_connection(("127.0.0.1", tars_robot.ROBOTS[self.robot]["lock_port"]),
+                                          timeout=3) as c:
+                c.sendall(b"quit")
+            return True
+        except OSError:
+            return False
 
 
 def start_robot(key):

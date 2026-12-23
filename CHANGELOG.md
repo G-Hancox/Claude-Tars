@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.50.2 (2026-12-23)
+- **CASE really comes back after updates now:** stopping his brain only ended Windows' small Python launcher, and the real brain kept running underneath, holding his lock. So after every update the new CASE couldn't start. The tray now ends the whole process tree, and if an old copy is still holding on after two tries, it asks that copy to quit (through his lock, the same way "Stop TARS always" does) and takes over.
+
 ## 0.50.1 (2026-12-23)
 - **Windows open at the right size:** Endurance and the chat window size themselves to fit what's on them when they open (never bigger than the screen, and moved back onto it if needed). You can still resize them by hand.
 
