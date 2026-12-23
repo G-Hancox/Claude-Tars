@@ -237,7 +237,7 @@ def engine(robot=None):
     return _state["engine"]
 
 
-def make_engine(path, kind, robot=None):
+def make_engine(path, kind, robot=None, tune=None):
     """A voice engine: the body's own voice code, set the way that kind of voice sounds best."""
     ensure_piper()
     if PI_DIR not in sys.path:
@@ -251,13 +251,66 @@ def make_engine(path, kind, robot=None):
                                 c.voice_emotions, c.voice_sentence_pause, c.voice_respell,
                                 c.voice_drive, c.voice_split_commas, c.voice_emotion_ids,
                                 c.voice_reverb, c.voice_reverb_room)
-    if robot == "tars":                            # his trained voice, as his body says it
-        # settings.json "trained_voice": {"drive": 1.4, ...} tries other settings on the PC
+    if kind == "trained":                          # his trained voice, as his body says it:
+        # its own settings, what was tuned by ear (trained-voice.json beside it), then any
+        # settings.json "trained_voice" tweak, then `tune` (the tuner trying something)
         tweak = settings(robot).get("trained_voice") or {}
-        return trained_engine(path, c, **(tweak if isinstance(tweak, dict) else {}))
+        tweak = {**(tweak if isinstance(tweak, dict) else {}), **(tune or {})}
+        if robot != "tars":
+            tweak = {"steadiness": 0.5, "pause": 0.5, "drive": 0.0, "reverb": 0.2, **tweak}
+        return trained_engine(path, c, **tweak)
     sounds = os.path.join(os.path.dirname(path), "hesitations") if kind == "trained" else None
     return PiperVoiceEngine(path, None, 1.0, 0.5, False, 0.5, {}, 0.0, False, None, 0.2, 0.3,
                             hesitations=sounds)
+
+
+TUNE_KEYS = ("pace", "steadiness", "pause", "drive", "reverb", "split_commas")
+
+
+def tune_now(robot="tars"):
+    """The trained voice's settings as they stand (what the tuner's sliders start from)."""
+    path, kind = model_for(robot)
+    if kind != "trained":
+        return None
+    eng = make_engine(path, kind, robot)
+    return {"pace": eng.length_scale, "steadiness": round(max(0.0, (1 - eng.noise_w / 0.8) / 0.85), 2),
+            "pause": eng.sentence_pause, "drive": eng.drive, "reverb": eng.reverb,
+            "split_commas": eng.split_commas}
+
+
+def try_tune(robot, tune, text):
+    """Play a line in the trained voice with these settings, without saving them."""
+    path, kind = model_for(robot)
+    if kind != "trained":
+        raise RuntimeError("no trained voice yet: it's made when voice training finishes")
+    play(make_engine(path, kind, robot, tune=tune).wav(text, None, None))
+
+
+def save_tune(robot, tune):
+    """Keep these settings: written beside his trained voice (trained-voice.json), so the PC
+    uses them now and 'Use trained on body' takes them to the Pi."""
+    if PI_DIR not in sys.path:
+        sys.path.insert(0, PI_DIR)
+    from tars.audio import TUNE_FILE, clean_tune
+    path, kind = model_for(robot)
+    if kind != "trained":
+        raise RuntimeError("no trained voice yet")
+    keep = clean_tune({k: v for k, v in (tune or {}).items() if k in TUNE_KEYS})
+    out = os.path.join(os.path.dirname(path), TUNE_FILE)
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(keep, f, indent=1)
+    data = {}
+    try:                                          # the old settings.json tweak would override it
+        with open(_settings_file(robot), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        pass
+    if "trained_voice" in data:
+        data.pop("trained_voice")
+        with open(_settings_file(robot), "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+    _state["engine_key"] = None                   # reload with them
+    return keep
 
 
 def compare(which, text="Humor setting, seventy five percent. Confirmed.", robot="tars"):

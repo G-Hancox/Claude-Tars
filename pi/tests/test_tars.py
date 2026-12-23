@@ -1734,3 +1734,27 @@ class SpeechDetectorTests(unittest.TestCase):
         lst.speech = Speech()
         lst._capture(acknowledge=False, max_s=12.0)
         self.assertLess(lst._stream.n, 40)                         # ended ~1.1 s after you stopped
+
+
+class TuneFileTests(unittest.TestCase):
+    def test_tuned_settings_beside_the_voice_are_used_and_kept_in_range(self):
+        import tempfile
+        from tars import audio
+        from tars.config import Config
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, audio.TUNE_FILE), "w") as f:
+            json.dump({"drive": 9, "pace": 1.2, "nonsense": 1}, f)
+        self.assertEqual(audio.tuned(os.path.join(d, "TARS-trained.onnx")), {"drive": 4.0, "pace": 1.2})
+        seen = {}
+
+        class Fake:
+            def __init__(self, *a, **kw):
+                seen["a"] = a
+        real = audio.PiperVoiceEngine
+        audio.PiperVoiceEngine = Fake
+        try:
+            audio.trained_engine(os.path.join(d, "TARS-trained.onnx"), Config(), pace=0.9)
+        finally:
+            audio.PiperVoiceEngine = real
+        self.assertEqual(seen["a"][2], 0.9)      # what's being tried wins
+        self.assertEqual(seen["a"][7], 4.0)      # the saved overdrive, capped

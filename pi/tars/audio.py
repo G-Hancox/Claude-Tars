@@ -457,16 +457,47 @@ def speaker_sound(wav_bytes, drive=1.5, rate=16000):
     return out.getvalue()
 
 
+TUNE_FILE = "trained-voice.json"     # settings tuned by ear on the PC, sent with the voice
+TUNE_LIMITS = {"pace": (0.5, 2.0), "steadiness": (0.0, 1.0), "pause": (0.0, 2.0),
+               "drive": (0.0, 4.0), "reverb": (0.0, 1.0)}
+
+
+def clean_tune(values):
+    """Only known settings, inside their limits ({"drive": 9} -> {"drive": 4.0})."""
+    out = {}
+    for k, x in (values or {}).items():
+        if k == "split_commas":
+            out[k] = bool(x)
+        elif k in TUNE_LIMITS:
+            try:
+                lo, hi = TUNE_LIMITS[k]
+                out[k] = max(lo, min(hi, float(x)))
+            except (TypeError, ValueError):
+                pass
+    return out
+
+
+def tuned(model):
+    """The tuned settings saved beside a trained voice, {} if none."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.expanduser(model)), TUNE_FILE)) as f:
+            return clean_tune(json.load(f))
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
 def trained_engine(model, cfg, **change):
-    """The trained voice with its own settings (cfg.voice_trained_*), on the body and on the PC
-    alike. `change` overrides any of them by its short name (pace, steadiness, pause,
-    split_commas, drive)."""
+    """The trained voice with its own settings (cfg.voice_trained_*, then anything tuned by
+    ear in trained-voice.json beside it), on the body and on the PC alike. `change` overrides
+    any of them by its short name (pace, steadiness, pause, split_commas, drive, reverb)."""
     v = {k: getattr(cfg, "voice_trained_" + k) for k in
          ("pace", "steadiness", "pause", "split_commas", "drive")}
-    v.update({k: x for k, x in change.items() if k in v and x is not None})
+    v["reverb"] = cfg.voice_reverb
+    v.update(tuned(model))
+    v.update({k: x for k, x in clean_tune(change).items() if x is not None})
     return PiperVoiceEngine(model, None, v["pace"], v["steadiness"], False, v["pause"],
                             cfg.voice_respell, v["drive"], v["split_commas"], None,
-                            cfg.voice_reverb, cfg.voice_reverb_room,
+                            v["reverb"], cfg.voice_reverb_room,
                             hesitations=os.path.join(os.path.dirname(os.path.expanduser(model)), HES_DIR))
 
 

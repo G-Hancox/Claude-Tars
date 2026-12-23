@@ -141,6 +141,7 @@ def snapshot(state):
                      "chat_on_power_on": _safe(state.chat_on_power_on, False),
                      "gaming": _safe(state.gaming, False)},
         "robots": robots, "people": people,
+        "update_ready": bool(getattr(state, "update_ready", None)),
         "training": {k: training(k) for k in tars_robot.ROBOTS},
     }
 
@@ -216,6 +217,32 @@ def do(state, body):
         line = "Hmm. Let me think about that. Uh, yes. Um, probably."
         threading.Thread(target=lambda: tars_pc_voice.compare("trained", line, robot), daemon=True).start()
         state.message = "playing his thinking sounds on the PC..."
+    elif a in ("tune_get", "tune_play", "tune_save"):
+        import tars_pc_voice
+        tune = body.get("tune") if isinstance(body.get("tune"), dict) else {}
+        if a == "tune_get":
+            try:
+                now = tars_pc_voice.tune_now(robot)
+            except Exception as e:  # noqa: BLE001
+                return {"ok": False, "message": f"couldn't load his voice: {e}"}
+            if now is None:
+                return {"ok": False, "message": "No trained voice yet: it's made when training finishes."}
+            return {"ok": True, "tune": now}
+        if a == "tune_play":
+            if tars_pc_voice.model_for(robot)[1] != "trained":
+                return {"ok": False, "message": "No trained voice yet: it's made when training finishes."}
+            text = str(body.get("text") or "").strip()[:300] or \
+                "Hmm. Humor setting, seventy five percent. Self destruct sequence, in T minus ten, nine..."
+            threading.Thread(target=lambda: _safe(lambda: tars_pc_voice.try_tune(robot, tune, text), None),
+                             daemon=True).start()
+            state.message = "playing it on the PC..."
+        else:
+            try:
+                kept = tars_pc_voice.save_tune(robot, tune)
+            except Exception as e:  # noqa: BLE001
+                return {"ok": False, "message": f"couldn't save: {e}"}
+            state.message = ("saved: the PC uses it now. 'Use trained on body' takes it to his body")
+            return {"ok": True, "message": state.message, "tune": kept}
     elif a == "voice_to_body":
         threading.Thread(target=lambda: state.put_trained_voice_on_body(robot), daemon=True).start()
         state.message = "sending the trained voice to his body (it takes a minute)..."

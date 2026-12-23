@@ -335,6 +335,10 @@ class TrayState:
             for src, dst in ((path, "TARS-trained.onnx"), (path + ".json", "TARS-trained.onnx.json")):
                 with open(src, "rb") as f:
                     body.upload_voice(dst, f.read())
+            tune = os.path.join(os.path.dirname(path), "trained-voice.json")
+            if os.path.isfile(tune):                # what was tuned by ear goes along
+                with open(tune, "rb") as fh:
+                    body.upload_voice("trained-voice.json", fh.read())
             import tars_hesitations                 # his real "hmm"s go along, if made
             for f in tars_hesitations.files(key):
                 with open(os.path.join(tars_hesitations.out_dir(key), f), "rb") as fh:
@@ -601,6 +605,23 @@ def icon_image(power):
     return im
 
 
+UPDATE_CHECK_S = 2 * 3600
+
+
+def check_for_update(state, latest=None, installed=None):
+    """Newer code on GitHub than what's running? Sets state.update_ready, and returns the
+    version only the first time it's seen (so the pop-up comes once per update)."""
+    import tars_start
+    sha = (latest or tars_start.latest_version)()
+    have = (installed or tars_start.installed_version)()
+    if not sha or not have or sha == have:
+        state.update_ready = None
+        return None
+    first = getattr(state, "update_ready", None) != sha
+    state.update_ready = sha
+    return sha if first else None
+
+
 def run_tray(pystray, state, brain):
     Item, Menu = pystray.MenuItem, pystray.Menu
 
@@ -629,6 +650,8 @@ def run_tray(pystray, state, brain):
 
     menu = Menu(
         Item(lambda item: state.status_text(), None, enabled=False),
+        Item("★ New update ready: install it now", act(state.update_brain),
+             visible=lambda item: bool(getattr(state, "update_ready", None))),
         Menu.SEPARATOR,
         Item("Talk to TARS (chat window)", act(state.chat), default=True),
         Item("Endurance (everything here, as a window)", act(state.control_center)),
@@ -707,5 +730,20 @@ def run_tray(pystray, state, brain):
                 pass
             time.sleep(POLL_S)
     threading.Thread(target=poll, daemon=True).start()
+
+    def nudge():
+        # Every couple of hours: is there newer code on GitHub? Then say so, once per version.
+        time.sleep(120)
+        while True:
+            sha = check_for_update(state)
+            if sha:
+                try:
+                    icon.notify("New code for TARS is ready. Tray → \"New update ready\", or Update "
+                                "everything now in Endurance.", "TARS update")
+                    redraw(icon)
+                except Exception:  # noqa: BLE001 - notifications off: the menu item still shows
+                    pass
+            time.sleep(UPDATE_CHECK_S)
+    threading.Thread(target=nudge, daemon=True).start()
     brain.on_exit = icon.stop      # Stop TARS always.bat also takes the icon away
     icon.run()

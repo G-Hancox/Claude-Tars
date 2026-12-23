@@ -176,6 +176,12 @@ only closes the window: the tray, the brain and the robots keep running. It's se
 tray's own process on this PC only (http://127.0.0.1:47830), so it keeps working while the
 brain restarts.
 
+**Voice tuner:** sliders under the voice panel for the trained voice (overdrive, pace, flow,
+sentence gaps, room). Play tries them on the PC; Save keeps them beside the voice, and Use
+trained on body takes them to the Pi.
+
+**Update nudge:** the tray checks GitHub every two hours and says once when new code is ready.
+
 **Thinking sounds:** after training, **Find thinking sounds** in the voice panel cuts his real
 "hmm", "um" and "uh" out of his recordings (see `tars_hesitations.py`), so a written "Hmm" is
 heard as the sound, not read as a word.

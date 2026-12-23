@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.53.0 (2026-12-23)
+- **Voice tuner:** Endurance's voice panel has sliders for the trained voice: overdrive, pace, flow, the gap between sentences, room, and breaks at commas. **Play** says a line (yours, or a test line with a "hmm" in it) on the PC without saving; **Save** keeps the settings in `trained-voice.json` beside the voice, so the PC uses them straight away and **Use trained on body** takes them to the Pi (the Pi checks every setting is in range).
+- **Update nudge:** every two hours the tray checks GitHub. When there's newer code it pops up a notice once, adds "★ New update ready: install it now" to the top of the tray menu, and lights up Endurance's Update button.
+
 ## 0.52.0 (2026-12-23)
 - **Real thinking sounds:** Piper reads a written "Hmm" or "Um" as a word, and the trained voice never learned them (its transcripts leave them out). **Find thinking sounds** (Endurance's voice panel, or tray → Voice training) listens to his recordings again with Whisper told to keep the "um"s, and cuts out up to 10 clean ones each of hmm, um and uh, only from stretches kept as his voice. From then on any "hmm", "um" or "uh" in a line plays one of them, with the same grit and room as his voice. On the PC that starts straight away; **Use trained on body** sends them to the Pi too (`/voice_upload?file=hesitations/hmm_1.wav`). **Hear thinking sounds** plays a test line. Kept beside the trained voice, personal use only, never in the repo. Run it after training: it uses the graphics card.
 

@@ -215,3 +215,17 @@ class AlreadyRunningTests(unittest.TestCase):
         state = tars_tray.TrayState.__new__(tars_tray.TrayState)
         state.others = {"case": brain}
         self.assertFalse(state.robot_on("case"))     # shows off, so one click turns him on
+
+
+class UpdateNudgeTests(unittest.TestCase):
+    def test_says_once_per_new_version_and_clears_when_current(self):
+        class S:
+            pass
+        s = S()
+        self.assertEqual(tars_tray.check_for_update(s, lambda: "new1", lambda: "old"), "new1")
+        self.assertIsNone(tars_tray.check_for_update(s, lambda: "new1", lambda: "old"))   # no repeat
+        self.assertEqual(s.update_ready, "new1")
+        self.assertEqual(tars_tray.check_for_update(s, lambda: "new2", lambda: "old"), "new2")
+        self.assertIsNone(tars_tray.check_for_update(s, lambda: "new2", lambda: "new2"))
+        self.assertIsNone(s.update_ready)
+        self.assertIsNone(tars_tray.check_for_update(s, lambda: None, lambda: "old"))     # offline

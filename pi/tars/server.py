@@ -367,17 +367,22 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             """A voice trained on the PC: the body is the file (?file=TARS-trained.onnx, or its
             .onnx.json). Saved beside his own voice; nothing changes until /voice_use."""
             from urllib.parse import parse_qs, urlsplit
-            from .audio import HES_DIR, HES_NAME, TRAINED_VOICE, voice_dir
+            from .audio import HES_DIR, HES_NAME, TRAINED_VOICE, TUNE_FILE, clean_tune, voice_dir
             if not cfg:
                 return self._send(503, {"error": "no settings here"})
             name = (parse_qs(urlsplit(self.path).query).get("file") or [""])[0]
             sound = name.startswith(HES_DIR + "/") and HES_NAME.match(name[len(HES_DIR) + 1:])
-            if name not in (TRAINED_VOICE, TRAINED_VOICE + ".json") and not sound:
+            if name not in (TRAINED_VOICE, TRAINED_VOICE + ".json", TUNE_FILE) and not sound:
                 raise BadRequest(f"file must be {TRAINED_VOICE}, {TRAINED_VOICE}.json or "
                                  f"{HES_DIR}/hmm_1.wav (a thinking sound)")
             data = self._body(MAX_VOICE)
             if not data:
                 raise BadRequest("empty file")
+            if name == TUNE_FILE:                    # settings: only known ones, in range
+                try:
+                    data = json.dumps(clean_tune(json.loads(data)), indent=1).encode()
+                except ValueError:
+                    raise BadRequest("trained-voice.json must be JSON") from None
             folder = voice_dir(cfg)
             if sound:
                 folder, name = os.path.join(folder, HES_DIR), name[len(HES_DIR) + 1:]

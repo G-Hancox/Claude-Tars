@@ -55,6 +55,12 @@ button.warn{border-color:#5a2f26;color:var(--red)}button.warn:hover{border-color
 .stats{display:flex;align-items:flex-end;gap:28px;margin-bottom:10px}
 .tag{font:10px var(--mono);letter-spacing:.1em;padding:2px 7px;border:1px solid var(--line2);border-radius:3px;color:var(--dim);margin-left:4px}
 .tag.on{color:var(--green);border-color:rgba(95,211,138,.4)}
+.tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 18px}
+.tgrid label{font:11px var(--mono);letter-spacing:.06em;color:var(--dim);display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}
+.tgrid label input[type=range]{grid-column:1/3;width:100%;accent-color:var(--amber)}
+.tgrid label b{font-weight:600;color:var(--amber2);grid-row:1;grid-column:2}
+.tgrid label.chk{display:flex;gap:8px;align-items:center}.tgrid small{color:var(--faint)}
+button.hot{border-color:var(--amber);color:#1a1006;background:var(--amber)}
 .seg{display:flex;gap:6px}.seg button{padding:3px 10px;font-size:10px}.seg button.on{background:var(--amber);color:#1a1006;border-color:var(--amber)}
 .seg button.c.on{background:var(--case);border-color:var(--case)}
 .person{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.person button.known{border-color:rgba(95,211,138,.45);color:var(--green)}.person button{padding:4px 8px;font-size:10px}
@@ -121,6 +127,18 @@ input:focus{border-color:var(--amber)}
       <span class="person"><button data-a="voice_hear" data-which="community" data-vr id="vhearc">Hear current</button><button data-a="voice_hear" data-which="trained" data-vr>Hear trained</button><button data-a="voice_sounds" data-vr title="Cut his real hmm, um and uh out of his recordings (after training: it uses the graphics card)">Find thinking sounds</button><button data-a="voice_hear_sounds" data-vr>Hear thinking sounds</button>
       <button data-a="voice_to_body" data-vr id="vtobody" data-ask="Put the trained voice on his body?\n\nIt's sent to the Pi (about a minute) and he restarts with it. His current voice stays there, so you can switch back any time.">Use trained on body</button>
       <button data-a="voice_community" data-vr id="vback" class="warn">Back to current</button></span></div>
+    <div id="tuner" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+      <div class="row" style="border:0;padding:0 0 8px"><span>Tune his trained voice<small>Move a slider, press Play, keep what sounds right</small></span>
+        <span class="person"><button id="tload">Load</button><button id="tplay">Play</button><button id="tsave">Save</button></span></div>
+      <div class="tgrid">
+        <label>Overdrive<input type="range" id="t_drive" min="0" max="3" step="0.05"><b id="v_drive">—</b></label>
+        <label>Pace <small>slower →</small><input type="range" id="t_pace" min="0.7" max="1.6" step="0.01"><b id="v_pace">—</b></label>
+        <label>Flow <small>steadier →</small><input type="range" id="t_steadiness" min="0" max="1" step="0.05"><b id="v_steadiness">—</b></label>
+        <label>Gap between sentences<input type="range" id="t_pause" min="0" max="1.5" step="0.05"><b id="v_pause">—</b></label>
+        <label>Room<input type="range" id="t_reverb" min="0" max="0.5" step="0.01"><b id="v_reverb">—</b></label>
+        <label class="chk"><input type="checkbox" id="t_split_commas"> Little breaks at commas</label>
+      </div>
+      <input id="ttext" placeholder="Line to try (blank = a test line with a hmm in it)" style="width:100%;margin-top:8px"></div>
     <div style="margin-top:8px;text-align:right"><a id="vsetup" class="cap" style="cursor:pointer;text-decoration:underline">Set up voice training (one time)</a></div></div>
   <div class="frame" id="behavior"><div class="label">Behavior</div>
     <div class="row"><span>Idle moments<small>He talks when it's quiet</small></span><button class="sw" data-sw="idle" aria-label="Idle moments"></button></div>
@@ -133,7 +151,7 @@ input:focus{border-color:var(--amber)}
     <div class="add"><input id="newname" placeholder="Learn someone new: their name"><button id="learnnew">Learn</button></div></div>
   <div class="frame span2" id="maint"><div class="label">Maintenance</div>
     <div class="btns" style="grid-template-columns:repeat(3,1fr)">
-      <button data-a="update_all">Update everything</button><button data-a="restart_brain" data-ask="Restart the PC brain?\n\nHe'll be back in a few seconds.">Restart PC brain</button>
+      <button data-a="update_all" id="updbtn">Update everything</button><button data-a="restart_brain" data-ask="Restart the PC brain?\n\nHe'll be back in a few seconds.">Restart PC brain</button>
       <button data-a="tidy">Tidy memory</button><button data-a="log">Open log</button><button data-a="memory">Memory folder</button>
       <button data-a="transcript">Transcript ↗</button><button data-a="phone">Phone page ↗</button></div></div>
 </div></div>
@@ -156,8 +174,19 @@ async function act(body){try{const r=await fetch("/api/control/do",{method:"POST
 document.querySelectorAll("button[data-a]").forEach(b=>b.onclick=async()=>{
   if(b.dataset.ask&&!(await ask(b.dataset.ask.replace(/\\n/g,"\n"))))return;
   act({action:b.dataset.a,robot:b.hasAttribute("data-vr")?vr:b.dataset.r,which:b.dataset.which})});
+const TK=["drive","pace","steadiness","pause","reverb"];
+function tune(){const t={};TK.forEach(k=>t[k]=+$("t_"+k).value);t.split_commas=$("t_split_commas").checked;return t}
+function showTune(t){TK.forEach(k=>{if(t[k]!=null)$("t_"+k).value=t[k];$("v_"+k).textContent=(+$("t_"+k).value).toFixed(2)});
+  if(t.split_commas!=null)$("t_split_commas").checked=!!t.split_commas}
+TK.forEach(k=>$("t_"+k).oninput=()=>$("v_"+k).textContent=(+$("t_"+k).value).toFixed(2));
+async function tuneCall(action,extra,quiet){try{const r=await fetch("/api/control/do",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({action,robot:vr,...extra})});const j=await r.json();if(j.tune)showTune(j.tune);if(!quiet&&(j.message||!j.ok))toast(j.message||"done",!j.ok);return j}
+  catch(e){if(!quiet)toast("The tray isn't answering. Is TARS running?",true)}}
+$("tload").onclick=()=>tuneCall("tune_get");
+$("tplay").onclick=()=>tuneCall("tune_play",{tune:tune(),text:$("ttext").value});
+$("tsave").onclick=async()=>{if(await ask("Keep these settings for his trained voice?\n\nThe PC uses them now; 'Use trained on body' takes them to his body."))tuneCall("tune_save",{tune:tune()})};
 document.querySelectorAll("[data-sw]").forEach(b=>b.onclick=()=>act({action:b.dataset.sw}));
-document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{vr=b.dataset.v;document.querySelectorAll("[data-v]").forEach(x=>x.classList.toggle("on",x===b));draw()});
+document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{vr=b.dataset.v;document.querySelectorAll("[data-v]").forEach(x=>x.classList.toggle("on",x===b));draw();tuneCall("tune_get",{},true)});
 document.querySelectorAll("nav a[data-go]").forEach(a=>a.onclick=()=>{$(a.dataset.go).scrollIntoView({behavior:"smooth",block:"start"});
   document.querySelectorAll("nav a").forEach(x=>x.classList.toggle("on",x===a))});
 $("openchat").onclick=()=>act({action:"chat"});
@@ -181,7 +210,9 @@ function people(){const box=$("plist");box.textContent="";const list=S.people||[
 function fmtLeft(s){if(s==null)return"—";const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h?`${h}h ${m}m`:`${m}m`}
 function draw(){
   if(!S)return;
-  $("ver").textContent="v"+(S.version||"?");
+  $("ver").textContent="v"+(S.version||"?")+(S.update_ready?" · update ready":"");
+  $("updbtn").textContent=S.update_ready?"★ Update ready: install":"Update everything";
+  $("updbtn").classList.toggle("hot",!!S.update_ready);
   const T=S.robots.tars.state, C=S.robots.case;
   $("brainline").innerHTML="";$("brainline").append(el("span","lamp"),T?"PC brain OK":"PC brain starting…");$("brainline").firstChild.style.background=T?"var(--green)":"var(--amber)";
   const tr=$("tring");tr.className="ring "+(S.power==="awake"?"":S.power==="asleep"?"sleep":"off")+(T&&T.thinking?" think":"");
@@ -248,7 +279,7 @@ function fitWindow(contentH,contentW){
 }
 function fitControl(){const m=document.querySelector(".main"),n=document.querySelector("nav");
   fitWindow(Math.max(m.scrollHeight,n.scrollHeight)+28,Math.min(Math.max(innerWidth,1180),1320))}
-const firstLoad=load().then(()=>setTimeout(fitControl,60));
+const firstLoad=load().then(()=>{setTimeout(fitControl,60);tuneCall("tune_get",{},true)});
 setInterval(()=>{if($("modal").hidden&&document.activeElement.tagName!=="INPUT")load()},4000);
 </script>
 <script>
