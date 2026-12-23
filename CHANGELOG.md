@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.45.4 (2026-12-23)
+- Voice training setup shows download progress for the big PyTorch install instead of sitting silent.
+
 ## 0.45.3 (2026-12-23)
 
 - The voice training launcher (.bat) is written with plain Windows line endings; it had doubled

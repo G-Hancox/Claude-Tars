@@ -12,7 +12,7 @@ sudo apt-get install -y -qq python3-dev python3-venv build-essential cmake ninja
      espeak-ng libespeak-ng-dev
 echo "== Piper (the trainer) =="
 if [ ! -d "$PIPER/.git" ]; then
-  git clone -q https://github.com/OHF-Voice/piper1-gpl.git "$PIPER"
+  git clone https://github.com/OHF-Voice/piper1-gpl.git "$PIPER"
 else
   git -C "$PIPER" pull -q --ff-only || true
 fi
@@ -20,7 +20,8 @@ cd "$PIPER"
 [ -d .venv ] || python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -q --upgrade pip wheel setuptools scikit-build scikit-build-core cython
-python3 -m pip install -q -e '.[train]'
+echo "   (big download: PyTorch and friends, a few GB. Can sit for 10+ minutes.)"
+python3 -m pip install -e '.[train]'
 python3 -m pip install -q tensorboard
 [ -x ./build_monotonic_align.sh ] && ./build_monotonic_align.sh
 python3 setup.py build_ext --inplace
