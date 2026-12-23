@@ -375,14 +375,14 @@ class TrayState:
             return
         tars_chat_app.open_window(port=port)
 
-    def voice_training(self):
-        """The page for getting CASE's voice clips ready: drop folder, prepare, review, export."""
+    def voice_training(self, robot="case"):
+        """The page for getting a voice's clips ready: drop folder, prepare, review, export."""
         import tars_chat_app
         if not tars_chat_app.serving(tars_chat_app.PORT):
             self.message = "the PC brain isn't running"
             return
         import webbrowser
-        webbrowser.open(tars_chat_app.url(tars_chat_app.PORT) + "voice")
+        webbrowser.open(tars_chat_app.url(tars_chat_app.PORT) + f"voice?robot={robot}")
         self.message = "voice training page opened"
 
     def stop_others(self):
@@ -470,7 +470,10 @@ def run_tray(pystray, state, brain):
                  checked=lambda item: state.robot_on("case")),
             Item("Talk to CASE (chat window)", act(lambda: state.chat_with("case")),
                  enabled=lambda item: state.robot_on("case")),
-            Item("CASE's voice training...", act(state.voice_training)))),
+            Menu.SEPARATOR,
+            Item("Voice training", Menu(
+                Item("CASE's voice...", act(lambda: state.voice_training("case"))),
+                Item("TARS's voice (retrain)...", act(lambda: state.voice_training("tars"))))))),
         Menu.SEPARATOR,
         Item("Update everything now (PC and TARS)", act(state.update_brain)),
         Item("Restart the PC brain", act(state.restart_brain)),

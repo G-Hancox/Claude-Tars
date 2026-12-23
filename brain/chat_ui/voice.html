@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CASE's voice training</title>
+<title>Voice training</title>
 <link rel="icon" href="/favicon.png">
 <style>
 :root{--bg:#0b0d10;--panel:#12151a;--line:#232831;--line2:#2f3540;--text:#d9dde3;--dim:#8a919c;--faint:#565d68;
@@ -12,6 +12,8 @@
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
 header{position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line2);padding:14px 20px}
 h1{margin:0 0 4px;font:600 16px var(--mono);letter-spacing:.14em;color:var(--teal2)}
+.pick{font-size:11px;letter-spacing:.08em;margin-left:14px;color:var(--faint)}.pick a{color:var(--dim);text-decoration:none}.pick a.on{color:var(--teal2);text-decoration:underline}
+body.tars{--teal:#f5a623;--teal2:#ffc96b}
 .note{color:var(--dim);font-size:12px;margin:0 0 10px;max-width:900px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button{font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text);background:transparent;
@@ -41,7 +43,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--teal)}
 </head>
 <body>
 <header>
-  <h1>CASE · VOICE TRAINING</h1>
+  <h1><span id="who">CASE</span> · VOICE TRAINING <span class="pick"><a href="?robot=tars" id="pt">TARS</a> · <a href="?robot=case" id="pc">CASE</a></span></h1>
   <p class="note">1. Drop recordings of his voice in the drop folder (interviews, podcasts: just him talking).
   2. Prepare: they're cut into clips and transcribed on this PC. 3. Listen, fix each line so it matches
   exactly what's said, untick clips that aren't him or are noisy. 4. Export for training.
@@ -59,15 +61,21 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--teal)}
 <main id="list"></main>
 <script>
 const $=id=>document.getElementById(id);
+const ROBOT=new URLSearchParams(location.search).get("robot")==="tars"?"tars":"case";
+document.body.classList.toggle("tars",ROBOT==="tars");$("who").textContent=ROBOT.toUpperCase();
+$(ROBOT==="tars"?"pt":"pc").classList.add("on");document.title=ROBOT.toUpperCase()+"'s voice training";
+if(ROBOT==="tars")document.querySelector(".note").innerHTML=document.querySelector(".note").innerHTML.replace("his voice","his voice (Bill Irwin's natural voice, or clean film lines)");
 let data={items:[]}, filter="new";
-async function get(){data=await (await fetch("/api/voice")).json();return data}
-async function post(p,b){return (await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})})).json()}
+async function get(){data=await (await fetch("/api/voice?robot="+ROBOT)).json();return data}
+async function post(p,b){return (await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({robot:ROBOT,...(b||{})})})).json()}
 function stats(){
-  const total=(data.exported_minutes+data.minutes).toFixed(1);
+  data.exported_minutes=data.exported_minutes||0; data.exported_clips=data.exported_clips||0;
+  const total=(data.exported_minutes+(data.minutes||0)).toFixed(1);
   $("stats").innerHTML=(data.clips?`To review: <b>${data.kept}</b> kept of ${data.clips} (${data.minutes} min) · ${data.checked} checked`+
     (data.flagged?` · <span style="color:var(--red)">${data.flagged} may not be him</span>`:"")+"<br>":"")+
     `Exported: <b>${data.exported_minutes}</b> min (${data.exported_clips} clips) · total <b>${total}</b> of the 20-60 min to aim for`;
-  $("prep").disabled=data.running;$("prep").textContent=data.running?"Preparing...":"Prepare new recordings";
+  const other=data.busy_with&&data.busy_with!==ROBOT;
+  $("prep").disabled=data.running||other;$("prep").textContent=data.running?"Preparing...":other?`Busy with ${data.busy_with.toUpperCase()}'s`:"Prepare new recordings";
   if(data.running||(data.log||[]).length&&data.clips)$("log").textContent=(data.log||[]).join("\n");
 }
 function pick(c){return filter==="done"?!!c.done:!c.done&&(filter==="new"||(filter==="flag"&&c.other_voice&&!c.checked)||(filter==="todo"&&!c.checked))}
@@ -80,7 +88,7 @@ function render(){
   for(const c of items){
     const d=document.createElement("div"); d.className="clip"+(c.keep?"":" off")+(c.other_voice&&!c.checked?" flag":"");
     const k=document.createElement("input"); k.type="checkbox"; k.checked=!!c.keep; k.title="Keep this clip for training";
-    const a=document.createElement("audio"); a.controls=true; a.preload="none"; a.src="/api/voice/clip?name="+encodeURIComponent(c.clip);
+    const a=document.createElement("audio"); a.controls=true; a.preload="none"; a.src="/api/voice/clip?robot="+ROBOT+"&name="+encodeURIComponent(c.clip);
     const t=document.createElement("textarea"); t.value=c.text||""; t.spellcheck=true;
     const m=document.createElement("div"); m.className="meta";
     const like=c.likeness==null?"":(c.other_voice?` · <span class="bad">sounds unlike the rest (${c.likeness}): someone else?</span>`:` · voice match ${c.likeness}`);

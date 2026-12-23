@@ -1,6 +1,6 @@
-"""Getting a robot's voice ready to train: drop recordings in, get clean clips with transcripts.
+"""Getting a robot's voice (CASE's, or TARS's if it's ever retrained) ready to train: drop recordings in, get clean clips with transcripts.
 
-    %USERPROFILE%\\.claude_case\\voice-training\\
+    %USERPROFILE%\\.claude_case\\voice-training\\     (TARS: .claude_tars\\voice-training)
         raw\\        drop recordings here (wav, mp3, m4a, mp4, flac, ogg...; one speaker is best)
         clips\\      the cut clips, 22,050 Hz mono WAV, even loudness
         clips.json  each clip: where it came from, its transcript, keep or not, how much it
@@ -274,16 +274,23 @@ def summary(robot="case"):
             "minutes": round(sum(c["end"] - c["start"] for c in kept) / 60, 1),
             "exported_clips": len(exported),
             "exported_minutes": round(sum(c["end"] - c["start"] for c in exported) / 60, 1),
-            "folder": paths(robot)["raw"], "running": _job["running"], "log": _job["log"][-12:]}
+            "folder": paths(robot)["raw"], "running": _job["running"] and _job["robot"] == robot,
+            "busy_with": _job["robot"] if _job["running"] else None,
+            "log": _job["log"][-12:] if _job["robot"] == robot else []}
 
 
-_job = {"running": False, "log": []}
+_job = {"running": False, "log": [], "robot": None}
+
+
+def robot_of(name):
+    """"tars" or "case" (the voice page and tray say which); anything else is CASE."""
+    return name if name in tars_robot.ROBOTS else "case"
 
 
 def prepare_in_background(robot="case"):
     if _job["running"]:
-        return False
-    _job["running"], _job["log"] = True, []
+        return False                       # one at a time: the speech model is shared
+    _job["running"], _job["log"], _job["robot"] = True, [], robot
 
     def run():
         try:

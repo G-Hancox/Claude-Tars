@@ -582,13 +582,15 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                 return self._send(200, app.status())
             if url.path == "/api/voice":
                 import tars_voice_prep as vp
-                vp.ensure()
-                return self._send(200, {**vp.summary(), "items": vp.load()["clips"]})
+                robot = vp.robot_of(q.get("robot"))
+                vp.ensure(robot)
+                return self._send(200, {**vp.summary(robot), "robot": robot,
+                                        "name": tars_robot.ROBOTS[robot]["name"], "items": vp.load(robot)["clips"]})
             if url.path == "/api/voice/clip":
                 import tars_voice_prep as vp
                 name = os.path.basename(q.get("name", ""))
                 try:
-                    with open(os.path.join(vp.paths()["clips"], name), "rb") as f:
+                    with open(os.path.join(vp.paths(vp.robot_of(q.get("robot")))["clips"], name), "rb") as f:
                         return self._send(200, f.read(), "audio/wav")
                 except OSError:
                     return self._send(404, {"error": "no such clip"})
@@ -629,19 +631,20 @@ def make_server(app, port=PORT, host="127.0.0.1"):
             if self.path.startswith("/api/voice/"):
                 import tars_voice_prep as vp
                 what = self.path.rsplit("/", 1)[-1]
+                robot = vp.robot_of(body.get("robot"))
                 try:
                     if what == "prepare":
-                        return self._send(200, {"ok": vp.prepare_in_background()})
+                        return self._send(200, {"ok": vp.prepare_in_background(robot)})
                     if what == "item":
                         return self._send(200, {"ok": True, "item": vp.update(
-                            str(body.get("clip")), body.get("text"), body.get("keep"))})
+                            str(body.get("clip")), body.get("text"), body.get("keep"), robot=robot)})
                     if what == "export":
-                        return self._send(200, {"ok": True, **vp.export()})
+                        return self._send(200, {"ok": True, **vp.export(robot)})
                     if what == "open":
-                        vp.ensure()
+                        vp.ensure(robot)
                         if hasattr(os, "startfile"):
-                            os.startfile(vp.paths()["raw"])       # Explorer on the drop folder
-                        return self._send(200, {"ok": True, "folder": vp.paths()["raw"]})
+                            os.startfile(vp.paths(robot)["raw"])  # Explorer on the drop folder
+                        return self._send(200, {"ok": True, "folder": vp.paths(robot)["raw"]})
                 except (KeyError, OSError) as e:
                     return self._send(200, {"ok": False, "error": str(e)})
                 return self._send(404, {"error": "not found"})

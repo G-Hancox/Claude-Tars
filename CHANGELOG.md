@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.44.0 (2026-12-23)
+
+- Voice training works for TARS too, ready if his voice is ever retrained: tray → Robots →
+  Voice training → "CASE's voice..." or "TARS's voice (retrain)...". Each has its own drop
+  folder and dataset (`.claude_case\voice-training`, `.claude_tars\voice-training`), and the
+  page switches between them (TARS's in orange, CASE's in teal). One recording batch is
+  prepared at a time, since they share the speech model.
+
 ## 0.43.1 (2026-12-23)
 
 - Voice training page: after **Export for training**, the clips you've reviewed leave the list

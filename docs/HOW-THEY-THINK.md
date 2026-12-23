@@ -153,7 +153,7 @@ out `people.json`, logs and sound clips.
 | Sound effects | Your own clips | Drop WAV or MP3 files in `.claude_tars\sounds`, then "Hey TARS, play the drumroll" |
 | His own mind's model | It's big, and it comes from Ollama | `ollama pull gemma4:12b-it-qat` |
 | Face and voice-recognition models | Downloaded when first needed | Automatic, into `.claude_tars\models` |
-| CASE's voice, and any voice trained on an actor | Personal use only | Tray → Robots → **CASE's voice training...**: drop recordings in its folder, press Prepare (clips cut and transcribed on the PC, other voices flagged), fix the lines, Export. That gives the `wavs` + `metadata.csv` a Piper voice is fine-tuned from. Never publish it or pass it off as the actor |
+| CASE's voice, and any voice trained on an actor | Personal use only | Tray → Robots → **Voice training** (CASE's, or TARS's to retrain him): drop recordings in its folder, press Prepare (clips cut and transcribed on the PC, other voices flagged), fix the lines, Export. That gives the `wavs` + `metadata.csv` a Piper voice is fine-tuned from. Never publish it or pass it off as the actor |
 
 ## How proven is this?
 
