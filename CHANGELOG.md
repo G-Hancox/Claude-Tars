@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.45.3 (2026-12-23)
+
+- The voice training launcher (.bat) is written with plain Windows line endings; it had doubled
+  ones (\r\r\n).
+
 ## 0.45.2 (2026-12-23)
 
 - Voice training buttons always use Ubuntu in WSL, not Docker Desktop's own small Linux

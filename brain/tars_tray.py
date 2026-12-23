@@ -429,7 +429,7 @@ class TrayState:
         # so G sees how it went. No nested quoting for cmd, start and wsl to garble.
         import tars_robot
         bat = os.path.join(tars_robot.SHARED, "voice-training-run.bat")
-        with open(bat, "w", encoding="ascii", errors="replace") as f:
+        with open(bat, "w", encoding="ascii", errors="replace", newline="") as f:   # exactly \r\n
             f.write("@echo off\r\n"
                     f"title {title}\r\n"
                     f'wsl.exe -d "{distro}" -e bash "{lin}" {" ".join(args)}\r\n'
