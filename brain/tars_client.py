@@ -6,6 +6,8 @@ import urllib.error
 import urllib.request
 
 DEFAULT_URL = "http://tars.local:8080"
+# Set by tars_pc_voice.install(): say() falls back to the PC's speakers when the body's off.
+SAY_HOOK = None
 
 
 class TarsError(Exception):
@@ -127,7 +129,15 @@ class Tars:
         return self._request("POST", "/shutdown", {"confirm": True})
 
     def say(self, text, emotion=None, speed=None, filler=False):
+        if SAY_HOOK is not None:
+            return SAY_HOOK(self, text, emotion, speed, filler)
+        return self.say_on_body(text, emotion, speed, filler)
+
+    def say_on_body(self, text, emotion=None, speed=None, filler=False, silent=False):
+        """Speak through his body. silent: muted, so only his screen and transcript get it."""
         body = {"text": text}
+        if silent:
+            body["silent"] = True
         if filler:
             body["filler"] = True
         if emotion:

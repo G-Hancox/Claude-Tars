@@ -165,6 +165,11 @@ class ChatApp:
                 self._refresh()
             s = dict(self.state)
         s["thinking"] = bool(getattr(self.voice, "thinking", False))
+        import tars_pc_voice
+        vs = tars_pc_voice.settings()
+        s["voice"] = {"muted": vs["voice_muted"], "here": vs["voice_here"],
+                      "speaking_here": tars_pc_voice.speaking(),
+                      "where": "pc" if not s.get("online") and vs["voice_here"] else "body"}
         s["siblings"] = self.siblings_state()
         try:
             import tars_usage
@@ -216,7 +221,12 @@ class ChatApp:
 
     def speaking(self):
         """Is his speaker still playing? The other robot asks before he speaks, so they take
-        turns. No body (or no answer): not speaking."""
+        turns. No body (or no answer): not speaking, unless he's talking on the PC's speakers."""
+        import tars_pc_voice
+        if tars_pc_voice.speaking():
+            return True
+        if tars_pc_voice.body_off():
+            return False
         try:
             st = self.tars.status()
         except Exception:  # noqa: BLE001
@@ -379,6 +389,8 @@ class ChatApp:
     def hush(self, relay=True):
         """Interrupt: the robots stop talking to each other (G's next message starts afresh)."""
         self.hushed_at = time.time()
+        import tars_pc_voice
+        tars_pc_voice.hush()                     # stop him mid-sentence on the PC's speakers too
         if getattr(self.voice, "hush", None):
             self.voice.hush()
         if relay:
@@ -461,6 +473,12 @@ class ChatApp:
                 return {"ok": True}
             if name == "hush":
                 return self.hush(relay=relay)
+            if name == "mute":
+                import tars_pc_voice
+                on = tars_pc_voice.set_setting("voice_muted", not tars_pc_voice.muted())
+                self.state_at = -1e9
+                return {"ok": True, "muted": on,
+                        "message": f"{tars_robot.NAME} {'muted' if on else 'unmuted'}"}
             if name == "rename":
                 import tars_people
                 try:

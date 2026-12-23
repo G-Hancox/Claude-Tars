@@ -143,6 +143,18 @@ waits for you to type. Untick it in the tray menu if you'd rather it didn't.
 The first time, it installs the small `pystray` package for itself. To keep the icon visible
 all the time, drag it from the ^ area down onto the taskbar.
 
+## Voices on the PC's speakers
+
+When a robot's body is off (or, for CASE, not built yet), he talks through the PC's own speakers
+instead, in his own voice: his trained voice if voice training has made one, otherwise the
+TARS-AI community voice (TARS) or a stock Piper voice (CASE), downloaded the first time. The
+piper-tts package installs itself the first time too. Once his body answers again, it takes
+over. The chat window's VOICE line says where he's talking (BODY, PC SPEAKERS, MUTED).
+
+**MUTE** next to each robot's name is a quick mute, for a phone call say: no sound from the PC
+or his body, while the chat still shows everything (his body's screen too). **Voices on the PC**
+in the Control Center turns the PC speakers off altogether. Interrupt stops him mid-sentence.
+
 ## The Control Center
 
 Everything in the tray menu, as a proper app window in the chat window's style: both robots'

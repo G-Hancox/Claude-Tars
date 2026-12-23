@@ -111,7 +111,9 @@ button:disabled{opacity:.4;cursor:default}
 .tabs button i.n{display:block}
 #log[data-tab="tars"]>[data-thread]:not([data-thread="tars"]):not([data-also~="tars"]),#log[data-tab="case"]>[data-thread]:not([data-thread="case"]):not([data-also~="case"]),
 #log[data-tab="both"]>[data-thread]:not([data-thread="both"]),#log[data-tab="live"]>[data-thread]:not([data-thread="live"]){display:none}
-.cmic{border-color:#5fb3c9;color:#8fd0e0}.cmic:hover{border-color:#8fd0e0;color:#bfe6ef}
+.cmic{border-color:#5fb3c9;color:#8fd0e0}
+.id .mute{margin-left:auto;align-self:center;padding:5px 9px;font-size:10px}
+.id .mute.on{border-color:#e2554a;color:#fff;background:#e2554a}.cmic:hover{border-color:#8fd0e0;color:#bfe6ef}
 #log[data-tab="tars"]>[data-thread="live"] small::after,#log[data-tab="case"]>[data-thread="live"] small::after{content:" · LIVE";color:var(--green)}
 .livenote{flex:1;align-self:center;font:12px var(--mono);color:var(--dim)}
 .input.live textarea,.input.live .send{display:none}
@@ -126,6 +128,7 @@ button:disabled{opacity:.4;cursor:default}
     <div class="frame id">
       <div class="ring off" id="ring"><i></i></div>
       <div><div class="name">TARS</div><div class="state" id="state">CONNECTING</div></div>
+      <button class="mute" id="mute" title="Mute TARS: no sound from the PC or his body (text still shows)">MUTE</button>
     </div>
     <div class="frame cam">
       <div class="label">Last look <span id="camage" style="float:right"></span></div>
@@ -143,6 +146,7 @@ button:disabled{opacity:.4;cursor:default}
         <dt>AHEAD</dt><dd id="ahead">—</dd>
         <dt>TILT</dt><dd id="tilt">—</dd>
         <dt>IDLE NEXT</dt><dd id="idle">—</dd>
+        <dt>VOICE</dt><dd id="voicewhere">—</dd>
       </dl>
     </div>
     <div class="frame tele" id="wonderbox">
@@ -183,6 +187,7 @@ button:disabled{opacity:.4;cursor:default}
     <div class="frame id">
       <div class="ring off" id="c_ring"><i></i></div>
       <div><div class="name">CASE</div><div class="state" id="c_state">CONNECTING</div></div>
+      <button class="mute" id="c_mute" title="Mute CASE: no sound from the PC or his body (text still shows)">MUTE</button>
     </div>
     <div class="frame cam">
       <div class="label">Last look <span id="c_camage" style="float:right"></span></div>
@@ -200,6 +205,7 @@ button:disabled{opacity:.4;cursor:default}
         <dt>AHEAD</dt><dd id="c_ahead">—</dd>
         <dt>TILT</dt><dd id="c_tilt">—</dd>
         <dt>IDLE NEXT</dt><dd id="c_idle">—</dd>
+        <dt>VOICE</dt><dd id="c_voicewhere">—</dd>
       </dl>
     </div>
     <div class="frame tele">
@@ -340,6 +346,7 @@ async function state(){
   $("ahead").textContent=!se?"not fitted":mm(se.ahead_mm);
   $("tilt").textContent=!se||se.tilt_deg==null?(se?"—":"not fitted"):(se.fallen?"FALLEN · ":"")+Math.round(se.tilt_deg)+"°";
   $("idle").textContent=st.idle_on===false?"off":st.idle_next?fmt(st.idle_next+":00"):"—";
+  voiceRow("",st.voice);
   $("modebtn").textContent=st.mode==="claude"?"TARS mode":"Claude mode";
   $("sleepbtn").textContent=st.asleep?"Wake":"Sleep"; $("sleepbtn").dataset.a=st.asleep?"wake":"sleep";
   document.querySelectorAll("#actions button[data-a],#mic").forEach(b=>b.disabled=!st.online&&b.dataset.a!=="new"&&b.dataset.a!=="gaming");
@@ -423,6 +430,7 @@ function caseSide(c){   // CASE's column: the same panels as TARS's, from his ow
   $("c_ahead").textContent=!se?"not fitted":mm(se.ahead_mm);
   $("c_tilt").textContent=!se||se.tilt_deg==null?(se?"—":"not fitted"):(se.fallen?"FALLEN · ":"")+Math.round(se.tilt_deg)+"°";
   $("c_idle").textContent=c.idle_on===false?"off":c.idle_next?fmt(c.idle_next+":00"):"—";
+  voiceRow("c_",c.voice);
   $("c_modebtn").textContent=c.mode==="claude"?"CASE mode":"Claude mode";
   $("c_sleepbtn").textContent=c.asleep?"Wake":"Sleep"; $("c_sleepbtn").dataset.c=c.asleep?"wake":"sleep";
   document.querySelectorAll("#c_actions button[data-c]").forEach(b=>b.disabled=!c.online);
@@ -438,6 +446,13 @@ function caseSide(c){   // CASE's column: the same panels as TARS's, from his ow
 async function caseAct(name,confirmed){const j=await post("/api/sibling/CASE/action",{name,confirmed});err(j.ok?"":j.error);setTimeout(state,300)}
 document.querySelectorAll("#c_actions button[data-c]").forEach(b=>b.onclick=()=>{if(b.dataset.c==="shutdown"){$("c_confirm").hidden=false}else caseAct(b.dataset.c)});
 $("c_mic").onclick=()=>caseAct("mic");
+function voiceRow(p,v){   // where his voice comes out, and the quick mute
+  const d=$(p+"voicewhere"), b=$(p+"mute"); if(!v){d.textContent="—";return}
+  d.textContent=v.muted?"MUTED":v.where==="pc"?"PC SPEAKERS"+(v.speaking_here?" · TALKING":""):"BODY";
+  d.style.color=v.muted?"#ff8a80":v.where==="pc"?"var(--amber2)":"";
+  b.textContent=v.muted?"UNMUTE":"MUTE"; b.classList.toggle("on",!!v.muted)}
+$("mute").onclick=()=>act("mute");
+$("c_mute").onclick=()=>caseAct("mute");
 $("hush").onclick=()=>{act("hush");pending=0;showTyping()};
 $("c_yes").onclick=()=>{$("c_confirm").hidden=true;caseAct("shutdown",true)}; $("c_no").onclick=()=>{$("c_confirm").hidden=true};
 $("c_checknow").onclick=()=>{caseAct("check");$("c_systems").firstChild&&($("c_systems").firstChild.textContent="Checking everything...")};

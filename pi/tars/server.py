@@ -434,9 +434,10 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 raise BadRequest("text must be a string")
             if emotion is not None and not isinstance(emotion, str):
                 raise BadRequest("emotion must be a string")
-            if not speaker:
-                # No speaker fitted yet: he still "said" it, so it goes in the transcript (and the
-                # chat window) and on his screen, just without sound.
+            if not speaker or data.get("silent"):
+                # No speaker fitted yet, or he's muted from the chat window: he still "said" it,
+                # so it goes in the transcript (and the chat window) and on his screen, just
+                # without sound.
                 from .audio import without_beats
                 text = without_beats(text)
                 if transcript and text.strip():
@@ -446,7 +447,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                         display.show_text(text, 15)
                     except Exception:  # noqa: BLE001
                         pass
-                return self._send(200, {"saying": False, "no_speaker": True})
+                return self._send(200, {"saying": False, "no_speaker": not speaker,
+                                        "muted": bool(data.get("silent"))})
             if getattr(speaker, "records_kind", False):
                 return self._send(200, {"saying": speaker.say(text, emotion, speed, kind=kind)})
             self._send(200, {"saying": speaker.say(text, emotion, speed)})

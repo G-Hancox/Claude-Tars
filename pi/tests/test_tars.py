@@ -418,6 +418,29 @@ class ServerTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_muted_say_is_silent_but_still_noted(self):
+        from tars.transcript import Transcript
+
+        class Speaker:
+            said = []
+
+            def say(self, *a, **k):
+                self.said.append(a)
+        t, sp = Transcript(), Speaker()
+        server = make_server(self.legs, "127.0.0.1", 0, speaker=sp, transcript=t)
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            req = urllib.request.Request(url + "/say", data=json.dumps({"text": "Shh.", "silent": True}).encode(),
+                                         method="POST", headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req) as r:
+                self.assertTrue(json.loads(r.read())["muted"])
+            self.assertEqual(sp.said, [])
+            self.assertEqual([i["text"] for i in t.after(0)], ["Shh."])
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 
 

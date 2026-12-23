@@ -637,4 +637,6 @@ def check():
 if __name__ == "__main__":
     if "--check" in sys.argv:
         sys.exit(check())
+    import tars_pc_voice
+    tars_pc_voice.install(wait=True)   # body off: say() plays on the PC, before the reply ends
     mcp.run()

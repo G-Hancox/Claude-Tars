@@ -113,6 +113,7 @@ def snapshot(state):
         "version": tars_start.version_name() or "",
         "power": state.power, "mode": state.mode, "message": state.message,
         "settings": {"idle": _safe(state.idle_enabled, False),
+                     "voice_here": _safe(lambda: __import__("tars_pc_voice").settings("tars")["voice_here"], True),
                      "chat_on_power_on": _safe(state.chat_on_power_on, False),
                      "gaming": _safe(state.gaming, False)},
         "robots": robots, "people": people,
@@ -152,6 +153,22 @@ def do(state, body):
         state.shut_down(ask=yes)
     elif a == "recalibrate":
         state.recalibrate_sensors(ask=yes)
+    elif a == "voice_here":
+        import tars_pc_voice
+        on = not tars_pc_voice.settings("tars")["voice_here"]
+        for key in tars_robot_keys():
+            tars_pc_voice.set_setting("voice_here", on, key)
+        state.message = "voices play on the PC when a body's off" if on else "no voices on the PC"
+    elif a == "mute":
+        import tars_robot
+        port = tars_robot.ROBOTS[robot]["chat_port"]
+        try:                                   # through his brain, so he stops mid-sentence too
+            out = _post_local(port, "/api/action", {"name": "mute"})
+        except Exception:  # noqa: BLE001 - brain not running: flip the switch on disk
+            import tars_pc_voice
+            on = tars_pc_voice.set_setting("voice_muted", not tars_pc_voice.muted(robot), robot)
+            out = {"message": f"{robot.upper()} {'muted' if on else 'unmuted'}"}
+        state.message = out.get("message") or "done"
     elif a == "robot_toggle":
         if robot == "tars":
             return {"ok": False, "message": "TARS's brain is the tray's own: it always runs."}
@@ -192,6 +209,19 @@ def do(state, body):
         return {"ok": False, "message": f"Unknown button: {a}"}
     msg = state.message or "done"
     return {"ok": not str(msg).startswith("couldn't"), "message": msg}
+
+
+def tars_robot_keys():
+    import tars_robot
+    return list(tars_robot.ROBOTS)
+
+
+def _post_local(port, path, body):
+    import urllib.request
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return json.loads(r.read())
 
 
 # ---- the server --------------------------------------------------------------------------------

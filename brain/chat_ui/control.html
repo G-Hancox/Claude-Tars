@@ -82,12 +82,13 @@ input:focus{border-color:var(--amber)}
   <div class="frame" id="units"><div class="label">Unit 01 <span id="tmode"></span></div>
     <div class="bot"><div class="ring off" id="tring"><i></i></div><div><div class="name">TARS</div><div class="state" id="tstate">—</div></div></div>
     <dl><dt>Mind</dt><dd id="tmind">—</dd><dt>Humor</dt><dd id="thumor">—</dd><dt>Honesty</dt><dd id="thonesty">—</dd>
-    <dt>Systems</dt><dd id="tsys">—</dd><dt>Today</dt><dd id="tusage">—</dd></dl>
-    <div class="btns" style="margin-top:12px"><button data-a="chat">Chat ↗</button><button data-a="phone">Phone page ↗</button></div></div>
+    <dt>Systems</dt><dd id="tsys">—</dd><dt>Today</dt><dd id="tusage">—</dd><dt>Voice</dt><dd id="tvoice">—</dd></dl>
+    <div class="btns" style="margin-top:12px"><button data-a="chat">Chat ↗</button><button data-a="mute" data-r="tars" id="tmute">Mute</button></div></div>
   <div class="frame case"><div class="label">Unit 02 <span id="cmode"></span></div>
     <div class="bot"><div class="ring off" id="cring"><i></i></div><div><div class="name" style="color:var(--case2)">CASE</div><div class="state" id="cstate">—</div></div></div>
-    <dl><dt>Mind</dt><dd id="cmind">—</dd><dt>Humor</dt><dd id="chumor">—</dd><dt>Honesty</dt><dd id="chonesty">—</dd><dt>Body</dt><dd id="cbody">—</dd></dl>
-    <div class="btns" style="margin-top:12px"><button data-a="robot_toggle" data-r="case" id="cbrain">Turn brain on</button><button data-a="robot_chat" data-r="case" id="cchat">Chat ↗</button></div></div>
+    <dl><dt>Mind</dt><dd id="cmind">—</dd><dt>Humor</dt><dd id="chumor">—</dd><dt>Honesty</dt><dd id="chonesty">—</dd><dt>Body</dt><dd id="cbody">—</dd><dt>Voice</dt><dd id="cvoice">—</dd></dl>
+    <div class="btns" style="margin-top:12px"><button data-a="robot_toggle" data-r="case" id="cbrain">Turn brain on</button><button data-a="robot_chat" data-r="case" id="cchat">Chat ↗</button>
+      <button data-a="mute" data-r="case" id="cmute" style="grid-column:1/3">Mute</button></div></div>
   <div class="frame" id="power"><div class="label">Power</div>
     <div class="pw">
       <div><h4 style="color:var(--amber)">TARS</h4><div class="btns" style="grid-template-columns:1fr">
@@ -116,7 +117,8 @@ input:focus{border-color:var(--amber)}
   <div class="frame" id="behavior"><div class="label">Behavior</div>
     <div class="row"><span>Idle moments<small>He talks when it's quiet</small></span><button class="sw" data-sw="idle" aria-label="Idle moments"></button></div>
     <div class="row"><span>Open chat on power-on<small>When his body switches on</small></span><button class="sw" data-sw="chat_on_power_on" aria-label="Open chat on power-on"></button></div>
-    <div class="row"><span>Gaming mode<small>Frees the graphics card</small></span><button class="sw" data-sw="gaming" aria-label="Gaming mode"></button></div></div>
+    <div class="row"><span>Gaming mode<small>Frees the graphics card</small></span><button class="sw" data-sw="gaming" aria-label="Gaming mode"></button></div>
+    <div class="row"><span>Voices on the PC<small>When a body's off, they talk through the PC speakers</small></span><button class="sw" data-sw="voice_here" aria-label="Voices on the PC"></button></div></div>
 
   <div class="frame" id="people"><div class="label">People <span id="pcount"></span></div>
     <div id="plist"></div>
@@ -125,7 +127,7 @@ input:focus{border-color:var(--amber)}
     <div class="btns" style="grid-template-columns:repeat(3,1fr)">
       <button data-a="update_all">Update everything</button><button data-a="restart_brain" data-ask="Restart the PC brain?\n\nHe'll be back in a few seconds.">Restart PC brain</button>
       <button data-a="tidy">Tidy memory</button><button data-a="log">Open log</button><button data-a="memory">Memory folder</button>
-      <button data-a="transcript">Transcript ↗</button></div></div>
+      <button data-a="transcript">Transcript ↗</button><button data-a="phone">Phone page ↗</button></div></div>
 </div></div>
 
 <div class="modal" id="modal" hidden><div class="frame"><p id="mq"></p><input id="minput" hidden>
@@ -202,6 +204,10 @@ function draw(){
   $("vstatus").style.color=V.running?"var(--green)":V.finished?"var(--amber2)":"var(--dim)";
   $("vbar").style.width=V.epoch!=null&&V.epochs?Math.min(100,100*V.epoch/V.epochs)+"%":"0";
   $("vtrain").disabled=V.running;$("vtrain").textContent=V.epoch!=null&&!V.finished?"Carry on training":"Train";$("vsample").disabled=!V.sample;
+  const vw=v=>!v?"—":v.muted?"MUTED":v.where==="pc"?"PC SPEAKERS":"BODY";
+  $("tvoice").textContent=vw(T&&T.voice);$("cvoice").textContent=vw(cs&&cs.voice);
+  $("tmute").textContent=T&&T.voice&&T.voice.muted?"Unmute":"Mute";$("tmute").disabled=!T;
+  $("cmute").textContent=cs&&cs.voice&&cs.voice.muted?"Unmute":"Mute";$("cmute").disabled=!cs;
   people();
 }
 async function load(){try{const r=await fetch("/api/control/state");S=await r.json();draw()}catch(e){$("brainline").textContent="tray not answering"}}

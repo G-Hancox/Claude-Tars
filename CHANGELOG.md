@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.48.0 (2026-12-23)
+- **Voices on the PC's speakers:** when a body is off (CASE: no body yet), the robot talks through the PC instead, in his trained voice if there is one, otherwise the TARS-AI community voice (TARS) or a stock Piper voice (CASE). It uses the body's own voice code; piper-tts and the voice download themselves the first time. The body takes over again when it's back.
+- **MUTE** next to each robot's name in the chat window (and in the Control Center): no sound from the PC or the body, text still shows. Interrupt also stops PC speech mid-sentence.
+- New **VOICE** line in each robot's telemetry: BODY, PC SPEAKERS or MUTED.
+- Control Center: **Voices on the PC** switch.
+- Pi: `/say` takes `silent` (muted): noted and shown on his screen, no sound.
+
 ## 0.47.0 (2026-12-23)
 - Voice training: recordings with two people (an interviewer and him) are split by voice when prepared, so only his stretches become clips and nobody else's lines end up inside them. "Him" is whoever talks most, or, once you've checked 8 or more clips, whoever matches those.
 - New **Redo this recording** button on each clip: cuts that recording again the new way. Its unexported clips are replaced; exported ones are kept.

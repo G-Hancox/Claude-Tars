@@ -1249,6 +1249,8 @@ def main(argv=None):
               "always). He's listening already; there's nothing more to start.")
         return 0
     voice.restore_conversation()     # a conversation the brain was in when it last stopped
+    import tars_pc_voice
+    tars_pc_voice.install()          # body off: he talks through the PC's speakers instead
     import tars_health
     voice.health = tars_health.Watch(voice, Tars(tars.url, tars.token, idle=True))
     import tars_chat_app
