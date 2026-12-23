@@ -166,5 +166,5 @@ out `people.json`, logs and sound clips.
 The two minds, memory, lessons, diary, idle moments, dreaming, hearing fixes, people and the
 chat window run every day on the real TARS head. The chats and who's-who rules are tested on
 the PC with simulated conversations; CASE's brain runs, but he hasn't had a body or a real
-conversation with TARS yet. Training his own mind on the saved examples is still to come.
+conversation with TARS yet. His own mind already borrows the closest saved Claude answers as examples when it replies (tested on the PC); properly training it on them is still to come.
 [CHANGELOG.md](../CHANGELOG.md) has the history.

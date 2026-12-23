@@ -734,7 +734,8 @@ class Voice:
             return None
         system = (now_line() + tars_local.LOCAL_RULES + self.persona_prompt(persona) + "\n"
                   + tars_settings.humor_examples(persona.get("humor", 75)) + "\n"
-                  + tars_memory.for_prompt() + tars_wonder.for_prompt() + self.known_problems())
+                  + tars_memory.for_prompt() + tars_wonder.for_prompt() + self.known_problems()
+                  + tars_training.for_prompt(said))       # his Claude answers to questions like this
         self.fillers.start(persona, tars_voices.filler_wait())
         self.thinking = True
         try:

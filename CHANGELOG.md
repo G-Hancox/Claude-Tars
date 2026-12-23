@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.49.1 (2026-12-23)
+- **His own mind learns from Claude's answers now:** when the local mind replies, it gets the two or three saved Claude answers that best match the question (by BM25, plus a check that they share real words) as examples in its prompt. So the lessons start helping straight away, before any proper training.
+
 ## 0.49.0 (2026-12-23)
 - **CASE mirrors TARS:** the Control Center's power column and the tray (Robots → CASE's body) give CASE the same Sleep/Wake, Update body, Recalibrate, Reboot Pi and Shut down as TARS, through his own Pi once he has one (greyed out until it answers). His card shows the same lines as TARS's (systems, today, body, voice), and his status reads AWAKE / ASLEEP / BODY OFF · PC ONLY like TARS's. The chat window gives CASE New chat and Gaming mode too.
 - **Long memory, `search_memory`:** both minds can search every conversation, the whole diary and the notebook, by words (BM25) and by meaning (Ollama's nomic-embed-text, downloaded by itself), merged by reciprocal rank fusion. New conversations are indexed overnight.

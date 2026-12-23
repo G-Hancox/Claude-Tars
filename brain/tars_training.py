@@ -5,8 +5,11 @@ exchanges before it and Claude's answer are saved, with why it went to Claude an
 Claude used. When the local mind gets something wrong (claims it did or saw something), its
 wrong reply is kept alongside as an example of what not to say.
 
+Already now, the local mind learns from them without any training: before it answers, the
+saved Claude answers closest to the question are put in its instructions as worked examples
+(for_prompt), so next time it answers that kind of question itself, the way Claude did.
 Later, with a few hundred of these, the PC can train a small add-on (a LoRA) for the local
-model overnight so it hands over less and sounds more like him. Nothing is trained yet.
+model overnight so it hands over less and sounds more like him.
 
 Text only, never pictures or audio. Kept on this PC in .claude_tars\\training\\, one file a
 month, and nowhere else. Setting "save_training": false in settings.json stops it.
@@ -88,3 +91,62 @@ def status():
     if usable >= READY_AT:
         return f"{usable} usable of {total} saved: enough to try training"
     return f"collecting: {usable} usable of {total} saved (about {READY_AT} needed)"
+
+
+# ---- learning now, without training: worked examples in the prompt ---------------------------
+
+def usable(item):
+    """An example the local mind could have answered itself: words only, not routed to Claude
+    on purpose, and short enough to copy the style of."""
+    return (not item.get("tools") and item.get("why") != "routed"
+            and item.get("question") and item.get("answer") and len(item["answer"]) <= 700)
+
+
+def _items(limit=3000):
+    out = []
+    for path in _files():
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    try:
+                        item = json.loads(line)
+                    except ValueError:
+                        continue
+                    if usable(item):
+                        out.append(item)
+        except OSError:
+            continue
+    return out[-limit:]
+
+
+def examples_for(question, k=3, items=None):
+    """The k saved Claude answers closest to this question (by words), best first."""
+    import tars_recall
+    items = _items() if items is None else [i for i in items if usable(i)]
+    if not items or not str(question or "").strip():
+        return []
+    docs = [tars_recall.words(i["question"]) for i in items]
+    scores = tars_recall.bm25(question, docs)
+    want = {w for w in tars_recall.words(question) if len(w) > 3 and w not in QUESTION_WORDS}
+    best = sorted((s, n) for n, s in enumerate(scores) if s > 0 and want & set(docs[n]))[::-1][:k]
+    return [items[n] for _s, n in best]
+
+
+# Words that every question has: sharing one of these doesn't make two questions alike.
+QUESTION_WORDS = set("what which when where does doing your about tell know think could would should "
+                     "there their have here like want really going".split())
+
+
+def for_prompt(question, k=3, items=None):
+    """A section for the local mind's instructions: how Claude answered questions like this
+    one before, so he answers them himself, the same way, instead of handing over."""
+    if not enabled():
+        return ""
+    found = examples_for(question, k, items)
+    if not found:
+        return ""
+    lines = ["\nHow you answered questions like this before (your Claude mind). Answer the same "
+             "way yourself now, in your own words, rather than handing over:"]
+    for i in found:
+        lines.append(f"- G: {i['question'][:300]}\n  You: {i['answer'][:700]}")
+    return "\n".join(lines) + "\n"
