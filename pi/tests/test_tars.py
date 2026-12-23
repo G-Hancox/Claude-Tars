@@ -1629,3 +1629,25 @@ class WakeLearnTests(unittest.TestCase):
         hit, score = det.check(w, 20.0)
         self.assertAlmostEqual(score, 0.8, places=2)   # his voice: pushed over the line
         self.assertTrue(hit)
+
+
+class TrainedVoiceSettingsTests(unittest.TestCase):
+    def test_trained_engine_uses_its_own_settings(self):
+        from tars import audio
+        from tars.config import Config
+        seen = {}
+        class Fake:
+            def __init__(self, *a):
+                seen["args"] = a
+        real = audio.PiperVoiceEngine
+        audio.PiperVoiceEngine = Fake
+        try:
+            audio.trained_engine("m.onnx", Config(), drive=2.0)
+        finally:
+            audio.PiperVoiceEngine = real
+        a = seen["args"]
+        self.assertEqual(a[2], 1.0)       # pace
+        self.assertEqual(a[3], 0.15)      # natural timing
+        self.assertEqual(a[5], 0.35)      # sentence pause
+        self.assertEqual(a[7], 2.0)       # drive, overridden
+        self.assertFalse(a[8])            # not chopped at commas

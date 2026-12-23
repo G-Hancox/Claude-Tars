@@ -119,6 +119,14 @@ class Config:
         "sadness": 5, "surprise": 6, "anger": 7})
     voice_emotions: bool = False    # true = use the emotion voices (they drift from TARS's sound)
     voice_sentence_pause: float = 0.9   # seconds between sentences (0.5 on emotional replies)
+    # His trained voice (voice training) has its own settings. It was trained on natural talk,
+    # so it gets Piper's natural timing back and isn't chopped up at commas: chopping and a
+    # steady beat are what make every word come out on its own.
+    voice_trained_pace: float = 1.0        # 1.0 = as trained, higher = slower
+    voice_trained_steadiness: float = 0.15 # low = words flow into each other like real talk
+    voice_trained_pause: float = 0.35      # seconds between sentences
+    voice_trained_split_commas: bool = False
+    voice_trained_drive: float = 1.25      # a little speaker overdrive; 0 = clean, 1.5 = TARS-AI's
     say_max_chars: int = 500
 
     # Screen (5" DSI on the front). Drawn straight to the Linux framebuffer: no desktop needed.
@@ -224,6 +232,14 @@ def load(path=None):
         raise ValueError("voice_steadiness must be between 0 and 1")
     if not isinstance(cfg.voice_sentence_pause, (int, float)) or not 0 <= cfg.voice_sentence_pause <= 2:
         raise ValueError("voice_sentence_pause must be 0 to 2 seconds")
+    if not isinstance(cfg.voice_trained_pace, (int, float)) or not 0.5 <= cfg.voice_trained_pace <= 2.0:
+        raise ValueError("voice_trained_pace must be between 0.5 and 2.0")
+    if not isinstance(cfg.voice_trained_steadiness, (int, float)) or not 0 <= cfg.voice_trained_steadiness <= 1:
+        raise ValueError("voice_trained_steadiness must be between 0 and 1")
+    if not isinstance(cfg.voice_trained_pause, (int, float)) or not 0 <= cfg.voice_trained_pause <= 2:
+        raise ValueError("voice_trained_pause must be 0 to 2 seconds")
+    if not isinstance(cfg.voice_trained_drive, (int, float)) or not 0 <= cfg.voice_trained_drive <= 4:
+        raise ValueError("voice_trained_drive must be 0 to 4")
     if not (20 <= cfg.edge_drop_mm <= 500 and 30 <= cfg.obstacle_mm <= 1000 and 10 <= cfg.fall_deg <= 80):
         raise ValueError("edge_drop_mm 20-500, obstacle_mm 30-1000, fall_deg 10-80")
     if cfg.sleep_after_minutes < 0:

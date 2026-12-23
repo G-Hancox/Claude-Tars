@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.49.2 (2026-12-23)
+- **Trained voice settings of his own:** the trained TARS voice no longer borrows the community voice's steady beat and comma breaks, which made each word come out on its own. It gets Piper's natural timing (`voice_trained_steadiness` 0.15), one piece per sentence (`voice_trained_split_commas` off), shorter sentence gaps (0.35 s) and a little speaker overdrive (`voice_trained_drive` 1.25). Body and PC use the same settings; on the PC, `"trained_voice": {"drive": 1.4, ...}` in settings.json tries others without touching the Pi. A starting point, to tune by ear once training finishes.
+
 ## 0.49.1 (2026-12-23)
 - **His own mind learns from Claude's answers now:** when the local mind replies, it gets the two or three saved Claude answers that best match the question (by BM25, plus a check that they share real words) as examples in its prompt. So the lessons start helping straight away, before any proper training.
 

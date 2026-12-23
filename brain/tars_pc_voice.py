@@ -54,6 +54,8 @@ def settings(robot=None):
         with open(_settings_file(robot), encoding="utf-8") as f:
             data = json.load(f)
         out.update({k: bool(data[k]) for k in out if k in data})
+        if isinstance(data.get("trained_voice"), dict):
+            out["trained_voice"] = data["trained_voice"]
     except (OSError, ValueError):
         pass
     return out
@@ -227,7 +229,7 @@ def engine(robot=None):
     path, kind = model_for(robot)
     if kind != "trained":
         download(path, robot)
-    key = (path, os.path.getmtime(path))
+    key = (path, os.path.getmtime(path), json.dumps(settings(robot).get("trained_voice"), sort_keys=True))
     if _state["engine_key"] != key:
         _state["engine"], _state["engine_key"] = make_engine(path, kind, robot), key
     return _state["engine"]
@@ -238,7 +240,7 @@ def make_engine(path, kind, robot=None):
     ensure_piper()
     if PI_DIR not in sys.path:
         sys.path.insert(0, PI_DIR)
-    from tars.audio import PiperVoiceEngine        # the body's own voice code
+    from tars.audio import PiperVoiceEngine, trained_engine   # the body's own voice code
     from tars.config import Config
     c = Config()
     robot = robot or tars_robot.KEY
@@ -247,9 +249,10 @@ def make_engine(path, kind, robot=None):
                                 c.voice_emotions, c.voice_sentence_pause, c.voice_respell,
                                 c.voice_drive, c.voice_split_commas, c.voice_emotion_ids,
                                 c.voice_reverb, c.voice_reverb_room)
-    if robot == "tars":                            # his trained voice: clean, his room
-        return PiperVoiceEngine(path, None, 1.0, c.voice_steadiness, False, 0.6, c.voice_respell,
-                                0.0, c.voice_split_commas, None, c.voice_reverb, c.voice_reverb_room)
+    if robot == "tars":                            # his trained voice, as his body says it
+        # settings.json "trained_voice": {"drive": 1.4, ...} tries other settings on the PC
+        tweak = settings(robot).get("trained_voice") or {}
+        return trained_engine(path, c, **(tweak if isinstance(tweak, dict) else {}))
     return PiperVoiceEngine(path, None, 1.0, 0.5, False, 0.5, {}, 0.0, False, None, 0.2, 0.3)
 
 

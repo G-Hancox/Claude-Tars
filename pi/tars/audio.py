@@ -346,6 +346,18 @@ def speaker_sound(wav_bytes, drive=1.5, rate=16000):
     return out.getvalue()
 
 
+def trained_engine(model, cfg, **change):
+    """The trained voice with its own settings (cfg.voice_trained_*), on the body and on the PC
+    alike. `change` overrides any of them by its short name (pace, steadiness, pause,
+    split_commas, drive)."""
+    v = {k: getattr(cfg, "voice_trained_" + k) for k in
+         ("pace", "steadiness", "pause", "split_commas", "drive")}
+    v.update({k: x for k, x in change.items() if k in v and x is not None})
+    return PiperVoiceEngine(model, None, v["pace"], v["steadiness"], False, v["pause"],
+                            cfg.voice_respell, v["drive"], v["split_commas"], None,
+                            cfg.voice_reverb, cfg.voice_reverb_room)
+
+
 TRAINED_VOICE = "TARS-trained.onnx"     # a voice trained on the PC (voice training), sent over
 VOICE_CHOICE = "voice-choice.json"      # {"voice": "trained" | "community"}, beside the voices
 
@@ -377,10 +389,8 @@ class Speaker:
         self.voice_kind, model = chosen_voice(cfg)
         if cfg.tts_engine != "piper":
             self._piper = None
-        elif self.voice_kind == "trained":      # one speaker, its own pace, no added grit
-            self._piper = PiperVoiceEngine(model, None, 1.0, cfg.voice_steadiness, False, 0.6,
-                                           cfg.voice_respell, 0.0, cfg.voice_split_commas, None,
-                                           cfg.voice_reverb, cfg.voice_reverb_room)
+        elif self.voice_kind == "trained":      # one speaker, its own settings
+            self._piper = trained_engine(model, cfg)
         else:
             self._piper = PiperVoiceEngine(model, cfg.piper_speaker, cfg.voice_pace,
                                            cfg.voice_steadiness, cfg.voice_emotions,
