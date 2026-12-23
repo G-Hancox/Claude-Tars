@@ -239,7 +239,9 @@ def update(clip, text=None, keep=None, robot="case"):
 
 
 def export(robot="case"):
-    """dataset\\wavs + metadata.csv (clip|text): the kept clips, ready for Piper's trainer."""
+    """dataset\\wavs + metadata.csv (clip|text): every kept clip so far, ready for Piper's
+    trainer. The dataset grows with each export; the clips reviewed this time are marked done,
+    so the voice page only shows what's new."""
     import shutil
     p = paths(robot)
     data = load(robot)
@@ -253,6 +255,9 @@ def export(robot="case"):
             shutil.copy2(os.path.join(p["clips"], c["clip"]), os.path.join(wavs, c["clip"]))
             lines.append(f"{os.path.splitext(c['clip'])[0]}|{c['text'].replace('|', ' ')}")
             secs += c["end"] - c["start"]
+    for c in data["clips"]:
+        c["done"] = True                  # reviewed and exported (or left out): off the review list
+    save(data, robot)
     with open(os.path.join(p["dataset"], "metadata.csv"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     return {"clips": len(lines), "minutes": round(secs / 60, 1), "folder": p["dataset"]}
@@ -260,11 +265,15 @@ def export(robot="case"):
 
 def summary(robot="case"):
     data = load(robot)
-    kept = [c for c in data["clips"] if c.get("keep")]
-    return {"clips": len(data["clips"]), "kept": len(kept),
-            "checked": sum(1 for c in data["clips"] if c.get("checked")),
-            "flagged": sum(1 for c in data["clips"] if c.get("other_voice") and not c.get("checked")),
+    new = [c for c in data["clips"] if not c.get("done")]
+    kept = [c for c in new if c.get("keep")]
+    exported = [c for c in data["clips"] if c.get("done") and c.get("keep") and c.get("text")]
+    return {"clips": len(new), "kept": len(kept),
+            "checked": sum(1 for c in new if c.get("checked")),
+            "flagged": sum(1 for c in new if c.get("other_voice") and not c.get("checked")),
             "minutes": round(sum(c["end"] - c["start"] for c in kept) / 60, 1),
+            "exported_clips": len(exported),
+            "exported_minutes": round(sum(c["end"] - c["start"] for c in exported) / 60, 1),
             "folder": paths(robot)["raw"], "running": _job["running"], "log": _job["log"][-12:]}
 
 

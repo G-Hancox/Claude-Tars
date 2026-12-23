@@ -50,3 +50,18 @@ class PrepareTests(unittest.TestCase):
         with open(os.path.join(p["dataset"], "metadata.csv"), encoding="utf-8") as f:
             self.assertEqual(f.read().strip(), "interview_one_0001|The legs ship on Thursday.")
         self.assertEqual(os.listdir(os.path.join(p["dataset"], "wavs")), ["interview_one_0001.wav"])
+
+
+class ExportClearsTests(PrepareTests):
+    def test_exported_clips_leave_the_review_list_and_the_dataset_grows(self):
+        p = vp.ensure()
+        t = np.linspace(0, 9, 9 * 22050, endpoint=False)
+        vp.write_wav(os.path.join(p["raw"], "a.wav"), 0.3 * np.sin(2 * np.pi * 180 * t))
+        vp.prepare(progress=lambda m: None)
+        vp.export()
+        s = vp.summary()
+        self.assertEqual((s["clips"], s["exported_clips"]), (0, 2))     # nothing left to review
+        vp.write_wav(os.path.join(p["raw"], "b.wav"), 0.3 * np.sin(2 * np.pi * 180 * t))
+        vp.prepare(progress=lambda m: None)
+        self.assertEqual(vp.summary()["clips"], 2)                      # only the new ones
+        self.assertEqual(vp.export()["clips"], 4)                       # the dataset keeps the old

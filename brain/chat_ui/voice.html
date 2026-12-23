@@ -51,7 +51,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--teal)}
     <button id="prep" class="go">Prepare new recordings</button>
     <button id="export">Export for training</button>
     <span style="width:14px"></span>
-    <button data-f="all" class="on">All</button><button data-f="flag">Not him?</button><button data-f="todo">Not checked</button><button data-f="kept">Kept</button>
+    <button data-f="new" class="on">To review</button><button data-f="flag">Not him?</button><button data-f="todo">Not checked</button><button data-f="done">Exported</button>
     <span class="stats" id="stats"></span>
   </div>
   <div id="log"></div>
@@ -59,23 +59,24 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--teal)}
 <main id="list"></main>
 <script>
 const $=id=>document.getElementById(id);
-let data={items:[]}, filter="all", shown=new Set();
+let data={items:[]}, filter="new";
 async function get(){data=await (await fetch("/api/voice")).json();return data}
 async function post(p,b){return (await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})})).json()}
 function stats(){
-  $("stats").innerHTML=`<b>${data.kept}</b> kept of ${data.clips} · <b>${data.minutes}</b> min kept · ${data.checked} checked`+
-    (data.flagged?` · <span style="color:var(--red)">${data.flagged} may not be him</span>`:"")+
-    `<br>aim for 20-60 min`;
+  const total=(data.exported_minutes+data.minutes).toFixed(1);
+  $("stats").innerHTML=(data.clips?`To review: <b>${data.kept}</b> kept of ${data.clips} (${data.minutes} min) · ${data.checked} checked`+
+    (data.flagged?` · <span style="color:var(--red)">${data.flagged} may not be him</span>`:"")+"<br>":"")+
+    `Exported: <b>${data.exported_minutes}</b> min (${data.exported_clips} clips) · total <b>${total}</b> of the 20-60 min to aim for`;
   $("prep").disabled=data.running;$("prep").textContent=data.running?"Preparing...":"Prepare new recordings";
-  $("log").textContent=(data.log||[]).join("\n");
+  if(data.running||(data.log||[]).length&&data.clips)$("log").textContent=(data.log||[]).join("\n");
 }
-function pick(c){return filter==="all"||(filter==="flag"&&c.other_voice&&!c.checked)||(filter==="todo"&&!c.checked)||(filter==="kept"&&c.keep)}
+function pick(c){return filter==="done"?!!c.done:!c.done&&(filter==="new"||(filter==="flag"&&c.other_voice&&!c.checked)||(filter==="todo"&&!c.checked))}
 function render(){
   stats();
   const box=$("list"); box.textContent="";
   const items=data.items.filter(pick);
   if(!items.length){const d=document.createElement("div");d.className="empty";
-    d.textContent=data.items.length?"Nothing in this view.":"No clips yet. Drop recordings in the drop folder, then press Prepare.";box.append(d);return}
+    d.textContent=filter==="done"?"Nothing exported yet.":data.exported_clips?"All caught up: everything's exported. Drop more recordings in the folder, then press Prepare.":"No clips yet. Drop recordings in the drop folder, then press Prepare.";box.append(d);return}
   for(const c of items){
     const d=document.createElement("div"); d.className="clip"+(c.keep?"":" off")+(c.other_voice&&!c.checked?" flag":"");
     const k=document.createElement("input"); k.type="checkbox"; k.checked=!!c.keep; k.title="Keep this clip for training";
@@ -93,9 +94,10 @@ function render(){
 document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{filter=b.dataset.f;
   document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b));render()});
 $("open").onclick=async()=>{const j=await post("/api/voice/open");$("log").textContent="Drop folder: "+(j.folder||j.error)};
-$("prep").onclick=async()=>{await post("/api/voice/prepare");poll()};
+$("prep").onclick=async()=>{await post("/api/voice/prepare");$("log").textContent="";poll()};
 $("export").onclick=async()=>{const j=await post("/api/voice/export");
-  $("log").textContent=j.ok?`Exported ${j.clips} clips (${j.minutes} min) to ${j.folder}`:("Couldn't export: "+j.error)};
+  await get(); render();          // what was reviewed leaves the list; the old "Done" log goes too
+  $("log").textContent=j.ok?`Exported: ${j.clips} clips, ${j.minutes} min in all, ready for training (${j.folder}).`:("Couldn't export: "+j.error)};
 async function poll(){await get();stats();if(data.running){setTimeout(poll,1500)}else render()}
 get().then(render).then(()=>{if(data.running)poll()});
 </script>

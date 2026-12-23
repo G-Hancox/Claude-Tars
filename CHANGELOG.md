@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.43.1 (2026-12-23)
+
+- Voice training page: after **Export for training**, the clips you've reviewed leave the list
+  (kept ones go in the dataset, unticked ones are left out), and the old "Done: N new clips"
+  message clears. The list then only shows what's new since; **Exported** shows the rest. Each
+  export adds to the dataset, so it keeps growing, and the top shows minutes exported and the
+  running total.
+
 ## 0.43.0 (2026-12-22)
 
 - **CASE's voice training, step one: the clips.** Tray → Robots → "CASE's voice training..."
