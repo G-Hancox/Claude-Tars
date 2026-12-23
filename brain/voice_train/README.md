@@ -17,3 +17,6 @@ card, inside WSL (Windows' built-in Linux). All from the tray: Robots → Voice 
 The same works for TARS (`.claude_tars\voice-training`), if his voice is ever retrained.
 
 Personal use only: a voice trained on a real actor stays on your robot.
+
+
+While it trains, train.sh keeps a copy of its output in `.claude_<robot>\voice-training\train.log`; the Control Center reads it for the round, time left and finish time.

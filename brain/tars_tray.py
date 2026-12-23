@@ -2,7 +2,7 @@
 
 The little light on the icon shows how he is: green awake, blue asleep, grey switched off.
 Right-click (or left-click) it for:
-  Talk to TARS (chat window) · Show transcript · Classic chat (Claude Code) · Open the phone page
+  Talk to TARS (chat window) · Control Center (all of this, as a window) · Show transcript · Classic chat (Claude Code) · Open the phone page
   Sleep / Wake up · Update TARS's body (restarts him) · Shut TARS down...
   Idle moments on/off · Open the chat when he's switched on · Tidy his memory now
   Update everything now (PC and TARS) · Restart the PC brain
@@ -197,6 +197,11 @@ class TrayState:
         import tars_start
         if not tars_start.open_chat_window():
             self.message = "the chat window's already open"
+
+    def control_center(self):
+        """Everything in this menu, as an app window. Closing it leaves everything running."""
+        import tars_control
+        tars_control.open_window()
 
     def classic_chat(self):
         import tars_start
@@ -498,6 +503,7 @@ def run_tray(pystray, state, brain):
         Item(lambda item: state.status_text(), None, enabled=False),
         Menu.SEPARATOR,
         Item("Talk to TARS (chat window)", act(state.chat), default=True),
+        Item("Control Center (everything here, as a window)", act(state.control_center)),
         Item("Show transcript (plain window)", act(state.transcript)),
         Item("Classic chat (Claude Code)", act(state.classic_chat)),
         Item("Open the phone page", act(state.phone_page), enabled=lambda item: state.on),
@@ -541,6 +547,8 @@ def run_tray(pystray, state, brain):
         Item("Quit until next login", lambda icon, item: (brain.stop(), icon.stop())),
     )
     import tars_start
+    import tars_control
+    tars_control.start(state)               # the Control Center window's server
     icon = pystray.Icon("TARS", icon_image("starting"), f"TARS {tars_start.version_name() or ''}".strip(), menu)
 
     def poll():

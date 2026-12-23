@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.46.0 (2026-12-23)
+- New **Control Center**: everything in the tray as an app window, in the chat window's style. Both robots' status; power for TARS and CASE (CASE's body buttons are ready for when he has a Pi); voice training with live progress, time left and finish time; behavior switches; people; maintenance. Risky buttons ask in the window first.
+- Opens from the tray (**Control Center**), the chat window's **⚙ Control** button, or the new **TARS Control** shortcut in the Start menu and on the desktop (made once). The shortcut starts the brain if it isn't running. Closing the window leaves everything running in the tray.
+- Voice training keeps a copy of its output in `voice-training\train.log` for the progress panel.
+
 ## 0.45.7 (2026-12-23)
 - Voice training: holds back 5% of clips for checking, so Piper has the `val_mel` score it saves checkpoints by (with none held back it warned it couldn't find it).
 - Default run is 3000 epochs (~7 hours on an RTX 4070 with ~350 clips), since Piper warned 1500 was too few vocoder passes.

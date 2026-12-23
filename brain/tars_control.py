@@ -1,0 +1,302 @@
+"""The Control Center: everything in the tray menu, as an app window (chat_ui/control.html).
+
+It's served by the tray's own process (not the brain), on 127.0.0.1:CONTROL_PORT, so it keeps
+working while the brain restarts. Closing the window only closes the window: the tray, the
+brain and the robots carry on. Open it from the tray, the gear in the chat window, or the
+"TARS Control" shortcut (Start menu and desktop), which starts the brain first if it isn't
+running.
+
+Risky buttons (shut down, reboot, forget someone) ask in the page before they get here, so
+the actions below are called with their questions already answered.
+"""
+import json
+import os
+import re
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+UI = os.path.join(HERE, "chat_ui")
+CONTROL_PORT = 47830
+TRAIN_LIVE_S = 120          # a training log that's quiet this long means training stopped
+
+
+def url(port=CONTROL_PORT):
+    return f"http://127.0.0.1:{port}/"
+
+
+# ---- voice training progress (train.sh copies its output to train.log) ------------------------
+
+_rates = {}                 # robot -> [(time, epoch), ...] for "time left"
+
+
+def training(robot, now=None, home=None):
+    """How a robot's voice training is going, read from the log train.sh writes."""
+    import tars_robot
+    now = time.time() if now is None else now
+    base = os.path.join(home or os.path.expanduser("~"), tars_robot.ROBOTS[robot]["folder"], "voice-training")
+    out = {"robot": robot, "running": False, "epoch": None, "epochs": None, "left_s": None,
+           "clips": None, "sample": os.path.exists(os.path.join(base, "model", "sample.wav"))}
+    try:
+        with open(os.path.join(base, "dataset", "metadata.csv"), encoding="utf-8") as f:
+            out["clips"] = sum(1 for line in f if line.strip())
+    except OSError:
+        pass
+    log = os.path.join(base, "train.log")
+    try:
+        age = now - os.path.getmtime(log)
+        size = os.path.getsize(log)
+        with open(log, "rb") as f:
+            head = f.read(4000).decode("utf-8", "replace")
+            f.seek(max(0, size - 6000))
+            tail = f.read().decode("utf-8", "replace")
+    except OSError:
+        return out
+    m = re.search(r"Up to (\d+) epochs", head)
+    out["epochs"] = int(m.group(1)) if m else None
+    eps = re.findall(r"Epoch (\d+):", tail)
+    out["epoch"] = int(eps[-1]) if eps else None
+    out["finished"] = "Done:" in tail and age < 12 * 3600
+    out["running"] = age < TRAIN_LIVE_S and not out["finished"]
+    if out["running"] and out["epoch"] is not None:
+        seen = _rates.setdefault(robot, [])
+        if not seen or seen[-1][1] != out["epoch"]:
+            seen.append((now, out["epoch"]))
+            del seen[:-30]
+        if len(seen) >= 2 and out["epochs"]:
+            (t0, e0), (t1, e1) = seen[0], seen[-1]
+            if e1 > e0 and t1 > t0:
+                out["left_s"] = int((out["epochs"] - e1) * (t1 - t0) / (e1 - e0))
+    else:
+        _rates.pop(robot, None)
+    return out
+
+
+# ---- what the page shows -----------------------------------------------------------------------
+
+def _robot_state(port):
+    """A robot's panel, from his own chat app (his brain). None if his brain isn't answering."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=4) as r:
+            st = json.loads(r.read())
+    except Exception:  # noqa: BLE001
+        return None
+    st.pop("siblings", None)
+    st.pop("wonders", None)
+    systems = st.pop("systems", None) or []
+    st["systems"] = {"ok": sum(c["state"] == "ok" for c in systems),
+                     "problems": [c["part"] for c in systems if c["state"] == "problem"]}
+    return st
+
+
+def snapshot(state):
+    import tars_robot
+    import tars_start
+    robots = {}
+    for key, r in tars_robot.ROBOTS.items():
+        on = state.robot_on(key)
+        robots[key] = {"name": r["name"], "brain": on,
+                       "state": _robot_state(r["chat_port"]) if on else None}
+    people = []
+    try:
+        import tars_people
+        known = tars_people.known()
+        for n in state.people_list():
+            p = known.get(n) or {}
+            people.append({"name": n, "voice": bool(p.get("voice")), "face": bool(p.get("face"))})
+    except Exception:  # noqa: BLE001
+        people = [{"name": n} for n in _safe(state.people_list, [])]
+    return {
+        "version": tars_start.version_name() or "",
+        "power": state.power, "mode": state.mode, "message": state.message,
+        "settings": {"idle": _safe(state.idle_enabled, False),
+                     "chat_on_power_on": _safe(state.chat_on_power_on, False),
+                     "gaming": _safe(state.gaming, False)},
+        "robots": robots, "people": people,
+        "training": {k: training(k) for k in tars_robot.ROBOTS},
+    }
+
+
+def _safe(fn, default):
+    try:
+        return fn()
+    except Exception:  # noqa: BLE001
+        return default
+
+
+# ---- buttons -----------------------------------------------------------------------------------
+
+def do(state, body):
+    """Run one button. Returns {ok, message}."""
+    a = str(body.get("action") or "")
+    robot = body.get("robot") if body.get("robot") in ("tars", "case") else "case"
+    name = str(body.get("name") or "").strip()
+    yes = lambda *_a, **_k: True                       # noqa: E731 - the page already asked
+    simple = {
+        "chat": state.chat, "transcript": state.transcript, "classic": state.classic_chat,
+        "phone": state.phone_page, "sleep": state.sleep, "wake": state.wake,
+        "update_body": state.restart_tars, "idle": state.toggle_idle,
+        "chat_on_power_on": state.toggle_chat_on_power_on, "gaming": state.toggle_gaming,
+        "tidy": state.tidy_memory, "update_all": state.update_brain,
+        "restart_brain": state.restart_brain, "log": state.open_log, "memory": state.open_memory,
+    }
+    state.message = None
+    if a in simple:
+        simple[a]()
+    elif a == "reboot":
+        state.reboot_pi(ask=yes)
+    elif a == "shutdown":
+        state.shut_down(ask=yes)
+    elif a == "recalibrate":
+        state.recalibrate_sensors(ask=yes)
+    elif a == "robot_toggle":
+        if robot == "tars":
+            return {"ok": False, "message": "TARS's brain is the tray's own: it always runs."}
+        state.toggle_robot(robot)
+    elif a == "robot_chat":
+        state.chat_with(robot)
+    elif a == "voice_page":
+        state.voice_training(robot)
+    elif a == "voice_setup":
+        state.voice_job("setup.sh")
+    elif a == "voice_train":
+        state.voice_job("train.sh", robot)
+    elif a == "voice_make":
+        state.voice_job("export.sh", robot)
+    elif a == "voice_sample":
+        import tars_robot
+        wav = os.path.join(os.path.expanduser("~"), tars_robot.ROBOTS[robot]["folder"],
+                           "voice-training", "model", "sample.wav")
+        if not os.path.exists(wav):
+            return {"ok": False, "message": "No sample yet: it's made when training finishes."}
+        state.open_path(wav)
+    elif a == "relearn":
+        if not name or body.get("what") not in ("voice", "face"):
+            return {"ok": False, "message": "Who, and voice or face?"}
+        state.relearn(name, body["what"], agree=yes)
+    elif a == "learn_new":
+        if not name:
+            return {"ok": False, "message": "Type their name first."}
+        state.learn_someone_new(ask=lambda *_: name, agree=yes)
+    elif a == "rename":
+        new = str(body.get("to") or "").strip()
+        if not name or not new:
+            return {"ok": False, "message": "Type the new name first."}
+        state.rename_someone(name, ask=lambda *_: new)
+    elif a == "forget":
+        state.forget_someone(name, ask=yes)
+    else:
+        return {"ok": False, "message": f"Unknown button: {a}"}
+    msg = state.message or "done"
+    return {"ok": not str(msg).startswith("couldn't"), "message": msg}
+
+
+# ---- the server --------------------------------------------------------------------------------
+
+def make_server(state, port=CONTROL_PORT, host="127.0.0.1", opener=None):
+    files = {"/": ("control.html", "text/html; charset=utf-8"),
+             "/favicon.png": (os.path.join("..", "icons", "tars-tray.png"), "image/png")}
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, body, ctype="application/json"):
+            if not isinstance(body, bytes):
+                body = json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _local_only(self):
+            host_ = (self.headers.get("Host") or "").split(":")[0]
+            origin = self.headers.get("Origin")
+            if host_ not in ("127.0.0.1", "localhost"):
+                return False
+            return origin in (None, "null") or urllib.parse.urlsplit(origin).hostname in ("127.0.0.1", "localhost")
+
+        def do_GET(self):
+            if not self._local_only():
+                return self._send(403, {"error": "local only"})
+            path = urllib.parse.urlsplit(self.path).path
+            if path in files:
+                name, ctype = files[path]
+                try:
+                    with open(os.path.join(UI, name), "rb") as f:
+                        return self._send(200, f.read(), ctype)
+                except OSError:
+                    return self._send(404, {"error": "missing"})
+            if path == "/api/control/state":
+                return self._send(200, snapshot(state))
+            self._send(404, {"error": "not found"})
+
+        def do_POST(self):
+            if not self._local_only():
+                return self._send(403, {"error": "local only"})
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(n, 10_000)) or b"{}")
+            except ValueError:
+                return self._send(400, {"error": "bad JSON"})
+            if self.path == "/api/control/open":       # the chat window's gear button
+                (opener or open_window)()
+                return self._send(200, {"ok": True})
+            if self.path == "/api/control/do":
+                try:
+                    out = do(state, body)
+                except Exception as e:  # noqa: BLE001
+                    out = {"ok": False, "message": f"couldn't: {e}"}
+                try:
+                    state.refresh()
+                except Exception:  # noqa: BLE001
+                    pass
+                return self._send(200, out)
+            self._send(404, {"error": "not found"})
+
+    class Server(ThreadingHTTPServer):
+        def handle_error(self, request, client_address):
+            import sys
+            if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+                return
+            super().handle_error(request, client_address)
+
+    return Server((host, port), Handler)
+
+
+def start(state, port=CONTROL_PORT, tries=60, sleep=time.sleep):
+    """Serve the Control Center from the tray's process, in the background. After an update the
+    old tray may still hold the port for a moment, so it keeps trying for a minute."""
+    def run():
+        for _ in range(tries):
+            try:
+                server = make_server(state, port)
+            except OSError:
+                sleep(1)
+                continue
+            server.daemon_threads = True
+            state.control_server = server
+            server.serve_forever()
+            return
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return t
+
+
+def open_window(popen=None, port=CONTROL_PORT):
+    """Its own app window (Edge or Chrome, no address bar). Closing it leaves everything running."""
+    import subprocess
+    import tars_chat_app
+    popen = popen or subprocess.Popen
+    browser = tars_chat_app.find_app_browser()
+    if browser:
+        popen([browser, f"--app={url(port)}", "--window-size=1280,800"], close_fds=True)
+    else:
+        import webbrowser
+        webbrowser.open(url(port))
+    return True

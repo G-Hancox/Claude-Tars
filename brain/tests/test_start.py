@@ -271,3 +271,35 @@ class UpdateBodyTests(unittest.TestCase):
         finally:
             tars_client.Tars = real
         self.assertEqual(calls, ["restart"])
+
+
+class ControlShortcutTests(__import__("unittest").TestCase):
+    def test_control_opens_after_starting_the_brain(self):
+        import tars_start, tars_chat_app, tars_control
+        calls, up = [], {"n": 0}
+        real_serving, real_running, real_open = tars_chat_app.serving, tars_start._brain_running, tars_control.open_window
+        def serving(port):
+            up["n"] += 1
+            return up["n"] > 3
+        try:
+            tars_chat_app.serving = serving
+            tars_start._brain_running = lambda: False
+            tars_control.open_window = lambda popen=None: calls.append("window")
+            tars_start.open_control(popen=lambda *a, **k: calls.append("brain"), sleep=lambda s: None)
+        finally:
+            tars_chat_app.serving, tars_start._brain_running, tars_control.open_window = real_serving, real_running, real_open
+        self.assertEqual(calls, ["brain", "window"])
+
+    def test_shortcuts_made_with_the_tars_icon(self):
+        import os, tempfile, tars_start
+        d = tempfile.mkdtemp()
+        real = tars_start.app_shortcuts
+        scripts = []
+        try:
+            tars_start.app_shortcuts = lambda: [os.path.join(d, "TARS Control.lnk"), os.path.join(d, "nope", "x.lnk")]
+            made = tars_start.make_app_shortcuts(run=lambda args, **k: scripts.append(args[-1]) or 0)
+        finally:
+            tars_start.app_shortcuts = real
+        self.assertEqual(made, 1)                         # no folder, no shortcut
+        self.assertIn("tars-icon.ico", scripts[0])
+        self.assertIn('" control', scripts[0])

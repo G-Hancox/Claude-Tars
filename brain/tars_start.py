@@ -211,6 +211,7 @@ def find_claude():
 # ---- small PC settings (%USERPROFILE%\.claude_tars\settings.json) ----------------------------
 
 SETTINGS = {"open_chat_on_power_on": True,        # open the chat window when he's switched on
+            "control_shortcuts": False,          # the "TARS Control" shortcuts were made once
             "voice_model": "",   # "sonnet" or "haiku" for quicker replies; blank: Claude Code's default
             # The chat window shows the transcript now, so the old separate window stays shut.
             "open_transcript_window_on_power_on": False,
@@ -419,6 +420,12 @@ def run_always(tray=True):
         start_brain_in_background()
         return 0
     sys.path.insert(0, HERE)
+    if os.name == "nt" and not load_settings().get("control_shortcuts"):
+        try:                              # once: if G deletes one, it stays deleted
+            make_app_shortcuts()          # "TARS Control" in the Start menu and on the desktop
+            save_settings({"control_shortcuts": True})
+        except Exception as e:  # noqa: BLE001
+            log.write(f"(Couldn't add the TARS Control shortcuts: {e})\n")
     import tars_tray
     def relaunch():
         # The tray icon runs from this process, so new code (new menu items) only shows if this
@@ -448,6 +455,54 @@ def run_always(tray=True):
             __import__("time").sleep(5)
     brain.stop()
     return 0
+
+
+def open_control(wait=40.0, popen=subprocess.Popen, sleep=None):
+    """The "TARS Control" shortcut: the Control Center window, starting the brain (and tray)
+    first if it isn't running."""
+    import time as _t
+    sys.path.insert(0, HERE)
+    import tars_chat_app
+    import tars_control
+    sleep = sleep or _t.sleep
+    if not tars_chat_app.serving(tars_control.CONTROL_PORT):
+        if not _brain_running():
+            start_brain_in_background(popen)
+        waited = 0.0
+        while not tars_chat_app.serving(tars_control.CONTROL_PORT) and waited < wait:
+            sleep(0.5)
+            waited += 0.5
+    tars_control.open_window(popen)
+    return 0
+
+
+def app_shortcuts():
+    """Where the "TARS Control" shortcuts go: the Start menu and the desktop."""
+    start = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Start Menu", "Programs",
+                         "TARS Control.lnk")
+    desk = os.path.join(os.path.expanduser("~"), "Desktop")
+    one = os.path.join(os.path.expanduser("~"), "OneDrive", "Desktop")    # OneDrive moves the desktop
+    desk = one if os.path.isdir(one) else desk
+    return [start, os.path.join(desk, "TARS Control.lnk")]
+
+
+def make_app_shortcuts(run=subprocess.call, force=False):
+    """Add the "TARS Control" shortcuts (TARS icon) if they're missing. Returns how many were made."""
+    q = lambda v: v.replace("'", "''")   # noqa: E731 - PowerShell single-quote escaping
+    icon = os.path.join(HERE, "icons", "tars-icon.ico")
+    made = 0
+    for path in app_shortcuts():
+        if (os.path.exists(path) and not force) or not os.path.isdir(os.path.dirname(path)):
+            continue
+        script = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{q(path)}');"
+                  f"$s.TargetPath='{q(pythonw())}';"
+                  f"$s.Arguments='\"{q(os.path.abspath(__file__))}\" control';"
+                  f"$s.WorkingDirectory='{q(HERE)}';$s.IconLocation='{q(icon)}';"
+                  f"$s.Description='TARS Control Center';$s.Save()")
+        if run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+               creationflags=0x08000000 if os.name == "nt" else 0) == 0:
+            made += 1
+    return made
 
 
 def startup_shortcut():
@@ -565,6 +620,8 @@ def main(argv=None):
         return dream(only_if_due=what == "dream-if-due")
     if what == "always":
         return run_always()
+    if what == "control":
+        return open_control()
     if what == "install-always":
         return install_always()
     if what == "remove-always":

@@ -167,7 +167,7 @@ button:disabled{opacity:.4;cursor:default}
     <div class="head"><div class="label">Comms · <span id="day">today</span></div>
       <div class="tabs" id="tabs" role="tablist">
         <button data-t="tars" class="on" title="Just you and TARS">TARS<i></i></button><button data-t="case" class="c" hidden title="Just you and CASE">CASE<i></i></button><button data-t="both" class="b" hidden title="You and both of them">Both<i></i></button><button data-t="live" class="l" title="What's said out loud, and their answers">Live<i></i></button>
-      </div><div class="thinking" id="thinking" hidden><span id="thinkword">PROCESSING</span><i></i><i></i><i></i></div></div>
+      </div><button type="button" id="ctrl" title="Control Center: everything in the tray, as a window" style="padding:4px 10px;font-size:11px;margin-right:10px">⚙ Control</button><div class="thinking" id="thinking" hidden><span id="thinkword">PROCESSING</span><i></i><i></i><i></i></div></div>
     <div class="log" id="log"></div>
     <div class="err" id="err" hidden></div>
     <div class="hushrow" id="hushrow" hidden><button type="button" class="danger" id="hush" title="Stop them talking to each other">Interrupt</button></div>
@@ -353,6 +353,7 @@ async function act(name,confirmed){const j=await post("/api/action",{name,confir
 document.querySelectorAll("#actions button[data-a]").forEach(b=>b.onclick=()=>{if(b.dataset.a==="shutdown"){$("confirm").hidden=false}else act(b.dataset.a)});
 $("yes").onclick=()=>{$("confirm").hidden=true;act("shutdown",true)}; $("no").onclick=()=>{$("confirm").hidden=true};
 $("mic").onclick=()=>act("mic");
+$("ctrl").onclick=()=>fetch("http://127.0.0.1:47830/api/control/open",{method:"POST",mode:"no-cors",body:"{}"}).catch(()=>err("The Control Center isn't running: restart TARS from the tray."));
 function grow(){const t=$("text");t.style.height="auto";t.style.height=Math.min(t.scrollHeight+2,180)+"px"}
 $("text").oninput=()=>{err("");grow()};
 $("text").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};

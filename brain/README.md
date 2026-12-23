@@ -130,7 +130,7 @@ When he's running always, TARS has an icon in the Windows tray (click the ^ by t
 Its little light shows how he is: **green** awake, **blue** asleep, **grey** switched off.
 Click it for his controls:
 
-- **Talk to TARS** (opens the chat window) and **Open the phone page**
+- **Talk to TARS** (opens the chat window), **Control Center** (all of this as a window) and **Open the phone page**
 - **Sleep** / **Wake up**, **Update TARS's body** (restarts him; he pulls his update as he starts), **Shut TARS down...**
 - **Idle moments** on/off, **Open the chat when he's switched on** on/off, **Tidy his memory now**
 - **Update everything now (PC and TARS)**, **Restart the PC brain**, **Open the log**, **Open his memory folder**
@@ -142,6 +142,20 @@ waits for you to type. Untick it in the tray menu if you'd rather it didn't.
 
 The first time, it installs the small `pystray` package for itself. To keep the icon visible
 all the time, drag it from the ^ area down onto the taskbar.
+
+## The Control Center
+
+Everything in the tray menu, as a proper app window in the chat window's style: both robots'
+status, power for TARS and CASE (CASE's body buttons wake up once he has a Pi), voice training
+with live progress (round, time left, done-by time), the behavior switches, people (relearn,
+rename, forget, learn someone new) and maintenance. Risky buttons ask first, in the window.
+
+Open it from **Control Center** in the tray, the **⚙ Control** button in the chat window, or
+the **TARS Control** shortcut (Start menu and desktop, with the TARS icon; made the first time
+the brain starts). The shortcut starts the brain first if it isn't running. Closing the window
+only closes the window: the tray, the brain and the robots keep running. It's served by the
+tray's own process on this PC only (http://127.0.0.1:47830), so it keeps working while the
+brain restarts.
 
 ## The chat window
 
@@ -285,6 +299,7 @@ Claude will "see" a test pattern and walk a TARS that isn't there. Open
 - `tars_update_window.py` — the update window with its progress bar
 - `tars_transcript.py`, `tars_transcript_window.py` — the transcript and its live window
 - `tars_tray.py` — the tray icon and the background brain's supervisor
+- `tars_control.py` — the Control Center window (`chat_ui/control.html`)
 - `tars_dream.py` — the nightly memory tidy
 - `tars_idle.py` — idle moments: TARS doing one thing on his own now and then
 - `tars_memory.py` — his notebook (`memory.md`) and diary (`diary.md`)

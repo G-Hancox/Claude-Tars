@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TARS Control</title>
+<link rel="icon" href="/favicon.png">
+<style>
+:root{--bg:#0b0d10;--panel:#12151a;--line:#232831;--line2:#2f3540;--text:#d9dde3;--dim:#8a919c;--faint:#565d68;
+--amber:#ff9a3c;--amber2:#ffb56b;--blue:#6cc4ff;--green:#5fd38a;--case:#5fb3c9;--case2:#8fd0e0;--red:#ff8a80;
+--mono:"Cascadia Mono","Consolas",ui-monospace,monospace;--sans:"Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+[hidden]{display:none!important}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 var(--sans);
+background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+background-size:44px 44px;background-position:-1px -1px}
+.app{display:grid;grid-template-columns:220px 1fr;gap:14px;padding:14px;height:100%}
+.frame{position:relative;background:var(--panel);border:1px solid var(--line2);border-radius:6px;padding:14px 16px}
+.frame::before,.frame::after{content:"";position:absolute;width:14px;height:14px;border:solid var(--amber);pointer-events:none}
+.frame::before{top:-1px;left:-1px;border-width:2px 0 0 2px;border-top-left-radius:6px}
+.frame::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0;border-bottom-right-radius:6px}
+.frame.case::before,.frame.case::after{border-color:var(--case)}
+.label{font:11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:12px;display:flex;justify-content:space-between;gap:8px}
+nav{display:flex;flex-direction:column;gap:4px;padding:16px 10px}
+.brand{font:600 16px var(--mono);letter-spacing:.28em;color:var(--amber);padding:0 8px 16px;border-bottom:1px solid var(--line);margin-bottom:8px}
+nav a{font:12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding:9px 10px;border-radius:4px;border-left:2px solid transparent;cursor:pointer;text-decoration:none}
+nav a:hover{color:var(--amber2)}nav a.on{color:var(--amber2);background:rgba(255,154,60,.08);border-left-color:var(--amber)}
+nav .foot{margin-top:auto;font:11px var(--mono);color:var(--faint);padding:8px;line-height:1.6}
+.main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:min-content;gap:14px;overflow:auto;padding-right:2px}
+.span2{grid-column:span 2}.span3{grid-column:span 3}
+@media (max-width:1150px){.main{grid-template-columns:repeat(2,minmax(0,1fr))}.span3{grid-column:span 2}}
+.bot{display:flex;gap:16px;align-items:center}
+.ring{width:58px;height:58px;border-radius:50%;border:2px solid var(--amber);display:grid;place-items:center;flex:none}
+.ring i{width:20px;height:20px;border-radius:50%;background:var(--amber);box-shadow:0 0 18px var(--amber)}
+.ring.sleep{border-color:var(--blue)}.ring.sleep i{background:var(--blue);box-shadow:0 0 18px var(--blue)}
+.ring.off{border-color:var(--faint)}.ring.off i{background:var(--faint);box-shadow:none}
+.ring.c{border-color:var(--case)}.ring.c i{background:var(--case2);box-shadow:0 0 18px var(--case)}
+.ring.think i{animation:p 1.2s infinite}@keyframes p{0%,100%{opacity:.3}50%{opacity:1}}
+.name{font:600 20px/1 var(--mono);letter-spacing:.2em}.state{font:12px var(--mono);margin-top:6px}
+dl{margin:14px 0 0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font:12px var(--mono)}dt{color:var(--dim)}dd{margin:0;text-align:right}
+.bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden}.bar b{display:block;height:100%;width:0;background:var(--amber);border-radius:3px;transition:width .6s}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text);background:transparent;border:1px solid var(--line2);border-radius:4px;padding:10px 8px;cursor:pointer}
+button:hover{border-color:var(--amber);color:var(--amber2)}button:disabled{opacity:.35;cursor:default;border-color:var(--line2);color:var(--text)}
+button.warn{border-color:#5a2f26;color:var(--red)}button.warn:hover{border-color:var(--red)}
+.case button:hover,.ccol button:hover{border-color:var(--case);color:var(--case2)}
+.pw{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pw h4{margin:0 0 8px;font:600 12px var(--mono);letter-spacing:.2em}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.row:last-child{border:0}
+.row small{display:block;color:var(--dim);font-size:11px}
+.sw{width:38px;height:20px;border-radius:10px;background:var(--line2);position:relative;flex:none;cursor:pointer;border:0;padding:0}
+.sw.on{background:var(--amber)}.sw:hover{border:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--bg);transition:left .15s}.sw.on::after{left:20px}
+.big{font:600 28px var(--mono);color:var(--amber)}.big small{font-size:15px;color:var(--dim)}
+.cap{font:11px var(--mono);color:var(--dim);letter-spacing:.08em}
+.stats{display:flex;align-items:flex-end;gap:28px;margin-bottom:10px}
+.tag{font:10px var(--mono);letter-spacing:.1em;padding:2px 7px;border:1px solid var(--line2);border-radius:3px;color:var(--dim);margin-left:4px}
+.tag.on{color:var(--green);border-color:rgba(95,211,138,.4)}
+.seg{display:flex;gap:6px}.seg button{padding:3px 10px;font-size:10px}.seg button.on{background:var(--amber);color:#1a1006;border-color:var(--amber)}
+.seg button.c.on{background:var(--case);border-color:var(--case)}
+.person{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.person button.known{border-color:rgba(95,211,138,.45);color:var(--green)}.person button{padding:4px 8px;font-size:10px}
+.add{display:flex;gap:8px;margin-top:10px}
+input{flex:1;background:#0d0f13;border:1px solid var(--line2);border-radius:4px;color:var(--text);font:13px var(--sans);padding:8px 10px;outline:none;min-width:0}
+input:focus{border-color:var(--amber)}
+.toast{position:fixed;right:22px;bottom:20px;max-width:420px;background:var(--panel);border:1px solid var(--amber);border-left:3px solid var(--amber);padding:10px 14px;font:12px var(--mono);border-radius:4px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}.toast.bad{border-color:var(--red)}
+.modal{position:fixed;inset:0;background:rgba(6,7,9,.86);display:grid;place-items:center;z-index:5}
+.modal .frame{width:440px;padding:20px}.modal p{margin:0 0 16px;line-height:1.6;white-space:pre-line}
+.modal .btns{margin-top:14px}
+.lamp{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--faint)}
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="frame">
+  <div class="brand">TARS // CTRL</div>
+  <a data-go="units" class="on">Robots</a><a data-go="power">Power</a><a data-go="training">Voice training</a>
+  <a data-go="behavior">Behavior</a><a data-go="people">People</a><a data-go="maint">Maintenance</a>
+  <a id="openchat">Open chat ↗</a>
+  <div class="foot"><span id="ver">—</span><br><span id="brainline">checking…</span><br>Close this window any time:<br>TARS keeps running in the tray.</div>
+</nav>
+<div class="main">
+  <div class="frame" id="units"><div class="label">Unit 01 <span id="tmode"></span></div>
+    <div class="bot"><div class="ring off" id="tring"><i></i></div><div><div class="name">TARS</div><div class="state" id="tstate">—</div></div></div>
+    <dl><dt>Mind</dt><dd id="tmind">—</dd><dt>Humor</dt><dd id="thumor">—</dd><dt>Honesty</dt><dd id="thonesty">—</dd>
+    <dt>Systems</dt><dd id="tsys">—</dd><dt>Today</dt><dd id="tusage">—</dd></dl>
+    <div class="btns" style="margin-top:12px"><button data-a="chat">Chat ↗</button><button data-a="phone">Phone page ↗</button></div></div>
+  <div class="frame case"><div class="label">Unit 02 <span id="cmode"></span></div>
+    <div class="bot"><div class="ring off" id="cring"><i></i></div><div><div class="name" style="color:var(--case2)">CASE</div><div class="state" id="cstate">—</div></div></div>
+    <dl><dt>Mind</dt><dd id="cmind">—</dd><dt>Humor</dt><dd id="chumor">—</dd><dt>Honesty</dt><dd id="chonesty">—</dd><dt>Body</dt><dd id="cbody">—</dd></dl>
+    <div class="btns" style="margin-top:12px"><button data-a="robot_toggle" data-r="case" id="cbrain">Turn brain on</button><button data-a="robot_chat" data-r="case" id="cchat">Chat ↗</button></div></div>
+  <div class="frame" id="power"><div class="label">Power</div>
+    <div class="pw">
+      <div><h4 style="color:var(--amber)">TARS</h4><div class="btns" style="grid-template-columns:1fr">
+        <button data-a="sleep" id="tsleep">Sleep</button><button data-a="update_body" data-needs="tars">Update body</button>
+        <button data-a="recalibrate" data-needs="tars" data-ask="Recalibrate TARS's sensors?\n\nFirst stand him upright on a flat floor, standing still, with nothing just in front of him.">Recalibrate</button>
+        <button class="warn" data-a="reboot" data-needs="tars" data-ask="Reboot TARS's Pi?\n\nHe'll be gone for about a minute, then come back on his own.">Reboot Pi…</button>
+        <button class="warn" data-a="shutdown" data-needs="tars" data-ask="Shut TARS down?\n\nSomeone will have to switch him back on by hand.">Shut down…</button></div></div>
+      <div class="ccol"><h4 style="color:var(--case2)">CASE</h4><div class="btns" style="grid-template-columns:1fr">
+        <button data-a="robot_toggle" data-r="case" id="cbrain2">Brain on</button>
+        <button disabled title="CASE has no body yet">Sleep</button><button disabled title="CASE has no body yet">Update body</button>
+        <button disabled title="CASE has no body yet">Reboot Pi…</button><button disabled class="warn" title="CASE has no body yet">Shut down…</button></div></div>
+    </div></div>
+
+  <div class="frame span2" id="training"><div class="label"><span>Voice training · <span id="vname">CASE</span></span>
+      <span class="seg"><button class="c on" data-v="case">CASE</button><button data-v="tars">TARS</button></span></div>
+    <div class="stats">
+      <div><div class="big" id="vepoch">—</div><div class="cap">ROUNDS</div></div>
+      <div><div class="big" style="font-size:20px" id="vleft">—</div><div class="cap" id="vdone">LEFT</div></div>
+      <div><div class="big" style="font-size:20px" id="vclips">—</div><div class="cap">CLIPS EXPORTED</div></div>
+      <div style="margin-left:auto;text-align:right"><div class="cap" id="vstatus" style="font-size:12px">—</div></div></div>
+    <div class="bar"><b id="vbar"></b></div>
+    <div class="btns" style="grid-template-columns:repeat(4,1fr);margin-top:12px">
+      <button data-a="voice_page" data-vr>Clips ↗</button><button data-a="voice_train" data-vr id="vtrain">Train</button>
+      <button data-a="voice_make" data-vr>Make voice now</button><button data-a="voice_sample" data-vr id="vsample">Play sample</button></div>
+    <div style="margin-top:8px;text-align:right"><a id="vsetup" class="cap" style="cursor:pointer;text-decoration:underline">Set up voice training (one time)</a></div></div>
+  <div class="frame" id="behavior"><div class="label">Behavior</div>
+    <div class="row"><span>Idle moments<small>He talks when it's quiet</small></span><button class="sw" data-sw="idle" aria-label="Idle moments"></button></div>
+    <div class="row"><span>Open chat on power-on<small>When his body switches on</small></span><button class="sw" data-sw="chat_on_power_on" aria-label="Open chat on power-on"></button></div>
+    <div class="row"><span>Gaming mode<small>Frees the graphics card</small></span><button class="sw" data-sw="gaming" aria-label="Gaming mode"></button></div></div>
+
+  <div class="frame" id="people"><div class="label">People <span id="pcount"></span></div>
+    <div id="plist"></div>
+    <div class="add"><input id="newname" placeholder="Learn someone new: their name"><button id="learnnew">Learn</button></div></div>
+  <div class="frame span2" id="maint"><div class="label">Maintenance</div>
+    <div class="btns" style="grid-template-columns:repeat(3,1fr)">
+      <button data-a="update_all">Update everything</button><button data-a="restart_brain" data-ask="Restart the PC brain?\n\nHe'll be back in a few seconds.">Restart PC brain</button>
+      <button data-a="tidy">Tidy memory</button><button data-a="log">Open log</button><button data-a="memory">Memory folder</button>
+      <button data-a="transcript">Transcript ↗</button></div></div>
+</div></div>
+
+<div class="modal" id="modal" hidden><div class="frame"><p id="mq"></p><input id="minput" hidden>
+  <div class="btns"><button id="mno">Cancel</button><button id="myes" class="warn">Yes</button></div></div></div>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let S=null, vr="case", busy=false;
+const pct=v=>v==null?"—":Math.round(v)+"%";
+function toast(t,bad){const e=$("toast");e.textContent=t;e.classList.toggle("bad",!!bad);e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),4200)}
+function ask(q,withInput,value){return new Promise(res=>{$("mq").textContent=q;const i=$("minput");i.hidden=!withInput;i.value=value||"";$("modal").hidden=false;
+  $("myes").textContent=withInput?"OK":"Yes";$("myes").className=withInput?"":"warn";if(withInput)setTimeout(()=>i.focus(),30);
+  const done=v=>{$("modal").hidden=true;res(v)};$("myes").onclick=()=>done(withInput?i.value.trim():true);$("mno").onclick=()=>done(null);
+  i.onkeydown=e=>{if(e.key==="Enter")$("myes").click();if(e.key==="Escape")$("mno").click()}})}
+async function act(body){try{const r=await fetch("/api/control/do",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const j=await r.json();toast(j.message||"done",!j.ok)}catch(e){toast("The tray isn't answering. Is TARS running?",true)}setTimeout(load,400)}
+document.querySelectorAll("button[data-a]").forEach(b=>b.onclick=async()=>{
+  if(b.dataset.ask&&!(await ask(b.dataset.ask.replace(/\\n/g,"\n"))))return;
+  act({action:b.dataset.a,robot:b.hasAttribute("data-vr")?vr:b.dataset.r})});
+document.querySelectorAll("[data-sw]").forEach(b=>b.onclick=()=>act({action:b.dataset.sw}));
+document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{vr=b.dataset.v;document.querySelectorAll("[data-v]").forEach(x=>x.classList.toggle("on",x===b));draw()});
+document.querySelectorAll("nav a[data-go]").forEach(a=>a.onclick=()=>{$(a.dataset.go).scrollIntoView({behavior:"smooth",block:"start"});
+  document.querySelectorAll("nav a").forEach(x=>x.classList.toggle("on",x===a))});
+$("openchat").onclick=()=>act({action:"chat"});
+$("vsetup").onclick=async()=>{if(await ask("Set up voice training?\n\nIt installs the trainer in WSL (Ubuntu) and asks for your Ubuntu password. About 20 minutes, one time."))act({action:"voice_setup"})};
+$("learnnew").onclick=async()=>{const n=$("newname").value.trim();if(!n){toast("Type their name first.",true);return}
+  if(!(await ask(`Only with ${n}'s OK, and with ${n} sitting in front of TARS now.\n\nTARS will learn ${n}'s voice, then face (about two minutes). Go ahead?`)))return;
+  $("newname").value="";act({action:"learn_new",name:n})};
+$("newname").onkeydown=e=>{if(e.key==="Enter")$("learnnew").click()};
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function mind(st){const m=st&&st.mind||{};if(m.gaming)return"CLAUDE · gaming";return m.who==="local"?"OWN MIND"+(m.model?" · "+m.model:""):m.who==="claude"?"CLAUDE":"—"}
+function people(){const box=$("plist");box.textContent="";const list=S.people||[];$("pcount").textContent=list.length;
+  for(const p of list){const row=el("div","row");const left=el("span",null,p.name);
+    const btns=el("span","person");const mk=(t,fn,cls,tip)=>{const b=el("button",cls||null,t);b.onclick=fn;if(tip)b.title=tip;btns.append(b)};
+    const me=list[0]&&p.name===list[0].name;
+    const agree=async w=>me||await ask(`Only with ${p.name}'s OK, and with ${p.name} in front of TARS now.\n\nRelearn ${p.name}'s ${w}?`);
+    mk("Voice",async()=>{if(await agree("voice"))act({action:"relearn",name:p.name,what:"voice"})},p.voice?"known":null,p.voice?"Voice learned: press to relearn":"Learn voice");
+    mk("Face",async()=>{if(await agree("face"))act({action:"relearn",name:p.name,what:"face"})},p.face?"known":null,p.face?"Face learned: press to relearn":"Learn face");
+    mk("Rename",async()=>{const n=await ask(`What should TARS call ${p.name} from now on?`,true,p.name);if(n&&n!==p.name)act({action:"rename",name:p.name,to:n})});
+    if(p.voice||p.face)mk("Forget",async()=>{if(await ask(`Forget ${p.name}'s voice and face?\n\nThey'd have to be learned again.`))act({action:"forget",name:p.name})},"warn");
+    row.append(left,btns);box.append(row)}}
+function fmtLeft(s){if(s==null)return"—";const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h?`${h}h ${m}m`:`${m}m`}
+function draw(){
+  if(!S)return;
+  $("ver").textContent="v"+(S.version||"?");
+  const T=S.robots.tars.state, C=S.robots.case;
+  $("brainline").innerHTML="";$("brainline").append(el("span","lamp"),T?"PC brain OK":"PC brain starting…");$("brainline").firstChild.style.background=T?"var(--green)":"var(--amber)";
+  const tr=$("tring");tr.className="ring "+(S.power==="awake"?"":S.power==="asleep"?"sleep":"off")+(T&&T.thinking?" think":"");
+  $("tstate").textContent=S.power==="awake"?"● AWAKE":S.power==="asleep"?"● ASLEEP":S.power==="off"?"● BODY OFF":"● CHECKING";
+  $("tstate").style.color=S.power==="awake"?"var(--green)":S.power==="asleep"?"var(--blue)":"var(--dim)";
+  $("tmode").textContent=S.mode?S.mode.toUpperCase()+" MODE":"";
+  $("tmind").textContent=mind(T);$("thumor").textContent=pct(T&&T.humor);$("thonesty").textContent=pct(T&&T.honesty);
+  const sy=T&&T.systems;$("tsys").textContent=!sy||(!sy.ok&&!sy.problems.length)?"—":sy.problems.length?sy.problems.length+" PROBLEM · "+sy.problems.join(", "):sy.ok+" OK";
+  $("tsys").style.color=sy&&sy.problems.length?"var(--red)":"";
+  const u=T&&T.usage;$("tusage").textContent=!u||u.saved_pct==null?"—":`${u.local} own · ${u.claude} Claude`;
+  const on=S.power==="awake"||S.power==="asleep";
+  document.querySelectorAll("[data-needs=tars]").forEach(b=>b.disabled=!on);
+  $("tsleep").disabled=!on;$("tsleep").textContent=S.power==="asleep"?"Wake":"Sleep";$("tsleep").dataset.a=S.power==="asleep"?"wake":"sleep";
+  const cs=C.state;$("cring").className="ring "+(C.brain&&cs?"c":"off")+(cs&&cs.thinking?" think":"");
+  $("cstate").textContent=!C.brain?"● BRAIN OFF":cs?"● BRAIN ON":"● STARTING";$("cstate").style.color=C.brain?"var(--case2)":"var(--dim)";
+  $("cmode").textContent=cs&&cs.mode?cs.mode.toUpperCase()+" MODE":"";
+  $("cmind").textContent=mind(cs);$("chumor").textContent=pct(cs&&cs.humor);$("chonesty").textContent=pct(cs&&cs.honesty);
+  $("cbody").textContent=cs&&cs.online?"online":"not built yet";
+  $("cbrain").textContent=C.brain?"Turn brain off":"Turn brain on";$("cbrain2").textContent=C.brain?"Brain off":"Brain on";$("cchat").disabled=!C.brain;
+  document.querySelectorAll("[data-sw]").forEach(b=>{const v=!!S.settings[b.dataset.sw];b.classList.toggle("on",v);b.setAttribute("aria-pressed",v)});
+  const V=S.training[vr];$("vname").textContent=vr.toUpperCase();
+  $("training").classList.toggle("case",vr==="case");$("vbar").style.background=vr==="case"?"var(--case)":"var(--amber)";
+  $("vepoch").innerHTML="";$("vepoch").append(V.epoch==null?"—":String(V.epoch));if(V.epochs){const s=el("small",null," / "+V.epochs);$("vepoch").append(s)}
+  $("vleft").textContent=V.running?fmtLeft(V.left_s):V.finished?"done":"—";
+  $("vdone").textContent=V.running&&V.left_s!=null?"LEFT · DONE ≈ "+new Date(Date.now()+V.left_s*1000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):"LEFT";
+  $("vclips").textContent=V.clips==null?"—":V.clips;
+  $("vstatus").textContent=V.running?"● TRAINING":V.finished?"● FINISHED":V.epoch!=null?"● STOPPED · Train carries on":"● NOT STARTED";
+  $("vstatus").style.color=V.running?"var(--green)":V.finished?"var(--amber2)":"var(--dim)";
+  $("vbar").style.width=V.epoch!=null&&V.epochs?Math.min(100,100*V.epoch/V.epochs)+"%":"0";
+  $("vtrain").disabled=V.running;$("vtrain").textContent=V.epoch!=null&&!V.finished?"Carry on training":"Train";$("vsample").disabled=!V.sample;
+  people();
+}
+async function load(){try{const r=await fetch("/api/control/state");S=await r.json();draw()}catch(e){$("brainline").textContent="tray not answering"}}
+load();setInterval(()=>{if($("modal").hidden&&document.activeElement.tagName!=="INPUT")load()},4000);
+</script>
+</body>
+</html>
