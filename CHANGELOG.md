@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.50.1 (2026-12-23)
+- **Windows open at the right size:** Endurance and the chat window size themselves to fit what's on them when they open (never bigger than the screen, and moved back onto it if needed). You can still resize them by hand.
+
 ## 0.50.0 (2026-12-23)
 - **The Control Center is now Endurance:** window title, sidebar, tray item, the chat window's button and the shortcuts. The old "TARS Control" shortcuts are swapped for "Endurance" ones by themselves (one you'd deleted stays gone).
 - **Your own backdrop:** save a picture as `backdrop.jpg` (or .png/.webp) in `.claude_tars` and Endurance shows it behind the cards instead of its drawn black hole. It stays on the PC, never in the repo.

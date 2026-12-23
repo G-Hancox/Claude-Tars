@@ -474,7 +474,26 @@ if(new URLSearchParams(location.search).has("demo")){
    ["16:12:05","TARS","","Present and accounted for. Mostly accounted for."]].forEach(([time,who,label,text])=>add({time,who,label,text}));
   $("ring").className="ring";$("state").textContent="● ONLINE · AWAKE";$("mode").textContent="TARS";$("mind").textContent="OWN MIND · gemma4 12b";$("usage").textContent="42 OWN · 7 CLAUDE";$("mind").style.color="var(--green)";pct("humor",75);pct("honesty",90);
   $("floor").textContent="not fitted";$("ahead").textContent="not fitted";$("tilt").textContent="not fitted";$("idle").textContent="3:42 PM";$("day").textContent="THURSDAY, DEC 17";
-}else{(function tick(){state().finally(()=>setTimeout(tick,busy()?800:2500))})();poll();$("text").focus();}
+}else{(function tick(){state().finally(()=>setTimeout(tick,busy()?800:2500))})();poll();$("text").focus();
+  setTimeout(()=>{const sides=[...document.querySelectorAll(".side")].filter(x=>!x.hidden);
+    const h=Math.max(560,...sides.map(x=>x.scrollHeight))+28;
+    fitWindow(h,sides.length>1?1240:Math.min(Math.max(innerWidth,920),1100))},1500);}
+
+// Open at the size that shows everything (no bigger than the screen), once per window.
+// It can still be resized by hand afterwards.
+let fitted=false;
+function fitWindow(contentH,contentW){
+  if(fitted)return;fitted=true;
+  try{
+    const extraH=outerHeight-innerHeight,extraW=outerWidth-innerWidth;
+    const w=Math.min(Math.ceil(contentW)+extraW,screen.availWidth), h=Math.min(Math.ceil(contentH)+extraH,screen.availHeight);
+    if(Math.abs(w-outerWidth)<8&&Math.abs(h-outerHeight)<8)return;
+    resizeTo(w,h);
+    const x=Math.max(screen.availLeft||0,Math.min(screenX,(screen.availLeft||0)+screen.availWidth-w));
+    const y=Math.max(screen.availTop||0,Math.min(screenY,(screen.availTop||0)+screen.availHeight-h));
+    moveTo(x,y);
+  }catch(e){}
+}
 </script>
 </body>
 </html>
