@@ -393,21 +393,34 @@ class TrayState:
         if os.name != "nt" or not shutil.which("wsl.exe"):
             self.message = "voice training needs WSL: in PowerShell (as admin) run  wsl --install  and restart"
             return
+        hidden = getattr(subprocess, "CREATE_NO_WINDOW", 0)       # no flashing consoles
         try:
-            distros = subprocess.run(["wsl.exe", "-l", "-q"], capture_output=True, timeout=20).stdout
+            distros = subprocess.run(["wsl.exe", "-l", "-q"], capture_output=True, timeout=20,
+                                     creationflags=hidden).stdout
             if not distros.replace(b"\x00", b"").strip():
                 self.message = "WSL has no Linux yet: in PowerShell (as admin) run  wsl --install  and restart"
                 return
             win = os.path.join(HERE, "voice_train", script)
             lin = subprocess.run(["wsl.exe", "wslpath", "-a", win], capture_output=True, text=True,
-                                 timeout=20).stdout.strip()
+                                 timeout=20, creationflags=hidden).stdout.strip()
         except Exception as e:  # noqa: BLE001
             self.message = f"couldn't start WSL: {e}"
             return
-        cmd = f"bash '{lin}' {' '.join(args)}; echo; read -p 'Press Enter to close this window. '"
+        if not lin:
+            self.message = "couldn't find the voice training scripts from WSL"
+            return
         title = {"setup.sh": "Voice training setup", "train.sh": "Voice training",
                  "export.sh": "Making the voice"}[script]
-        subprocess.Popen(["cmd.exe", "/c", "start", title, "wsl.exe", "-e", "bash", "-lc", cmd])
+        # A .bat in the robot's folder runs it in a window that stays open afterwards (cmd /k),
+        # so G sees how it went. No nested quoting for cmd, start and wsl to garble.
+        import tars_robot
+        bat = os.path.join(tars_robot.SHARED, "voice-training-run.bat")
+        with open(bat, "w", encoding="ascii", errors="replace") as f:
+            f.write("@echo off\r\n"
+                    f"title {title}\r\n"
+                    f'wsl.exe -e bash "{lin}" {" ".join(args)}\r\n'
+                    "echo.\r\necho Finished. You can close this window.\r\n")
+        subprocess.Popen(["cmd.exe", "/c", "start", "", "cmd.exe", "/k", bat])
         self.message = f"{title.lower()} started in its own window"
 
     def stop_others(self):

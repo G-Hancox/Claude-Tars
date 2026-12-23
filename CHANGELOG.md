@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.45.1 (2026-12-23)
+
+- Voice training buttons: the window now stays open (it runs from a small .bat with `cmd /k`),
+  so you can see how setup or training went, or what went wrong. Before, the command was passed
+  through cmd, start and WSL with nested quotes, got garbled, and the window closed at once. The
+  tray's own WSL checks no longer flash console windows.
+
 ## 0.45.0 (2026-12-23)
 
 - **Voice training, step two: the training itself, from the tray.** Robots → Voice training:
