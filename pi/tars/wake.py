@@ -370,6 +370,7 @@ class WakeListener:
         self._again = None           # (seconds, asked at): listen for a follow-up, no wake word
         self.learn = None            # wake_learn.SampleLog: fingerprints for learning G's voice
         self.following_up = False
+        self.speech = None           # vad.SpeechDetector: tells your voice from room noise
 
     def listen_again(self, seconds):
         """Once TARS has finished talking, listen `seconds` for G's next line without the wake
@@ -504,6 +505,12 @@ class WakeListener:
             while self._busy() and self._clock() - t0 < 5:   # let him finish answering
                 self._stream.read(CHUNK)
         self.capturing = True
+        speech = self.speech
+        if speech is not None:
+            speech.reset()
+            # with a voice detector, room noise no longer counts as talking, so a slightly
+            # longer gap is allowed for a breath or a thinking pause mid-sentence
+            end_silence = max(end_silence, 1.1)
         try:
             chunks, started, silent, total = list(lead or []), bool(lead), 0.0, 0.0
             pre = deque(maxlen=3)
@@ -520,6 +527,12 @@ class WakeListener:
                         return None
                     break
                 loud = self._loud(pcm, floor)
+                if speech is not None:
+                    try:
+                        voice = speech.speaking(pcm)       # every chunk: it keeps state
+                        loud = (loud and voice) if started else (loud or voice)
+                    except Exception:  # noqa: BLE001 - detector trouble: loudness alone
+                        self.speech = speech = None
                 if not started:
                     pre.append(pcm)
                     if loud:

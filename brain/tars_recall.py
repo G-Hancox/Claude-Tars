@@ -35,6 +35,12 @@ WINDOW = 8                 # transcript lines per piece
 STRIDE = 6                 # ...overlapping, so a conversation isn't cut in half
 EMBED_PER_SEARCH = 200     # at most this many new pieces embedded during one search
 RRF_K = 60
+# Newer memories count a little more (the TARS-AI docs' "temporal decay"): a boost that halves
+# every HALF_LIFE_DAYS. Asked about "last time" or "recently", newer counts a lot more.
+HALF_LIFE_DAYS = 14
+RECENT_BOOST = 0.35
+RECENT_WORDS = re.compile(r"\b(last time|lately|recent(ly)?|latest|newest|the other day|yesterday|"
+                          r"this (week|morning|afternoon|evening)|earlier today|just now)\b", re.I)
 STOP = set("""a an and are as at be but by for from had has have he her his i if in into is it its
 me my no not of on or our she so that the their them then there they this to was we were what
 when where which who will with you your yes ok okay just like uh um""".split())
@@ -210,7 +216,7 @@ def refresh(limit=None, post=None, all_pieces=None):
 # ---- searching ---------------------------------------------------------------------------------
 
 def search(query, k=5, days=None, post=None, now=None):
-    """The k pieces that best match, best first: [{"when", "where", "text", "how"}]."""
+    """The k pieces that best match, in time order: [{"when", "where", "text", "how"}]."""
     import datetime as dt
     import numpy as np
     query = str(query or "").strip()
@@ -240,7 +246,17 @@ def search(query, k=5, days=None, post=None, now=None):
         score[i] = score.get(i, 0.0) + 1.0 / (RRF_K + rank + 1)
     for rank, i in enumerate(by_meaning):
         score[i] = score.get(i, 0.0) + 1.0 / (RRF_K + rank + 1)
+    today = dt.date.today() if now is None else now
+    boost = RECENT_BOOST * (4 if RECENT_WORDS.search(query) else 1)
+    for i in score:
+        try:
+            age = (today - dt.date.fromisoformat(found[i]["when"][:10])).days
+        except ValueError:
+            continue                                   # the notebook: no date, no boost
+        score[i] *= 1 + boost * 0.5 ** (max(0, age) / HALF_LIFE_DAYS)
     best = sorted(score, key=lambda i: -score[i])[:max(1, int(k))]
+    # shown oldest first, so a story that ran over several days reads in order
+    best.sort(key=lambda i: found[i]["when"] or "9999")
     out = []
     for i in best:
         how = "+".join(n for n, lst in (("words", by_words), ("meaning", by_meaning)) if i in lst)

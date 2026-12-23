@@ -144,6 +144,10 @@ def main():
                 lst = WakeListener(ArecordStream(lambda: refresh_audio(cfg)), det, heard, busy=busy, beep=beep)
                 if cfg.wake_learn:
                     lst.learn = wake_learn.SampleLog(cfg.wake_samples_file)
+                if cfg.wake_vad:
+                    from . import vad
+                    from .audio import voice_dir
+                    lst.speech = vad.load(voice_dir(cfg))    # None until it's downloaded
                 mic.before_record, mic.after_record = lst.pause, lst.resume
                 lst.start()
                 if speaker and getattr(speaker, "_piper", None) and replies:

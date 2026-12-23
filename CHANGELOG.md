@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.51.0 (2026-12-23)
+- **Knows when you've stopped talking:** after "Hey TARS" the body now uses Silero VAD (a 2 MB voice detector, MIT licence, downloaded by itself the first time) to tell your voice from room noise. A fan or the TV no longer keeps him recording, a quiet word still counts, and he allows a little more room (1.1 s) for a breath mid-sentence. Without the model, loudness is used as before. `wake_vad` in tars.json turns it off.
+- **Memory, newer first:** search_memory gives newer memories a little more weight (halving every 14 days), a lot more when you ask about "last time" or "recently", and shows what it found oldest first so a story reads in order.
+
 ## 0.50.2 (2026-12-23)
 - **CASE really comes back after updates now:** stopping his brain only ended Windows' small Python launcher, and the real brain kept running underneath, holding his lock. So after every update the new CASE couldn't start. The tray now ends the whole process tree, and if an old copy is still holding on after two tries, it asks that copy to quit (through his lock, the same way "Stop TARS always" does) and takes over.
 

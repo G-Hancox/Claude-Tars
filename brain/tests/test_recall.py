@@ -45,6 +45,16 @@ class RecallTests(unittest.TestCase):
         self.assertEqual(found[0]["how"], "words")
         self.assertEqual(tars_recall.search("", post=self.no_ollama), [])
 
+    def test_newer_wins_a_tie_and_results_read_in_order(self):
+        import datetime as dt
+        for day in ("2026-11-01", "2026-12-22"):
+            with open(os.path.join(self.dir, "transcripts", day + ".txt"), "a") as f:
+                f.write("08:00:00  G (chat): the wheel squeaks\n")
+        top = tars_recall.search("wheel squeaks", k=1, post=self.no_ollama, now=dt.date(2026, 12, 23))
+        self.assertTrue(top[0]["when"].startswith("2026-12-22"))           # the recent one
+        both = tars_recall.search("wheel squeaks", k=2, post=self.no_ollama, now=dt.date(2026, 12, 23))
+        self.assertLess(both[0]["when"], both[1]["when"])                    # oldest first
+
     def test_meaning_finds_what_words_miss(self):
         def fake(path, body, timeout):        # "fix the legs" means the servo-horn line
             vec = lambda t: [1.0, 0.0] if ("servo" in t or "fix the legs" in t) else [0.0, 1.0]

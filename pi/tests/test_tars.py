@@ -1651,3 +1651,59 @@ class TrainedVoiceSettingsTests(unittest.TestCase):
         self.assertEqual(a[5], 0.35)      # sentence pause
         self.assertEqual(a[7], 2.0)       # drive, overridden
         self.assertFalse(a[8])            # not chopped at commas
+
+
+class SpeechDetectorTests(unittest.TestCase):
+    def test_windows_state_and_threshold(self):
+        import numpy as np
+        from tars import vad
+        calls = []
+
+        class Session:
+            def run(self, _out, feeds):
+                calls.append(feeds["input"].shape)
+                return [np.array([[0.9]], np.float32), feeds["state"]]
+        d = vad.SpeechDetector(session=Session())
+        pcm = (np.ones(1600) * 1000).astype("<i2").tobytes()      # 0.1 s
+        self.assertTrue(d.speaking(pcm))
+        self.assertEqual(len(calls), 3)                            # 3 windows of 512, 64 left over
+        self.assertEqual(calls[0], (1, 576))                       # context + window
+        d.prob(pcm)
+        self.assertEqual(len(calls), 6)                            # leftover carried: 1664 -> 3
+
+    def test_no_model_means_none_and_a_download(self):
+        import tempfile
+        from tars import vad
+        d = tempfile.mkdtemp()
+        got = []
+        self.assertIsNone(vad.load(d, fetch=lambda u: got.append(u) or b"x", background=False))
+        self.assertEqual(got, [vad.URL])                           # tried, too small: not saved
+        self.assertFalse(os.path.exists(vad.model_path(d)))
+
+    def test_room_noise_doesnt_keep_the_recording_open(self):
+        import numpy as np
+        from tars.wake import WakeListener, Detector, Heard
+        loud = (np.sin(np.arange(1600) / 3) * 8000).astype("<i2").tobytes()
+
+        class Stream:
+            def __init__(self):
+                self.n = 0
+
+            def read(self, n):
+                self.n += 1
+                return loud                                        # never quiet: a fan
+        class Speech:
+            def __init__(self):
+                self.n = 0
+
+            def reset(self):
+                pass
+
+            def speaking(self, pcm):
+                self.n += 1
+                return self.n <= 10                                # 1 s of you, then just the fan
+        heard = Heard()
+        lst = WakeListener(Stream(), Detector(model=lambda f: 0.0), heard)
+        lst.speech = Speech()
+        lst._capture(acknowledge=False, max_s=12.0)
+        self.assertLess(lst._stream.n, 40)                         # ended ~1.1 s after you stopped

@@ -100,6 +100,7 @@ class Config:
     # eight by ear: 0 and 2 sound most like TARS (the file labels them "anger" and "fear",
     # but the labels look mixed up; TARS-AI's own config numbers them differently too).
     piper_speaker: str = "0"
+    wake_vad: bool = True           # tell your voice from room noise (Silero VAD) to know when you've stopped
     voice_pace: float = 1.45        # TARS voice speed: 1.0 = as trained, higher = slower
     voice_steadiness: float = 0.6   # 0 = Piper's natural variation, 1 = every line delivered alike
     # Words the voice says wrong -> a spelling it says right. Try spellings with
