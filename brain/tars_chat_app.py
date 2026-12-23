@@ -204,7 +204,8 @@ class ChatApp:
             s = {"online": True, "asleep": bool(st.get("asleep")), "busy": bool(st.get("busy")),
                  "mode": persona.get("mode"), "humor": persona.get("humor"),
                  "honesty": persona.get("honesty"), "sensors": st.get("sensors"),
-                 "camera": bool(st.get("camera")), "photo": st.get("photo"), "url": self.tars.url}
+                 "camera": bool(st.get("camera")), "photo": st.get("photo"), "url": self.tars.url,
+                 "speaker": {"voice_kind": (st.get("speaker") or {}).get("voice_kind")}}
             self.last_ok, self.fails = self.clock(), 0
         except TarsError:
             self.fails += 1

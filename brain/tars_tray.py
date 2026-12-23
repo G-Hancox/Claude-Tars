@@ -285,6 +285,42 @@ class TrayState:
             return
         self._try(f"{name}: {done}", fn)
 
+    # The trained voice on his body: send it over, switch, or go back. The community voice
+    # stays on the Pi, so going back is always one click.
+    def put_trained_voice_on_body(self, key="tars"):
+        import tars_pc_voice
+        import tars_robot
+        from tars_client import TarsError
+        path, kind = tars_pc_voice.model_for(key)
+        name = tars_robot.ROBOTS[key]["name"]
+        if kind != "trained":
+            self.message = f"no trained voice for {name} yet: it's made when his voice training finishes"
+            return
+        body = self.body(key)
+        try:
+            self.message = f"sending {name}'s trained voice to his body..."
+            for src, dst in ((path, "TARS-trained.onnx"), (path + ".json", "TARS-trained.onnx.json")):
+                with open(src, "rb") as f:
+                    body.upload_voice(dst, f.read())
+            body.use_voice("trained")
+            self.message = f"{name} is using his trained voice (restarting to load it)"
+        except (OSError, TarsError) as e:
+            self.message = f"couldn't: {e}"
+
+    def body_voice(self, key, which):
+        """Switch his body between "trained" and "community" (both already on the Pi)."""
+        self._try(f"{key.upper()}: {which} voice (restarting to load it)",
+                  lambda: self.body(key).use_voice(which))
+
+    def hear_voice(self, which, key="tars"):
+        """Play the same line on the PC in the trained or the community voice, to compare."""
+        import tars_pc_voice
+        try:
+            tars_pc_voice.compare(which, robot=key)
+            self.message = f"played the {which} voice"
+        except Exception as e:  # noqa: BLE001
+            self.message = f"couldn't: {e}"
+
     def idle_enabled(self):
         import tars_idle
         return bool(tars_idle.load_settings()["enabled"])
@@ -578,7 +614,12 @@ def run_tray(pystray, state, brain):
                 Item("Train CASE's voice (overnight)...", act(lambda: state.voice_job("train.sh", "case"))),
                 Item("Make CASE's voice from training so far", act(lambda: state.voice_job("export.sh", "case"))),
                 Item("Train TARS's voice (overnight)...", act(lambda: state.voice_job("train.sh", "tars"))),
-                Item("Make TARS's voice from training so far", act(lambda: state.voice_job("export.sh", "tars"))))))),
+                Item("Make TARS's voice from training so far", act(lambda: state.voice_job("export.sh", "tars"))),
+                Menu.SEPARATOR,
+                Item("Put TARS's trained voice on his body", act(lambda: state.put_trained_voice_on_body("tars")),
+                     enabled=lambda item: state.on),
+                Item("TARS back to his community voice", act(lambda: state.body_voice("tars", "community")),
+                     enabled=lambda item: state.on))))),
         Menu.SEPARATOR,
         Item("Update everything now (PC and TARS)", act(state.update_brain)),
         Item("Restart the PC brain", act(state.restart_brain)),

@@ -146,6 +146,14 @@ class Tars:
             body["speed"] = speed
         return self._request("POST", "/say", body)
 
+    def upload_voice(self, name, data):
+        """Send a trained voice file to his body (TARS-trained.onnx, then its .onnx.json)."""
+        return self._request("POST", f"/voice_upload?file={urllib.parse.quote(name)}", data, timeout=300)
+
+    def use_voice(self, which):
+        """"trained" or "community": his body switches voice and restarts."""
+        return self._request("POST", "/voice_use", {"voice": which}, timeout=15)
+
     def show(self, text, seconds=15):
         return self._request("POST", "/display", {"text": text, "seconds": seconds})
 

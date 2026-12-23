@@ -180,6 +180,15 @@ def do(state, body):
         state.voice_job("train.sh", robot)
     elif a == "voice_make":
         state.voice_job("export.sh", robot)
+    elif a == "voice_hear":
+        which = body.get("which") if body.get("which") in ("trained", "community") else "trained"
+        threading.Thread(target=lambda: state.hear_voice(which, robot), daemon=True).start()
+        state.message = f"playing the {which} voice on the PC..."
+    elif a == "voice_to_body":
+        threading.Thread(target=lambda: state.put_trained_voice_on_body(robot), daemon=True).start()
+        state.message = "sending the trained voice to his body (it takes a minute)..."
+    elif a == "voice_community":
+        state.body_voice(robot, "community")
     elif a == "voice_sample":
         import tars_robot
         wav = os.path.join(os.path.expanduser("~"), tars_robot.ROBOTS[robot]["folder"],

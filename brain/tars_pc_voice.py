@@ -229,26 +229,41 @@ def engine(robot=None):
         download(path, robot)
     key = (path, os.path.getmtime(path))
     if _state["engine_key"] != key:
-        ensure_piper()
-        if PI_DIR not in sys.path:
-            sys.path.insert(0, PI_DIR)
-        from tars.audio import PiperVoiceEngine        # the body's own voice code
-        from tars.config import Config
-        c = Config()
-        robot = robot or tars_robot.KEY
-        if kind == "community":                        # exactly as his body sounds
-            e = PiperVoiceEngine(path, c.piper_speaker, c.voice_pace, c.voice_steadiness,
-                                 c.voice_emotions, c.voice_sentence_pause, c.voice_respell,
-                                 c.voice_drive, c.voice_split_commas, c.voice_emotion_ids,
-                                 c.voice_reverb, c.voice_reverb_room)
-        elif robot == "tars":                          # his trained voice: clean, his room
-            e = PiperVoiceEngine(path, None, 1.0, c.voice_steadiness, False, 0.6, c.voice_respell,
-                                 0.0, c.voice_split_commas, None, c.voice_reverb,
-                                 c.voice_reverb_room)
-        else:                                          # CASE: clean, a little room
-            e = PiperVoiceEngine(path, None, 1.0, 0.5, False, 0.5, {}, 0.0, False, None, 0.2, 0.3)
-        _state["engine"], _state["engine_key"] = e, key
+        _state["engine"], _state["engine_key"] = make_engine(path, kind, robot), key
     return _state["engine"]
+
+
+def make_engine(path, kind, robot=None):
+    """A voice engine: the body's own voice code, set the way that kind of voice sounds best."""
+    ensure_piper()
+    if PI_DIR not in sys.path:
+        sys.path.insert(0, PI_DIR)
+    from tars.audio import PiperVoiceEngine        # the body's own voice code
+    from tars.config import Config
+    c = Config()
+    robot = robot or tars_robot.KEY
+    if kind == "community":                        # exactly as his body sounds
+        return PiperVoiceEngine(path, c.piper_speaker, c.voice_pace, c.voice_steadiness,
+                                c.voice_emotions, c.voice_sentence_pause, c.voice_respell,
+                                c.voice_drive, c.voice_split_commas, c.voice_emotion_ids,
+                                c.voice_reverb, c.voice_reverb_room)
+    if robot == "tars":                            # his trained voice: clean, his room
+        return PiperVoiceEngine(path, None, 1.0, c.voice_steadiness, False, 0.6, c.voice_respell,
+                                0.0, c.voice_split_commas, None, c.voice_reverb, c.voice_reverb_room)
+    return PiperVoiceEngine(path, None, 1.0, 0.5, False, 0.5, {}, 0.0, False, None, 0.2, 0.3)
+
+
+def compare(which, text="Humor setting, seventy five percent. Confirmed.", robot="tars"):
+    """Say one line on the PC in a chosen voice: "trained" or "community" (stock, for CASE)."""
+    robot = robot or tars_robot.KEY
+    if which == "trained":
+        path, kind = model_for(robot)
+        if kind != "trained":
+            raise RuntimeError("no trained voice yet: it's made when voice training finishes")
+    else:
+        path, kind = tars_robot.shared("pc-voice", VOICES[robot][0]), "community" if robot == "tars" else "stock"
+        download(path, robot)
+    play(make_engine(path, kind, robot).wav(text, None, None))
 
 
 def wav(text, emotion=None, speed=None):

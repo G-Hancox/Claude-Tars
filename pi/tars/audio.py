@@ -346,6 +346,27 @@ def speaker_sound(wav_bytes, drive=1.5, rate=16000):
     return out.getvalue()
 
 
+TRAINED_VOICE = "TARS-trained.onnx"     # a voice trained on the PC (voice training), sent over
+VOICE_CHOICE = "voice-choice.json"      # {"voice": "trained" | "community"}, beside the voices
+
+
+def voice_dir(cfg):
+    return os.path.dirname(os.path.expanduser(cfg.piper_model))
+
+
+def chosen_voice(cfg):
+    """("trained", path) when G picked the trained voice and it's here, else ("community", path)."""
+    trained = os.path.join(voice_dir(cfg), TRAINED_VOICE)
+    try:
+        with open(os.path.join(voice_dir(cfg), VOICE_CHOICE), encoding="utf-8") as f:
+            pick = json.load(f).get("voice")
+    except (OSError, ValueError):
+        pick = None
+    if pick == "trained" and os.path.isfile(trained) and os.path.isfile(trained + ".json"):
+        return "trained", trained
+    return "community", os.path.expanduser(cfg.piper_model)
+
+
 class Speaker:
     def __init__(self, cfg):
         self._cfg = cfg
@@ -353,13 +374,20 @@ class Speaker:
         missing = [n for n in need if not shutil.which(n)]
         if missing:
             raise RuntimeError(f"not installed: {', '.join(missing)}")
-        self._piper = (PiperVoiceEngine(cfg.piper_model, cfg.piper_speaker, cfg.voice_pace,
-                                        cfg.voice_steadiness, cfg.voice_emotions,
-                                        cfg.voice_sentence_pause, cfg.voice_respell,
-                                        cfg.voice_drive, cfg.voice_split_commas,
-                                        cfg.voice_emotion_ids, cfg.voice_reverb,
-                                        cfg.voice_reverb_room)
-                       if cfg.tts_engine == "piper" else None)
+        self.voice_kind, model = chosen_voice(cfg)
+        if cfg.tts_engine != "piper":
+            self._piper = None
+        elif self.voice_kind == "trained":      # one speaker, its own pace, no added grit
+            self._piper = PiperVoiceEngine(model, None, 1.0, cfg.voice_steadiness, False, 0.6,
+                                           cfg.voice_respell, 0.0, cfg.voice_split_commas, None,
+                                           cfg.voice_reverb, cfg.voice_reverb_room)
+        else:
+            self._piper = PiperVoiceEngine(model, cfg.piper_speaker, cfg.voice_pace,
+                                           cfg.voice_steadiness, cfg.voice_emotions,
+                                           cfg.voice_sentence_pause, cfg.voice_respell,
+                                           cfg.voice_drive, cfg.voice_split_commas,
+                                           cfg.voice_emotion_ids, cfg.voice_reverb,
+                                           cfg.voice_reverb_room)
         self._start()
 
     def _start(self):
@@ -410,7 +438,8 @@ class Speaker:
 
     def status(self):
         return {"speaking": self._speaking or not self._queue.empty(), "error": self._last_error,
-                "voice": "piper" if self._piper else self._cfg.tts_engine}
+                "voice": "piper" if self._piper else self._cfg.tts_engine,
+                "voice_kind": getattr(self, "voice_kind", "community")}
 
     def close(self):
         self._closed = True

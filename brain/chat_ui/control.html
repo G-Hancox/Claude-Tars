@@ -115,6 +115,11 @@ input:focus{border-color:var(--amber)}
     <div class="btns" style="grid-template-columns:repeat(4,1fr);margin-top:12px">
       <button data-a="voice_page" data-vr>Clips ↗</button><button data-a="voice_train" data-vr id="vtrain">Train</button>
       <button data-a="voice_make" data-vr>Make voice now</button><button data-a="voice_sample" data-vr id="vsample">Play sample</button></div>
+    <div class="row" style="margin-top:10px;border-top:1px solid var(--line);padding-top:12px">
+      <span>On his body<small id="vbody">—</small></span>
+      <span class="person"><button data-a="voice_hear" data-which="community" data-vr id="vhearc">Hear current</button><button data-a="voice_hear" data-which="trained" data-vr>Hear trained</button>
+      <button data-a="voice_to_body" data-vr id="vtobody" data-ask="Put the trained voice on his body?\n\nIt's sent to the Pi (about a minute) and he restarts with it. His current voice stays there, so you can switch back any time.">Use trained on body</button>
+      <button data-a="voice_community" data-vr id="vback" class="warn">Back to current</button></span></div>
     <div style="margin-top:8px;text-align:right"><a id="vsetup" class="cap" style="cursor:pointer;text-decoration:underline">Set up voice training (one time)</a></div></div>
   <div class="frame" id="behavior"><div class="label">Behavior</div>
     <div class="row"><span>Idle moments<small>He talks when it's quiet</small></span><button class="sw" data-sw="idle" aria-label="Idle moments"></button></div>
@@ -149,7 +154,7 @@ async function act(body){try{const r=await fetch("/api/control/do",{method:"POST
   const j=await r.json();toast(j.message||"done",!j.ok)}catch(e){toast("The tray isn't answering. Is TARS running?",true)}setTimeout(load,400)}
 document.querySelectorAll("button[data-a]").forEach(b=>b.onclick=async()=>{
   if(b.dataset.ask&&!(await ask(b.dataset.ask.replace(/\\n/g,"\n"))))return;
-  act({action:b.dataset.a,robot:b.hasAttribute("data-vr")?vr:b.dataset.r})});
+  act({action:b.dataset.a,robot:b.hasAttribute("data-vr")?vr:b.dataset.r,which:b.dataset.which})});
 document.querySelectorAll("[data-sw]").forEach(b=>b.onclick=()=>act({action:b.dataset.sw}));
 document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{vr=b.dataset.v;document.querySelectorAll("[data-v]").forEach(x=>x.classList.toggle("on",x===b));draw()});
 document.querySelectorAll("nav a[data-go]").forEach(a=>a.onclick=()=>{$(a.dataset.go).scrollIntoView({behavior:"smooth",block:"start"});
@@ -211,6 +216,11 @@ function draw(){
   $("vstatus").textContent=V.running?"● TRAINING":V.finished?"● FINISHED":V.epoch!=null?"● STOPPED · Train carries on":"● NOT STARTED";
   $("vstatus").style.color=V.running?"var(--green)":V.finished?"var(--amber2)":"var(--dim)";
   $("vbar").style.width=V.epoch!=null&&V.epochs?Math.min(100,100*V.epoch/V.epochs)+"%":"0";
+  const R=S.robots[vr].state, sp=R&&R.speaker;
+  $("vbody").textContent=!R||!R.online?"body off: switch when he's on":sp&&sp.voice_kind==="trained"?"trained voice":"community voice"+(vr==="case"?"":" (TARS-AI)");
+  const bodyOn=!!(R&&R.online);
+  $("vtobody").disabled=!bodyOn||!V.sample;$("vback").disabled=!bodyOn||!(sp&&sp.voice_kind==="trained");
+  $("vhearc").textContent=vr==="case"?"Hear stock":"Hear current";
   $("vtrain").disabled=V.running;$("vtrain").textContent=V.epoch!=null&&!V.finished?"Carry on training":"Train";$("vsample").disabled=!V.sample;
   const vw=v=>!v?"—":v.muted?"MUTED":v.where==="pc"?"PC SPEAKERS":"BODY";
   $("tvoice").textContent=vw(T&&T.voice);$("cvoice").textContent=vw(cs&&cs.voice);

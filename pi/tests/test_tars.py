@@ -418,6 +418,39 @@ class ServerTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_trained_voice_upload_and_choice(self):
+        import tempfile
+        from tars.audio import chosen_voice
+        d = tempfile.mkdtemp()
+        cfg = Config()
+        cfg.piper_model = os.path.join(d, "TARS.onnx")
+        restarted = []
+        server = make_server(self.legs, "127.0.0.1", 0, cfg=cfg, restart=lambda: restarted.append(1))
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+        def post(path, data, ctype="application/octet-stream"):
+            req = urllib.request.Request(url + path, data=data, method="POST", headers={"Content-Type": ctype})
+            with urllib.request.urlopen(req) as r:
+                return json.loads(r.read())
+        try:
+            use = json.dumps({"voice": "trained"}).encode()
+            with self.assertRaises(urllib.error.HTTPError):          # nothing sent yet
+                post("/voice_use", use, "application/json")
+            with self.assertRaises(urllib.error.HTTPError):          # only its own two files
+                post("/voice_upload?file=../../evil", b"x")
+            post("/voice_upload?file=TARS-trained.onnx", b"model")
+            post("/voice_upload?file=TARS-trained.onnx.json", b"{}")
+            self.assertEqual(post("/voice_use", use, "application/json")["voice"], "trained")
+            self.assertEqual(chosen_voice(cfg), ("trained", os.path.join(d, "TARS-trained.onnx")))
+            post("/voice_use", json.dumps({"voice": "community"}).encode(), "application/json")
+            self.assertEqual(chosen_voice(cfg)[0], "community")
+            time.sleep(0.2)
+            self.assertEqual(len(restarted), 2)
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_muted_say_is_silent_but_still_noted(self):
         from tars.transcript import Transcript
 

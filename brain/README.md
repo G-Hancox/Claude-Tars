@@ -155,6 +155,13 @@ over. The chat window's VOICE line says where he's talking (BODY, PC SPEAKERS, M
 or his body, while the chat still shows everything (his body's screen too). **Voices on the PC**
 in the Control Center turns the PC speakers off altogether. Interrupt stops him mid-sentence.
 
+## His voice on his body
+
+Once voice training has made a voice, the Control Center's training panel (or tray → Robots →
+Voice training) can play the same line in his current voice and the trained one, then **Use
+trained on body**: the voice is sent to the Pi (about a minute over Wi-Fi), he switches and
+restarts. His community voice stays on the Pi, so **Back to current** is one click.
+
 ## The Control Center
 
 Everything in the tray menu, as a proper app window in the chat window's style: both robots'

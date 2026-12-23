@@ -58,6 +58,12 @@ different.
 - **Seen notes** (`looks.json`): what he's noticed when looking around.
 - **Transcripts** (`transcripts/`): everything said, one file a day. The chat window is built
   from them.
+- **Long memory** (`search_memory`): searches all of the above at once, every conversation,
+  the whole diary and the notebook, by words (BM25 keyword scoring) and by meaning (vectors
+  from Ollama's `nomic-embed-text`, kept in `recall-index.npz`), merged by reciprocal rank
+  fusion, the same idea as the TARS-AI community's hybrid memory. Either mind uses it when you
+  mention something from before that his notes don't have. Without Ollama it searches by words
+  alone; new conversations are indexed overnight.
 
 ## Learning
 

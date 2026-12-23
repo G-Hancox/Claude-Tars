@@ -50,6 +50,7 @@ from .moves import MOVES, TRAVEL
 STATIC = Path(__file__).parent / "static"
 MAX_JSON = 16384
 MAX_SOUND = 8 * 1024 * 1024     # a sound effect sent from the PC (/play), as a WAV
+MAX_VOICE = 200 * 1024 * 1024   # a trained voice sent from the PC (/voice_upload)
 MAX_WAV = 5 * 1024 * 1024
 
 
@@ -330,6 +331,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/sleep": self._sleep, "/wake": self._wake, "/restart": self._restart,
                 "/transcript": self._post_transcript,
                 "/calibrate_sensors": self._calibrate_sensors,
+                "/voice_upload": self._voice_upload, "/voice_use": self._voice_use,
             }.get(path)
             if not route:
                 return self._send(404, {"error": "not found"})
@@ -360,6 +362,46 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 return self._send(503, {"error": "restarting isn't set up here"})
             self._send(202, {"restarting": True})
             threading.Thread(target=restart, daemon=True).start()
+
+        def _voice_upload(self):
+            """A voice trained on the PC: the body is the file (?file=TARS-trained.onnx, or its
+            .onnx.json). Saved beside his own voice; nothing changes until /voice_use."""
+            from urllib.parse import parse_qs, urlsplit
+            from .audio import TRAINED_VOICE, voice_dir
+            if not cfg:
+                return self._send(503, {"error": "no settings here"})
+            name = (parse_qs(urlsplit(self.path).query).get("file") or [""])[0]
+            if name not in (TRAINED_VOICE, TRAINED_VOICE + ".json"):
+                raise BadRequest(f"file must be {TRAINED_VOICE} or {TRAINED_VOICE}.json")
+            data = self._body(MAX_VOICE)
+            if not data:
+                raise BadRequest("empty file")
+            folder = voice_dir(cfg)
+            os.makedirs(folder, exist_ok=True)
+            tmp = os.path.join(folder, name + ".part")
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, os.path.join(folder, name))
+            self._send(200, {"saved": name, "bytes": len(data)})
+
+        def _voice_use(self):
+            """{"voice": "trained" | "community"}: pick his voice, then restart to load it. The
+            community voice is never deleted, so switching back is always possible."""
+            from .audio import TRAINED_VOICE, VOICE_CHOICE, voice_dir
+            if not cfg:
+                return self._send(503, {"error": "no settings here"})
+            pick = str(self._json().get("voice") or "")
+            if pick not in ("trained", "community"):
+                raise BadRequest('voice must be "trained" or "community"')
+            folder = voice_dir(cfg)
+            trained = os.path.join(folder, TRAINED_VOICE)
+            if pick == "trained" and not (os.path.isfile(trained) and os.path.isfile(trained + ".json")):
+                raise BadRequest("no trained voice here yet: send it first (/voice_upload)")
+            with open(os.path.join(folder, VOICE_CHOICE), "w", encoding="utf-8") as f:
+                json.dump({"voice": pick}, f)
+            self._send(202, {"voice": pick, "restarting": bool(restart)})
+            if restart:
+                threading.Thread(target=restart, daemon=True).start()
 
         def _calibrate_sensors(self):
             """Re-record "upright" and the normal floor distance. He must be standing still,

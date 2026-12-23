@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.49.0 (2026-12-23)
+- **CASE mirrors TARS:** the Control Center's power column and the tray (Robots → CASE's body) give CASE the same Sleep/Wake, Update body, Recalibrate, Reboot Pi and Shut down as TARS, through his own Pi once he has one (greyed out until it answers). His card shows the same lines as TARS's (systems, today, body, voice), and his status reads AWAKE / ASLEEP / BODY OFF · PC ONLY like TARS's. The chat window gives CASE New chat and Gaming mode too.
+- **Long memory, `search_memory`:** both minds can search every conversation, the whole diary and the notebook, by words (BM25) and by meaning (Ollama's nomic-embed-text, downloaded by itself), merged by reciprocal rank fusion. New conversations are indexed overnight.
+- **Hearing:** `whisper_model` can be `large-v3-turbo` (far fewer mishearings on a graphics card); it drops back to small.en on the processor (gaming mode) or if the model won't load. G's PC is set to it.
+- **Trained voice on the body:** compare the current and trained voices on the PC, send the trained one to the Pi and switch (Pi: `/voice_upload`, `/voice_use`), or go back. The community voice is never removed.
+
 ## 0.48.0 (2026-12-23)
 - **Voices on the PC's speakers:** when a body is off (CASE: no body yet), the robot talks through the PC instead, in his trained voice if there is one, otherwise the TARS-AI community voice (TARS) or a stock Piper voice (CASE). It uses the body's own voice code; piper-tts and the voice download themselves the first time. The body takes over again when it's back.
 - **MUTE** next to each robot's name in the chat window (and in the Control Center): no sound from the PC or the body, text still shows. Interrupt also stops PC speech mid-sentence.
