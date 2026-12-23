@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.54.1 (2026-12-23)
+- **CASE starts quicker after an update:** an old copy holding his lock is asked to quit straight away (it used to wait 30 s, long enough for his card to look stuck and invite a click that switched him off for good). Each time a robot's brain is switched on or off, the log says so, with the list of robots that will start next time.
+
 ## 0.54.0 (2026-12-23)
 - **Memory reranker:** search_memory takes a second look at its top 20 hits. A small cross-encoder (ms-marco-MiniLM-L-6-v2, Apache 2.0, the 23 MB quantized ONNX copy) reads the question beside each one and scores how well it answers it; that decides the order, with newer memories still tipping close calls. Downloaded by itself into `.claude_tars\models\rerank` the first time, runs on the processor in a few tenths of a second, and if it's missing or fails, search works as before.
 

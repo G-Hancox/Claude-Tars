@@ -63,12 +63,13 @@ class Brain:
             if code == 0:                              # asked to quit (Stop TARS always.bat)
                 break
             if code == 4:                              # tars_voice.ALREADY_EXIT: an old copy
-                already += 1                           # still has his lock
-                if already >= 2 and self._ask_old_copy_to_quit():
+                already += 1                           # still has his lock: ask it to go
+                if self._ask_old_copy_to_quit():       # straight away, then try again soon
                     self.log.write("--- an old copy was still running: asked it to quit ---\n")
+                    self.sleep(3)
                 else:
-                    self.log.write("--- the old copy is still closing; trying again in 15 s ---\n")
-                self.sleep(15)
+                    self.log.write("--- the old copy is still closing; trying again in 10 s ---\n")
+                    self.sleep(10)
                 continue
             if code == 3:                              # tars_voice.UPDATED_EXIT
                 if self.relaunch:
@@ -501,6 +502,10 @@ class TrayState:
             names = names + [key] if key not in names else names
             self.message = f"{key.upper()}'s brain started"
         save({"robots": names})
+        try:                                   # so a robot that "switched himself off" can be traced
+            self.brain.log.write(f"--- {self.message} (robots to start next time: {', '.join(names)}) ---\n")
+        except Exception:  # noqa: BLE001
+            pass
 
     def chat_with(self, key):
         """A robot's own chat window (each has his own until they share one)."""
