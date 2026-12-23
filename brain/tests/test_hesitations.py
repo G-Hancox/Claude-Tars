@@ -1,0 +1,47 @@
+"""His real thinking sounds, cut from his recordings."""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import tars_hesitations as th  # noqa: E402
+import tars_voice_prep as prep  # noqa: E402
+
+
+class HarvestTests(unittest.TestCase):
+    def test_only_clean_ones_inside_his_kept_stretches(self):
+        words = [(0.0, 0.4, " So", 0.9),
+                 (0.6, 1.1, " Hmm.", 0.8),        # clean, inside: kept
+                 (1.3, 1.5, " right", 0.9),
+                 (1.52, 1.9, " um", 0.9),         # runs into its neighbour: skipped
+                 (5.0, 5.5, " uh", 0.9)]          # outside the stretch kept as him
+        got = th.candidates(words, [(0.0, 3.0)])
+        self.assertEqual([(k, s) for k, s, _e, _p in got], [("hmm", 0.6)])
+
+    def test_harvest_writes_numbered_files_beside_the_trained_voice(self):
+        d = tempfile.mkdtemp()
+        real = prep.folder
+        prep.folder = lambda robot="case": os.path.join(d, "voice-training")
+        try:
+            raw = prep.paths("tars")["raw"]
+            os.makedirs(raw)
+            open(os.path.join(raw, "talk.wav"), "w").close()
+            with open(prep.paths("tars")["list"], "w") as f:
+                json.dump({"done": ["talk.wav"], "clips": [{"source": "talk.wav", "start": 0, "end": 9}]}, f)
+            audio = (np.sin(np.arange(prep.RATE * 10) / 4) * 0.3).astype(np.float32)
+            n = th.harvest("tars", progress=lambda m: None, decode=lambda p: audio,
+                           transcribe=lambda a: [(1.0, 1.5, " Hmm", 0.9), (3.0, 3.4, " uh", 0.8),
+                                                 (6.0, 6.6, " Umm,", 0.7)])
+            self.assertEqual(n, 3)
+            self.assertEqual(th.files("tars"), ["hmm_1.wav", "uh_1.wav", "um_1.wav"])
+        finally:
+            prep.folder = real
+
+
+if __name__ == "__main__":
+    unittest.main()

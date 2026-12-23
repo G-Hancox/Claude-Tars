@@ -28,6 +28,61 @@ BEAT_RE = re.compile(r"\s*\[\s*(long\s+)?(?:beat|pause)\s*\]\s*", re.IGNORECASE)
 BEAT_S, LONG_BEAT_S = 0.6, 1.2
 # Timing and emphasis marks in a spoken line: [beat], [long beat], and [loud] / [soft] for the
 # phrase after them (until the next mark). None of them is ever said or shown.
+# Thinking sounds: "hmm", "um", "uh" written in a line. Piper reads them as words ("H-M"), so
+# with a set of real ones (cut from his own recordings: brain\tars_hesitations.py) they're
+# played instead. Kinds: hmm, um, uh.
+HES_RE = re.compile(r"(?<![\w'-])(h+m{2,}|h+m+|m{3,}|u+h*m+|e+r+m+|u+h+|e+r+|a+h+)(?![\w'-])[.,…!?]*",
+                    re.IGNORECASE)
+HES_DIR = "hesitations"
+HES_NAME = re.compile(r"^(hmm|um|uh)_\d{1,3}\.wav$")
+
+
+def hesitation_kind(word):
+    w = word.lower().strip(".,…!? ")
+    if re.fullmatch(r"h+m+|m+", w):
+        return "hmm"
+    if re.fullmatch(r"u+h*m+|e+r+m+", w):
+        return "um"
+    return "uh"
+
+
+def load_hesitations(folder):
+    """{"hmm": [wav bytes, ...], "um": [...], "uh": [...]} from a folder, {} if there are none."""
+    out = {}
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return out
+    for n in names:
+        if HES_NAME.match(n):
+            try:
+                with open(os.path.join(folder, n), "rb") as f:
+                    out.setdefault(n.split("_")[0], []).append(f.read())
+            except OSError:
+                pass
+    return out
+
+
+def wav_at(wav_bytes, rate):
+    """The same sound, mono 16-bit at `rate` (simple resampling; fine for short sounds)."""
+    import numpy as np
+    with wave.open(io.BytesIO(wav_bytes)) as w:
+        sr, ch = w.getframerate(), w.getnchannels()
+        a = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32)
+    if ch > 1:
+        a = a.reshape(-1, ch).mean(axis=1)
+    if sr != rate and len(a):
+        n = max(1, int(len(a) * rate / sr))
+        a = np.interp(np.linspace(0, len(a) - 1, n), np.arange(len(a)), a)
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(np.clip(a, -32768, 32767).astype("<i2").tobytes())
+    return out.getvalue()
+
+
 MARK_RE = re.compile(r"\s*\[\s*(long\s+beat|long\s+pause|beat|pause|loud|soft)\s*\]\s*", re.IGNORECASE)
 DEFAULT_MOOD_LOUDNESS = {"neutral": 0, "love": -1, "sadness": -3, "curiosity": 1, "joy": 2,
                          "surprise": 3, "fear": 3, "anger": 4}
@@ -86,7 +141,7 @@ class PiperVoiceEngine:
 
     def __init__(self, model_path, default_speaker="neutral", length_scale=1.0, steadiness=0.0,
                  emotions=True, sentence_pause=0.0, respell=None, drive=0.0, split_commas=False,
-                 emotion_ids=None, reverb=0.0, reverb_room=0.35):
+                 emotion_ids=None, reverb=0.0, reverb_room=0.35, hesitations=None):
         model_path = os.path.expanduser(model_path)
         if not os.path.isfile(model_path):
             raise RuntimeError(f"Piper voice not found at {model_path} "
@@ -117,6 +172,9 @@ class PiperVoiceEngine:
         # Words the voice says wrong, and a spelling it says right ({"hmm": "hmmm"}).
         self.respell = {str(k).lower(): str(v) for k, v in (respell or {}).items() if str(k).strip()}
         self.sentence_pause = max(0.0, min(2.0, float(sentence_pause)))  # seconds of quiet between sentences
+        # real thinking sounds ({"hmm": [wav, ...]}), or a folder of them; {} = say the words
+        self.hesitations = load_hesitations(hesitations) if isinstance(hesitations, str) else dict(hesitations or {})
+        self._hes_turn = {}
         try:
             from piper import PiperVoice
         except ImportError:
@@ -172,6 +230,8 @@ class PiperVoiceEngine:
                 tl.length = outer
         if MARK_RE.search(text):
             return self._with_beats(text, emotion)
+        if getattr(self, "hesitations", None) and HES_RE.search(text):
+            return self._with_sounds(text, emotion)
         text = self.respelled(text)
         key = (text, emotion or "neutral", round(self._length(), 3))
         cache = self.__dict__.setdefault("_cache", {})
@@ -186,6 +246,57 @@ class PiperVoiceEngine:
             while len(cache) > self.CACHE_SIZE:
                 cache.pop(next(iter(cache)))
         return audio
+
+    def hesitation(self, kind):
+        """One of his real thinking sounds of that kind (the next one each time), sounding the
+        way his voice does through the speaker: same grit and room. None if there's none."""
+        clips = self.hesitations.get(kind) or self.hesitations.get("hmm") or next(iter(self.hesitations.values()), [])
+        if not clips:
+            return None
+        i = self._hes_turn.get(kind, 0)
+        self._hes_turn[kind] = i + 1
+        audio = wav_at(clips[i % len(clips)], self.sample_rate)
+        if self.drive:
+            audio = speaker_sound(audio, self.drive)
+        if self.reverb:
+            audio = add_reverb(audio, self.reverb, self.reverb_room)
+        return audio
+
+    def _with_sounds(self, text, emotion=None):
+        """A line with "hmm"/"um" in it: the words made as usual, the sounds played from his
+        real ones, joined with a breath of quiet."""
+        pieces, pos = [], 0
+        for m in HES_RE.finditer(text):
+            pieces.append(("text", text[pos:m.start()]))
+            pieces.append(("sound", hesitation_kind(m.group(1))))
+            pos = m.end()
+        pieces.append(("text", text[pos:]))
+        parts = []
+        for kind, what in pieces:
+            if kind == "text":
+                words = what.strip(" ,;")
+                if re.search(r"\w", words):
+                    parts.append(self.wav(words[:1].upper() + words[1:], emotion))
+            else:
+                clip = self.hesitation(what)
+                parts.append(clip if clip is not None else self.wav(self.respelled(what), emotion))
+        if not parts:
+            return self.wav("Hmm.", emotion)
+        with wave.open(io.BytesIO(parts[0])) as w:
+            rate = w.getframerate()
+        frames = []
+        for i, part in enumerate(parts):
+            with wave.open(io.BytesIO(wav_at(part, rate))) as w:
+                if frames:
+                    frames.append(b"\0\0" * int(rate * 0.12))
+                frames.append(w.readframes(w.getnframes()))
+        out = io.BytesIO()
+        with wave.open(out, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(b"".join(frames))
+        return out.getvalue()
 
     def level(self, emotion=None):
         """How loud a line in this mood plays, in dB below full scale: his everyday level
@@ -355,7 +466,8 @@ def trained_engine(model, cfg, **change):
     v.update({k: x for k, x in change.items() if k in v and x is not None})
     return PiperVoiceEngine(model, None, v["pace"], v["steadiness"], False, v["pause"],
                             cfg.voice_respell, v["drive"], v["split_commas"], None,
-                            cfg.voice_reverb, cfg.voice_reverb_room)
+                            cfg.voice_reverb, cfg.voice_reverb_room,
+                            hesitations=os.path.join(os.path.dirname(os.path.expanduser(model)), HES_DIR))
 
 
 TRAINED_VOICE = "TARS-trained.onnx"     # a voice trained on the PC (voice training), sent over

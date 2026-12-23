@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.52.0 (2026-12-23)
+- **Real thinking sounds:** Piper reads a written "Hmm" or "Um" as a word, and the trained voice never learned them (its transcripts leave them out). **Find thinking sounds** (Endurance's voice panel, or tray → Voice training) listens to his recordings again with Whisper told to keep the "um"s, and cuts out up to 10 clean ones each of hmm, um and uh, only from stretches kept as his voice. From then on any "hmm", "um" or "uh" in a line plays one of them, with the same grit and room as his voice. On the PC that starts straight away; **Use trained on body** sends them to the Pi too (`/voice_upload?file=hesitations/hmm_1.wav`). **Hear thinking sounds** plays a test line. Kept beside the trained voice, personal use only, never in the repo. Run it after training: it uses the graphics card.
+
 ## 0.51.0 (2026-12-23)
 - **Knows when you've stopped talking:** after "Hey TARS" the body now uses Silero VAD (a 2 MB voice detector, MIT licence, downloaded by itself the first time) to tell your voice from room noise. A fan or the TV no longer keeps him recording, a quiet word still counts, and he allows a little more room (1.1 s) for a breath mid-sentence. Without the model, loudness is used as before. `wake_vad` in tars.json turns it off.
 - **Memory, newer first:** search_memory gives newer memories a little more weight (halving every 14 days), a lot more when you ask about "last time" or "recently", and shows what it found oldest first so a story reads in order.

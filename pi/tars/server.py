@@ -367,16 +367,20 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             """A voice trained on the PC: the body is the file (?file=TARS-trained.onnx, or its
             .onnx.json). Saved beside his own voice; nothing changes until /voice_use."""
             from urllib.parse import parse_qs, urlsplit
-            from .audio import TRAINED_VOICE, voice_dir
+            from .audio import HES_DIR, HES_NAME, TRAINED_VOICE, voice_dir
             if not cfg:
                 return self._send(503, {"error": "no settings here"})
             name = (parse_qs(urlsplit(self.path).query).get("file") or [""])[0]
-            if name not in (TRAINED_VOICE, TRAINED_VOICE + ".json"):
-                raise BadRequest(f"file must be {TRAINED_VOICE} or {TRAINED_VOICE}.json")
+            sound = name.startswith(HES_DIR + "/") and HES_NAME.match(name[len(HES_DIR) + 1:])
+            if name not in (TRAINED_VOICE, TRAINED_VOICE + ".json") and not sound:
+                raise BadRequest(f"file must be {TRAINED_VOICE}, {TRAINED_VOICE}.json or "
+                                 f"{HES_DIR}/hmm_1.wav (a thinking sound)")
             data = self._body(MAX_VOICE)
             if not data:
                 raise BadRequest("empty file")
             folder = voice_dir(cfg)
+            if sound:
+                folder, name = os.path.join(folder, HES_DIR), name[len(HES_DIR) + 1:]
             os.makedirs(folder, exist_ok=True)
             tmp = os.path.join(folder, name + ".part")
             with open(tmp, "wb") as f:

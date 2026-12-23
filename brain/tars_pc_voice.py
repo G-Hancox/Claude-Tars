@@ -229,7 +229,9 @@ def engine(robot=None):
     path, kind = model_for(robot)
     if kind != "trained":
         download(path, robot)
-    key = (path, os.path.getmtime(path), json.dumps(settings(robot).get("trained_voice"), sort_keys=True))
+    sounds = os.path.join(os.path.dirname(path), "hesitations")
+    key = (path, os.path.getmtime(path), json.dumps(settings(robot).get("trained_voice"), sort_keys=True),
+           os.path.getmtime(sounds) if os.path.isdir(sounds) else 0)
     if _state["engine_key"] != key:
         _state["engine"], _state["engine_key"] = make_engine(path, kind, robot), key
     return _state["engine"]
@@ -253,7 +255,9 @@ def make_engine(path, kind, robot=None):
         # settings.json "trained_voice": {"drive": 1.4, ...} tries other settings on the PC
         tweak = settings(robot).get("trained_voice") or {}
         return trained_engine(path, c, **(tweak if isinstance(tweak, dict) else {}))
-    return PiperVoiceEngine(path, None, 1.0, 0.5, False, 0.5, {}, 0.0, False, None, 0.2, 0.3)
+    sounds = os.path.join(os.path.dirname(path), "hesitations") if kind == "trained" else None
+    return PiperVoiceEngine(path, None, 1.0, 0.5, False, 0.5, {}, 0.0, False, None, 0.2, 0.3,
+                            hesitations=sounds)
 
 
 def compare(which, text="Humor setting, seventy five percent. Confirmed.", robot="tars"):

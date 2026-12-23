@@ -335,10 +335,34 @@ class TrayState:
             for src, dst in ((path, "TARS-trained.onnx"), (path + ".json", "TARS-trained.onnx.json")):
                 with open(src, "rb") as f:
                     body.upload_voice(dst, f.read())
+            import tars_hesitations                 # his real "hmm"s go along, if made
+            for f in tars_hesitations.files(key):
+                with open(os.path.join(tars_hesitations.out_dir(key), f), "rb") as fh:
+                    body.upload_voice("hesitations/" + f, fh.read())
             body.use_voice("trained")
             self.message = f"{name} is using his trained voice (restarting to load it)"
         except (OSError, TarsError) as e:
             self.message = f"couldn't: {e}"
+
+    def find_thinking_sounds(self, key="tars"):
+        """Cut his real "hmm", "um" and "uh" out of his recordings (tars_hesitations.py)."""
+        import tars_hesitations
+        if getattr(self, "_finding_sounds", False):
+            self.message = "already listening for thinking sounds"
+            return
+        self._finding_sounds = True
+
+        def tell(msg):
+            self.message = msg
+        try:
+            n = tars_hesitations.harvest(key, progress=tell)
+            if n:
+                self.message = (f"{n} thinking sounds saved. Hear them with 'Hear thinking sounds'; "
+                                "'Use trained on body' sends them to his body too")
+        except Exception as e:  # noqa: BLE001
+            self.message = f"couldn't find thinking sounds: {e}"
+        finally:
+            self._finding_sounds = False
 
     def body_voice(self, key, which):
         """Switch his body between "trained" and "community" (both already on the Pi)."""
@@ -650,6 +674,8 @@ def run_tray(pystray, state, brain):
                 Item("Make CASE's voice from training so far", act(lambda: state.voice_job("export.sh", "case"))),
                 Item("Train TARS's voice (overnight)...", act(lambda: state.voice_job("train.sh", "tars"))),
                 Item("Make TARS's voice from training so far", act(lambda: state.voice_job("export.sh", "tars"))),
+                Item("Find TARS's thinking sounds (hmm, um, uh)", act(lambda: threading.Thread(
+                    target=state.find_thinking_sounds, args=("tars",), daemon=True).start())),
                 Menu.SEPARATOR,
                 Item("Put TARS's trained voice on his body", act(lambda: state.put_trained_voice_on_body("tars")),
                      enabled=lambda item: state.on),

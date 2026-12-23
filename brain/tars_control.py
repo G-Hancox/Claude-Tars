@@ -208,6 +208,14 @@ def do(state, body):
         which = body.get("which") if body.get("which") in ("trained", "community") else "trained"
         threading.Thread(target=lambda: state.hear_voice(which, robot), daemon=True).start()
         state.message = f"playing the {which} voice on the PC..."
+    elif a == "voice_sounds":
+        threading.Thread(target=lambda: state.find_thinking_sounds(robot), daemon=True).start()
+        state.message = "listening to his recordings for hmm, um and uh (a few minutes)..."
+    elif a == "voice_hear_sounds":
+        import tars_pc_voice
+        line = "Hmm. Let me think about that. Uh, yes. Um, probably."
+        threading.Thread(target=lambda: tars_pc_voice.compare("trained", line, robot), daemon=True).start()
+        state.message = "playing his thinking sounds on the PC..."
     elif a == "voice_to_body":
         threading.Thread(target=lambda: state.put_trained_voice_on_body(robot), daemon=True).start()
         state.message = "sending the trained voice to his body (it takes a minute)..."

@@ -1637,8 +1637,8 @@ class TrainedVoiceSettingsTests(unittest.TestCase):
         from tars.config import Config
         seen = {}
         class Fake:
-            def __init__(self, *a):
-                seen["args"] = a
+            def __init__(self, *a, **kw):
+                seen["args"], seen["kw"] = a, kw
         real = audio.PiperVoiceEngine
         audio.PiperVoiceEngine = Fake
         try:
@@ -1651,6 +1651,33 @@ class TrainedVoiceSettingsTests(unittest.TestCase):
         self.assertEqual(a[5], 0.35)      # sentence pause
         self.assertEqual(a[7], 2.0)       # drive, overridden
         self.assertFalse(a[8])            # not chopped at commas
+        self.assertTrue(seen["kw"]["hesitations"].endswith("hesitations"))   # beside the model
+
+
+class HesitationTests(unittest.TestCase):
+    def tone(self, rate=22050, s=0.3):
+        import numpy as np
+        a = (np.sin(np.arange(int(rate * s)) / 5) * 6000).astype("<i2")
+        out = io.BytesIO()
+        with wave.open(out, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(a.tobytes())
+        return out.getvalue()
+
+    def test_hmm_in_a_line_plays_his_real_sound(self):
+        from tars.audio import PiperVoiceEngine, HES_RE, hesitation_kind
+        self.assertEqual([hesitation_kind(m.group(1)) for m in HES_RE.finditer("Hmm. Umm, uh... Hmmm")],
+                         ["hmm", "um", "uh", "hmm"])
+        self.assertIsNone(HES_RE.search("The human was here. Um-brella. Huh."))   # words stay words
+        e = PiperVoiceEngine.__new__(PiperVoiceEngine)
+        made = []
+        e.sample_rate, e.drive, e.reverb, e.respell = 22050, 0.0, 0.0, {}
+        e.hesitations, e._hes_turn = {"hmm": [self.tone(16000)]}, {}
+        e._wav_uncached = lambda t, emo=None: made.append(t) or self.tone()
+        e.reverb_room, e.CACHE_MAX_CHARS, e.length_scale = 0.35, 120, 1.0
+        out = e.wav("Hmm. Let me think about that.")
+        self.assertEqual(made, ["Let me think about that."])     # the sound wasn't read out
+        with wave.open(io.BytesIO(out)) as w:
+            self.assertGreater(w.getnframes() / w.getframerate(), 0.7)   # sound + gap + words
 
 
 class SpeechDetectorTests(unittest.TestCase):

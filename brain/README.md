@@ -176,6 +176,10 @@ only closes the window: the tray, the brain and the robots keep running. It's se
 tray's own process on this PC only (http://127.0.0.1:47830), so it keeps working while the
 brain restarts.
 
+**Thinking sounds:** after training, **Find thinking sounds** in the voice panel cuts his real
+"hmm", "um" and "uh" out of his recordings (see `tars_hesitations.py`), so a written "Hmm" is
+heard as the sound, not read as a word.
+
 Behind the cards it draws its own black hole. To use a picture of your own instead, save it
 as `backdrop.jpg` (or .png/.webp) in `.claude_tars`. It stays on this PC and never goes in the repo.
 
