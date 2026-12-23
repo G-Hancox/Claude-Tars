@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.45.6 (2026-12-23)
+- Voice training setup: comments out Piper's `@torch.jit.script` decorators, which PyTorch doesn't have on Python 3.14 (only a speed-up).
+
 ## 0.45.5 (2026-12-23)
 - Voice training buttons in the tray: the distro name is no longer in quotes (wsl.exe read the quotes as part of the name, so it said "no distribution").
 

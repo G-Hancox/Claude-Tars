@@ -14,9 +14,13 @@ echo "== Piper (the trainer) =="
 if [ ! -d "$PIPER/.git" ]; then
   git clone https://github.com/OHF-Voice/piper1-gpl.git "$PIPER"
 else
+  git -C "$PIPER" checkout -q -- . 2>/dev/null || true
   git -C "$PIPER" pull -q --ff-only || true
 fi
 cd "$PIPER"
+# PyTorch on Python 3.14 has no TorchScript (torch.jit.script). In Piper it's only a speed-up
+# decorator, so comment it out.
+grep -rl '@torch.jit.script' src | xargs -r sed -i 's/^\(\s*\)@torch\.jit\.script/\1# removed for Python 3.14: torch.jit.script/'
 [ -d .venv ] || python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -q --upgrade pip wheel setuptools scikit-build scikit-build-core cython
