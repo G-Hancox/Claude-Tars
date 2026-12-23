@@ -55,6 +55,14 @@ class RecallTests(unittest.TestCase):
         both = tars_recall.search("wheel squeaks", k=2, post=self.no_ollama, now=dt.date(2026, 12, 23))
         self.assertLess(both[0]["when"], both[1]["when"])                    # oldest first
 
+    def test_reranker_can_overrule_the_quick_order(self):
+        class Ranker:
+            def scores(self, q, texts):
+                return [5.0 if "INA260" in t else 0.0 for t in texts]
+        found = tars_recall.search("battery servo", k=1, post=self.no_ollama, rerank=Ranker())
+        self.assertIn("INA260", found[0]["text"])
+        self.assertIn("reranked", found[0]["how"])
+
     def test_meaning_finds_what_words_miss(self):
         def fake(path, body, timeout):        # "fix the legs" means the servo-horn line
             vec = lambda t: [1.0, 0.0] if ("servo" in t or "fix the legs" in t) else [0.0, 1.0]
@@ -83,3 +91,32 @@ class RecallTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RerankTests(unittest.TestCase):
+    def test_the_reranker_decides_the_order(self):
+        import tars_rerank
+
+        class Enc:
+            def __init__(self, n):
+                self.ids, self.attention_mask, self.type_ids = [1] * n, [1] * n, [0] * n
+
+        class Tok:
+            def encode_batch(self, pairs):
+                return [Enc(4) for _ in pairs]
+
+        class In:
+            def __init__(self, n):
+                self.name = n
+
+        class Session:
+            def get_inputs(self):
+                return [In("input_ids"), In("attention_mask"), In("token_type_ids")]
+
+            def run(self, _o, feed):
+                n = feed["input_ids"].shape[0]
+                return [np.arange(n, dtype=np.float32)[:, None]]     # last one best
+        r = tars_rerank.Reranker(None, None, session=Session(), tokenizer=Tok())
+        self.assertEqual(r.scores("q", ["a", "b", "c"]), [0.0, 1.0, 2.0])
+        self.assertEqual(tars_rerank.rerank("q", ["a", "b"], ranker=r), [0.0, 1.0])
+        self.assertIsNone(tars_rerank.rerank("q", ["a"]))                # tests: no model

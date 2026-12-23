@@ -63,7 +63,9 @@ different.
   from Ollama's `nomic-embed-text`, kept in `recall-index.npz`), merged by reciprocal rank
   fusion, the same idea as the TARS-AI community's hybrid memory. Either mind uses it when you
   mention something from before that his notes don't have. Without Ollama it searches by words
-  alone; new conversations are indexed overnight.
+  alone; new conversations are indexed overnight. Then a small reranker (ms-marco-MiniLM,
+  23 MB, downloaded by itself) reads the question beside each of the top 20 and re-sorts them,
+  newer memories get a little extra weight, and what's found is shown oldest first.
 
 ## Learning
 

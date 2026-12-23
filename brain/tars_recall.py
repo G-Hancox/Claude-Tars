@@ -38,6 +38,7 @@ RRF_K = 60
 # Newer memories count a little more (the TARS-AI docs' "temporal decay"): a boost that halves
 # every HALF_LIFE_DAYS. Asked about "last time" or "recently", newer counts a lot more.
 HALF_LIFE_DAYS = 14
+RERANK_TOP = 20             # candidates the reranker reads (tars_rerank.py)
 RECENT_BOOST = 0.35
 RECENT_WORDS = re.compile(r"\b(last time|lately|recent(ly)?|latest|newest|the other day|yesterday|"
                           r"this (week|morning|afternoon|evening)|earlier today|just now)\b", re.I)
@@ -215,7 +216,7 @@ def refresh(limit=None, post=None, all_pieces=None):
 
 # ---- searching ---------------------------------------------------------------------------------
 
-def search(query, k=5, days=None, post=None, now=None):
+def search(query, k=5, days=None, post=None, now=None, rerank=None):
     """The k pieces that best match, in time order: [{"when", "where", "text", "how"}]."""
     import datetime as dt
     import numpy as np
@@ -255,11 +256,30 @@ def search(query, k=5, days=None, post=None, now=None):
             continue                                   # the notebook: no date, no boost
         score[i] *= 1 + boost * 0.5 ** (max(0, age) / HALF_LIFE_DAYS)
     best = sorted(score, key=lambda i: -score[i])[:max(1, int(k))]
+    reranked = False
+    if rerank is not False and len(score) > 1:
+        # A second look: the reranker reads the question beside each of the top candidates.
+        # Its score decides the order; the recency boost still tips close calls.
+        import tars_rerank
+        top = sorted(score, key=lambda i: -score[i])[:RERANK_TOP]
+        judged = tars_rerank.rerank(query, [found[i]["text"][:1200] for i in top],
+                                    ranker=rerank if rerank not in (None, True) else None)
+        if judged:
+            def fresh(i):
+                try:
+                    age = (today - dt.date.fromisoformat(found[i]["when"][:10])).days
+                except ValueError:
+                    return 0.0
+                return boost * 0.5 ** (max(0, age) / HALF_LIFE_DAYS)
+            mix = {i: judged[n] + 2.0 * fresh(i) for n, i in enumerate(top)}
+            best = sorted(top, key=lambda i: -mix[i])[:max(1, int(k))]
+            reranked = True
     # shown oldest first, so a story that ran over several days reads in order
     best.sort(key=lambda i: found[i]["when"] or "9999")
     out = []
     for i in best:
         how = "+".join(n for n, lst in (("words", by_words), ("meaning", by_meaning)) if i in lst)
+        how += "+reranked" if reranked else ""
         out.append({"when": found[i]["when"], "where": found[i]["where"], "text": found[i]["text"], "how": how})
     return out
 

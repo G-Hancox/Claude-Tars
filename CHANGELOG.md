@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.54.0 (2026-12-23)
+- **Memory reranker:** search_memory takes a second look at its top 20 hits. A small cross-encoder (ms-marco-MiniLM-L-6-v2, Apache 2.0, the 23 MB quantized ONNX copy) reads the question beside each one and scores how well it answers it; that decides the order, with newer memories still tipping close calls. Downloaded by itself into `.claude_tars\models\rerank` the first time, runs on the processor in a few tenths of a second, and if it's missing or fails, search works as before.
+
 ## 0.53.0 (2026-12-23)
 - **Voice tuner:** Endurance's voice panel has sliders for the trained voice: overdrive, pace, flow, the gap between sentences, room, and breaks at commas. **Play** says a line (yours, or a test line with a "hmm" in it) on the PC without saving; **Save** keeps the settings in `trained-voice.json` beside the voice, so the PC uses them straight away and **Use trained on body** takes them to the Pi (the Pi checks every setting is in range).
 - **Update nudge:** every two hours the tray checks GitHub. When there's newer code it pops up a notice once, adds "★ New update ready: install it now" to the top of the tray menu, and lights up Endurance's Update button.
