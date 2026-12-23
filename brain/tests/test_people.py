@@ -121,6 +121,14 @@ class PeopleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tars_people.rename("Bob", "Rob")                          # nobody called Bob
 
+    def test_an_older_g_without_the_owner_mark_keeps_it_when_renamed(self):
+        tars_people._store("G", "voice", np.ones(4, np.float32), 5)
+        data = tars_people._load()
+        data["G"].pop("owner", None)
+        tars_people._save(data)
+        tars_people.rename("G", "Gabe")
+        self.assertEqual(tars_people.owner(), "Gabe")                   # not a second "G"
+
     def test_people_file_isnt_in_the_backup(self):
         import tars_backup
         self.assertNotIn("people.json", tars_backup.FILES)

@@ -117,6 +117,8 @@ def rename(old, new):
             raise ValueError(f"you don't know anyone called {old}")
         if new.lower() != was.lower() and any(n.lower() == new.lower() for n in data):
             raise ValueError(f"you already know someone called {new}")
+        if was.lower() == "g" and not any(q.get("owner") for q in data.values()):
+            data[was]["owner"] = True             # still G, whose TARS this is, by his new name
         data = {(new if n == was else n): p for n, p in data.items()}
         _save(data)
     return f"From now on I'll call {was} {new}."

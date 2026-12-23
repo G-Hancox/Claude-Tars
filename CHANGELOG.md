@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.46.1 (2026-12-23)
+- People: renaming G keeps him marked as the owner, so he isn't listed twice (as G and by his new name). Fixed on G's PC too, where Gabe had lost the mark.
+
 ## 0.46.0 (2026-12-23)
 - New **Control Center**: everything in the tray as an app window, in the chat window's style. Both robots' status; power for TARS and CASE (CASE's body buttons are ready for when he has a Pi); voice training with live progress, time left and finish time; behavior switches; people; maintenance. Risky buttons ask in the window first.
 - Opens from the tray (**Control Center**), the chat window's **⚙ Control** button, or the new **TARS Control** shortcut in the Start menu and on the desktop (made once). The shortcut starts the brain if it isn't running. Closing the window leaves everything running in the tray.
