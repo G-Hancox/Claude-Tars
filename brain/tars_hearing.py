@@ -15,7 +15,7 @@ import re
 
 FILE = os.environ.get("TARS_HEARING_FILE",
                       tars_robot.shared("hearing.json"))
-DEFAULT_MODEL = "small.en"
+DEFAULT_MODEL = "small.en"   # G's PC runs "large-v3-turbo" (settings.json): far fewer mishearings
 BASE_WORDS = ["Hey TARS", "TARS", "G", "Claude", "Gemma", "humor", "honesty", "percent",
               "PETG", "Cura", "3D printer", "servo", "Raspberry Pi", "diagnose"]
 MAX_FIXES = 200
@@ -128,12 +128,25 @@ def _settings_model():
         return DEFAULT_MODEL
 
 
+BIG = ("large", "turbo", "medium", "distil")    # too slow on the processor: small.en there
+
+
 def _open(device):
     from faster_whisper import WhisperModel
     name = os.environ.get("TARS_WHISPER_MODEL") or _settings_model()
-    if device == "cuda":
-        return WhisperModel(name, device="cuda", compute_type="float16"), f"{name} on the graphics card"
-    return WhisperModel(name, device="cpu", compute_type="int8"), f"{name} on the processor"
+    if device != "cuda" and any(b in name for b in BIG):
+        name = DEFAULT_MODEL              # gaming mode / no graphics card: keep replies quick
+    try:
+        if device == "cuda":
+            return WhisperModel(name, device="cuda", compute_type="float16"), f"{name} on the graphics card"
+        return WhisperModel(name, device="cpu", compute_type="int8"), f"{name} on the processor"
+    except (ValueError, OSError, RuntimeError) as e:
+        if name == DEFAULT_MODEL:
+            raise
+        print(f"(Couldn't load the {name} speech model ({e}); using {DEFAULT_MODEL}.)", flush=True)
+        if device == "cuda":
+            return WhisperModel(DEFAULT_MODEL, device="cuda", compute_type="float16"), f"{DEFAULT_MODEL} on the graphics card"
+        return WhisperModel(DEFAULT_MODEL, device="cpu", compute_type="int8"), f"{DEFAULT_MODEL} on the processor"
 
 
 def _cuda_dlls():

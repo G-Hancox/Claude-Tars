@@ -155,11 +155,23 @@ class Dreamer:
         for old in sorted(os.listdir(backups))[:-KEEP_BACKUPS]:
             os.remove(os.path.join(backups, old))
 
+    def index_memory(self):
+        """Give the day's new conversations their meaning vectors (search_memory), so tomorrow's
+        searches don't have to. Skipped quietly without Ollama."""
+        try:
+            import tars_recall
+            n = len(tars_recall.refresh())
+            if n:
+                self.log(f"Dream: long memory indexed ({n} pieces searchable by meaning).")
+        except Exception as e:  # noqa: BLE001
+            self.log(f"Dream: couldn't index the long memory ({e}).")
+
     def dream(self):
         """One night's tidy. Returns what he said he tidied, or None if it was left alone."""
         now = self.now()
         notes, diary = tars_memory.notes(), tars_memory.diary_all()
         self.archive()
+        self.index_memory()
         cutoff = (now.date() - dt.timedelta(days=KEEP_RAW_DAYS)).isoformat()
         prompt = PROMPT.format(keep=KEEP_RAW_DAYS, cutoff=cutoff,
                                notes="\n".join(f"- {n}" for n in notes) or "(empty)",

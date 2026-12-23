@@ -284,6 +284,17 @@ async def read_diary(search: str = "", last: int = 20) -> str:
 
 
 @mcp.tool()
+async def search_memory(query: str, days: int = 0) -> str:
+    """Search everything you've said and heard (all your conversations, your whole diary and
+    your notebook) by words and by meaning, when your notes don't have it: "what did G say
+    about the legs last week?", "when did we first talk about CASE?". `days` limits it to the
+    last that many days (0 = all). Gives the best few pieces with their dates."""
+    import tars_recall
+    found = await asyncio.to_thread(tars_recall.search, query, 5, days or None)
+    return tars_recall.as_text(found)
+
+
+@mcp.tool()
 async def sensors() -> str:
     """Your distance and tilt sensors, if they're fitted: how far the floor just ahead is (an
     edge reads far or nothing), anything in front, and how far you're leaning. Forward moves

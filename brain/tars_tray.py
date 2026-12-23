@@ -252,6 +252,39 @@ class TrayState:
                "still, with nothing just in front of him. Then press Yes."):
             self._try("sensors recalibrated", self.tars.calibrate_sensors)
 
+    # CASE's body: the same controls as TARS's, through his own Pi (once he has one).
+    def body(self, key):
+        """The Pi of a robot: TARS's is the tray's own; another's comes from his settings."""
+        if key == "tars":
+            return self.tars
+        import tars_start
+        from tars_client import Tars
+        return Tars(tars_start.load_settings().get(f"{key}_url") or f"http://{key}.local:8080")
+
+    def body_action(self, key, what, ask=confirm):
+        """sleep, wake, update, reboot, shutdown or recalibrate, for any robot's body."""
+        if key == "tars":
+            return {"sleep": self.sleep, "wake": self.wake, "update": self.restart_tars,
+                    "reboot": lambda: self.reboot_pi(ask=ask),
+                    "shutdown": lambda: self.shut_down(ask=ask),
+                    "recalibrate": lambda: self.recalibrate_sensors(ask=ask)}[what]()
+        import tars_robot
+        name = tars_robot.ROBOTS[key]["name"]
+        b = self.body(key)
+        steps = {"sleep": ("asleep", b.sleep, None), "wake": ("awake", b.wake, None),
+                 "update": ("restarting to update", b.restart, None),
+                 "reboot": ("rebooting the Pi (back in about a minute)", b.reboot,
+                            f"Reboot {name}'s Pi?\n\nHe'll be gone for about a minute, then come back on his own."),
+                 "shutdown": ("shutting down", b.shutdown,
+                              f"Shut {name} down? Someone will have to switch him back on by hand."),
+                 "recalibrate": ("sensors recalibrated", b.calibrate_sensors,
+                                 f"Recalibrate {name}'s sensors?\n\nFirst stand him upright on a flat floor, "
+                                 "standing still, with nothing just in front of him. Then press Yes.")}
+        done, fn, question = steps[what]
+        if question and not ask(question):
+            return
+        self._try(f"{name}: {done}", fn)
+
     def idle_enabled(self):
         import tars_idle
         return bool(tars_idle.load_settings()["enabled"])
@@ -527,6 +560,14 @@ def run_tray(pystray, state, brain):
             Item("CASE", act(lambda: state.toggle_robot("case")),
                  checked=lambda item: state.robot_on("case")),
             Item("Talk to CASE (chat window)", act(lambda: state.chat_with("case")),
+                 enabled=lambda item: state.robot_on("case")),
+            Item("CASE's body", Menu(
+                Item("Sleep", act(lambda: state.body_action("case", "sleep"))),
+                Item("Wake up", act(lambda: state.body_action("case", "wake"))),
+                Item("Update CASE's body (restarts him)", act(lambda: state.body_action("case", "update"))),
+                Item("Reboot CASE's Pi...", act(lambda: state.body_action("case", "reboot"))),
+                Item("Shut CASE down...", act(lambda: state.body_action("case", "shutdown"))),
+                Item("Recalibrate CASE's sensors...", act(lambda: state.body_action("case", "recalibrate")))),
                  enabled=lambda item: state.robot_on("case")),
             Menu.SEPARATOR,
             Item("Voice training", Menu(

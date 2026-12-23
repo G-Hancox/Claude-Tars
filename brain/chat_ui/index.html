@@ -219,7 +219,8 @@ button:disabled{opacity:.4;cursor:default}
     <div class="frame actions" id="c_actions" style="position:relative">
       <button data-c="look" title="Ask CASE what he sees">Look</button><button data-c="snap" title="Take one picture, no question">Snap</button>
       <button data-c="sleep" id="c_sleepbtn">Sleep</button><button data-c="mode" id="c_modebtn">Claude mode</button>
-      <button data-c="stop" style="grid-column:1/3">Stop</button>
+      <button data-c="new">New chat</button><button data-c="stop">Stop</button>
+      <button data-c="gaming" id="c_gamebtn" style="grid-column:1/3" title="Free the graphics card for games: Claude covers">Gaming mode</button>
       <button data-c="shutdown" class="danger" style="grid-column:1/3">Shut down</button>
       <div class="confirm" id="c_confirm" hidden><div><p>SHUT CASE DOWN?</p>
         <button id="c_yes" class="danger">Shut down</button> <button id="c_no">Cancel</button></div></div>
@@ -433,7 +434,8 @@ function caseSide(c){   // CASE's column: the same panels as TARS's, from his ow
   voiceRow("c_",c.voice);
   $("c_modebtn").textContent=c.mode==="claude"?"CASE mode":"Claude mode";
   $("c_sleepbtn").textContent=c.asleep?"Wake":"Sleep"; $("c_sleepbtn").dataset.c=c.asleep?"wake":"sleep";
-  document.querySelectorAll("#c_actions button[data-c]").forEach(b=>b.disabled=!c.online);
+  document.querySelectorAll("#c_actions button[data-c]").forEach(b=>b.disabled=!c.online&&b.dataset.c!=="new"&&b.dataset.c!=="gaming");
+  $("c_gamebtn").textContent=m.gaming?"Normal mode":"Gaming mode";
   wonders("c_wonders",c.wonders||[]);
   systems("c_systems",c.systems||[],caseFlag);
   const p=c.photo, lp=p&&p.last_photo;

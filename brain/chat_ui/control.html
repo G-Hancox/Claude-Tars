@@ -82,11 +82,11 @@ input:focus{border-color:var(--amber)}
   <div class="frame" id="units"><div class="label">Unit 01 <span id="tmode"></span></div>
     <div class="bot"><div class="ring off" id="tring"><i></i></div><div><div class="name">TARS</div><div class="state" id="tstate">—</div></div></div>
     <dl><dt>Mind</dt><dd id="tmind">—</dd><dt>Humor</dt><dd id="thumor">—</dd><dt>Honesty</dt><dd id="thonesty">—</dd>
-    <dt>Systems</dt><dd id="tsys">—</dd><dt>Today</dt><dd id="tusage">—</dd><dt>Voice</dt><dd id="tvoice">—</dd></dl>
+    <dt>Systems</dt><dd id="tsys">—</dd><dt>Today</dt><dd id="tusage">—</dd><dt>Body</dt><dd id="tbody">—</dd><dt>Voice</dt><dd id="tvoice">—</dd></dl>
     <div class="btns" style="margin-top:12px"><button data-a="chat">Chat ↗</button><button data-a="mute" data-r="tars" id="tmute">Mute</button></div></div>
   <div class="frame case"><div class="label">Unit 02 <span id="cmode"></span></div>
     <div class="bot"><div class="ring off" id="cring"><i></i></div><div><div class="name" style="color:var(--case2)">CASE</div><div class="state" id="cstate">—</div></div></div>
-    <dl><dt>Mind</dt><dd id="cmind">—</dd><dt>Humor</dt><dd id="chumor">—</dd><dt>Honesty</dt><dd id="chonesty">—</dd><dt>Body</dt><dd id="cbody">—</dd><dt>Voice</dt><dd id="cvoice">—</dd></dl>
+    <dl><dt>Mind</dt><dd id="cmind">—</dd><dt>Humor</dt><dd id="chumor">—</dd><dt>Honesty</dt><dd id="chonesty">—</dd><dt>Systems</dt><dd id="csys">—</dd><dt>Today</dt><dd id="cusage">—</dd><dt>Body</dt><dd id="cbody">—</dd><dt>Voice</dt><dd id="cvoice">—</dd></dl>
     <div class="btns" style="margin-top:12px"><button data-a="robot_toggle" data-r="case" id="cbrain">Turn brain on</button><button data-a="robot_chat" data-r="case" id="cchat">Chat ↗</button>
       <button data-a="mute" data-r="case" id="cmute" style="grid-column:1/3">Mute</button></div></div>
   <div class="frame" id="power"><div class="label">Power</div>
@@ -97,9 +97,11 @@ input:focus{border-color:var(--amber)}
         <button class="warn" data-a="reboot" data-needs="tars" data-ask="Reboot TARS's Pi?\n\nHe'll be gone for about a minute, then come back on his own.">Reboot Pi…</button>
         <button class="warn" data-a="shutdown" data-needs="tars" data-ask="Shut TARS down?\n\nSomeone will have to switch him back on by hand.">Shut down…</button></div></div>
       <div class="ccol"><h4 style="color:var(--case2)">CASE</h4><div class="btns" style="grid-template-columns:1fr">
-        <button data-a="robot_toggle" data-r="case" id="cbrain2">Brain on</button>
-        <button disabled title="CASE has no body yet">Sleep</button><button disabled title="CASE has no body yet">Update body</button>
-        <button disabled title="CASE has no body yet">Reboot Pi…</button><button disabled class="warn" title="CASE has no body yet">Shut down…</button></div></div>
+        <button data-a="body_sleep" data-r="case" data-needs="case" id="csleep">Sleep</button><button data-a="body_update" data-r="case" data-needs="case">Update body</button>
+        <button data-a="recalibrate" data-r="case" data-needs="case" data-ask="Recalibrate CASE's sensors?\n\nFirst stand him upright on a flat floor, standing still, with nothing just in front of him.">Recalibrate</button>
+        <button class="warn" data-a="reboot" data-r="case" data-needs="case" data-ask="Reboot CASE's Pi?\n\nHe'll be gone for about a minute, then come back on his own.">Reboot Pi…</button>
+        <button class="warn" data-a="shutdown" data-r="case" data-needs="case" data-ask="Shut CASE down?\n\nSomeone will have to switch him back on by hand.">Shut down…</button>
+        <button data-a="robot_toggle" data-r="case" id="cbrain2">Brain on</button></div></div>
     </div></div>
 
   <div class="frame span2" id="training"><div class="label"><span>Voice training · <span id="vname">CASE</span></span>
@@ -177,21 +179,27 @@ function draw(){
   const T=S.robots.tars.state, C=S.robots.case;
   $("brainline").innerHTML="";$("brainline").append(el("span","lamp"),T?"PC brain OK":"PC brain starting…");$("brainline").firstChild.style.background=T?"var(--green)":"var(--amber)";
   const tr=$("tring");tr.className="ring "+(S.power==="awake"?"":S.power==="asleep"?"sleep":"off")+(T&&T.thinking?" think":"");
-  $("tstate").textContent=S.power==="awake"?"● AWAKE":S.power==="asleep"?"● ASLEEP":S.power==="off"?"● BODY OFF":"● CHECKING";
+  $("tstate").textContent=S.power==="awake"?"● AWAKE":S.power==="asleep"?"● ASLEEP":S.power==="off"?"● BODY OFF · PC ONLY":"● CHECKING";
   $("tstate").style.color=S.power==="awake"?"var(--green)":S.power==="asleep"?"var(--blue)":"var(--dim)";
   $("tmode").textContent=S.mode?S.mode.toUpperCase()+" MODE":"";
   $("tmind").textContent=mind(T);$("thumor").textContent=pct(T&&T.humor);$("thonesty").textContent=pct(T&&T.honesty);
-  const sy=T&&T.systems;$("tsys").textContent=!sy||(!sy.ok&&!sy.problems.length)?"—":sy.problems.length?sy.problems.length+" PROBLEM · "+sy.problems.join(", "):sy.ok+" OK";
-  $("tsys").style.color=sy&&sy.problems.length?"var(--red)":"";
-  const u=T&&T.usage;$("tusage").textContent=!u||u.saved_pct==null?"—":`${u.local} own · ${u.claude} Claude`;
+  const sysTxt=(id,sy)=>{$(id).textContent=!sy||(!sy.ok&&!sy.problems.length)?"—":sy.problems.length?sy.problems.length+" PROBLEM · "+sy.problems.join(", "):sy.ok+" OK";$(id).style.color=sy&&sy.problems.length?"var(--red)":""};
+  const useTxt=(id,u)=>{$(id).textContent=!u||u.saved_pct==null?"—":`${u.local} own · ${u.claude} Claude`};
+  sysTxt("tsys",T&&T.systems);useTxt("tusage",T&&T.usage);
+  sysTxt("csys",S.robots.case.state&&S.robots.case.state.systems);useTxt("cusage",S.robots.case.state&&S.robots.case.state.usage);
+  $("tbody").textContent=S.power==="awake"?"awake":S.power==="asleep"?"asleep":"off";
   const on=S.power==="awake"||S.power==="asleep";
   document.querySelectorAll("[data-needs=tars]").forEach(b=>b.disabled=!on);
   $("tsleep").disabled=!on;$("tsleep").textContent=S.power==="asleep"?"Wake":"Sleep";$("tsleep").dataset.a=S.power==="asleep"?"wake":"sleep";
-  const cs=C.state;$("cring").className="ring "+(C.brain&&cs?"c":"off")+(cs&&cs.thinking?" think":"");
-  $("cstate").textContent=!C.brain?"● BRAIN OFF":cs?"● BRAIN ON":"● STARTING";$("cstate").style.color=C.brain?"var(--case2)":"var(--dim)";
-  $("cmode").textContent=cs&&cs.mode?cs.mode.toUpperCase()+" MODE":"";
+  const cs=C.state;$("cring").className="ring "+(!C.brain||!cs?"off":cs.online&&cs.asleep?"sleep":"c")+(cs&&cs.thinking?" think":"");
+  const con=!!(C.brain&&cs&&cs.online);
+  document.querySelectorAll("[data-needs=case]").forEach(b=>b.disabled=!con);
+  $("csleep").textContent=cs&&cs.asleep?"Wake":"Sleep";$("csleep").dataset.a=cs&&cs.asleep?"body_wake":"body_sleep";
+  $("cstate").textContent=!C.brain?"● BRAIN OFF":!cs?"● STARTING":cs.online?(cs.asleep?"● ASLEEP":"● AWAKE"):"● BODY OFF · PC ONLY";
+  $("cstate").style.color=!C.brain||!cs?"var(--dim)":cs.online?(cs.asleep?"var(--blue)":"var(--green)"):"var(--case2)";
+  $("cmode").textContent=cs&&cs.mode?(cs.mode==="tars"?"CASE":cs.mode.toUpperCase())+" MODE":"";
   $("cmind").textContent=mind(cs);$("chumor").textContent=pct(cs&&cs.humor);$("chonesty").textContent=pct(cs&&cs.honesty);
-  $("cbody").textContent=cs&&cs.online?"online":"not built yet";
+  $("cbody").textContent=!C.brain?"—":cs&&cs.online?(cs.asleep?"asleep":"awake"):"off / not built yet";
   $("cbrain").textContent=C.brain?"Turn brain off":"Turn brain on";$("cbrain2").textContent=C.brain?"Brain off":"Brain on";$("cchat").disabled=!C.brain;
   document.querySelectorAll("[data-sw]").forEach(b=>{const v=!!S.settings[b.dataset.sw];b.classList.toggle("on",v);b.setAttribute("aria-pressed",v)});
   const V=S.training[vr];$("vname").textContent=vr.toUpperCase();

@@ -147,12 +147,9 @@ def do(state, body):
     state.message = None
     if a in simple:
         simple[a]()
-    elif a == "reboot":
-        state.reboot_pi(ask=yes)
-    elif a == "shutdown":
-        state.shut_down(ask=yes)
-    elif a == "recalibrate":
-        state.recalibrate_sensors(ask=yes)
+    elif a in ("body_sleep", "body_wake", "body_update", "reboot", "shutdown", "recalibrate"):
+        what = {"body_sleep": "sleep", "body_wake": "wake", "body_update": "update"}.get(a, a)
+        state.body_action(body.get("robot") if body.get("robot") in ("tars", "case") else "tars", what, ask=yes)
     elif a == "voice_here":
         import tars_pc_voice
         on = not tars_pc_voice.settings("tars")["voice_here"]

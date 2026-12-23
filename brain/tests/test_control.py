@@ -96,8 +96,11 @@ class ButtonTests(unittest.TestCase):
         tars_control.do(s, {"action": "shutdown"})
         tars_control.do(s, {"action": "voice_train", "robot": "case"})
         names = [c[0] for c in s.calls]
-        self.assertEqual(names, ["sleep", "shut_down", "voice_job"])
-        self.assertEqual(s.calls[-1][1], ("train.sh", "case"))
+        self.assertEqual(names, ["sleep", "body_action", "voice_job"])
+        self.assertEqual(s.calls[1][1], ("tars", "shutdown"))
+        tars_control.do(s, {"action": "reboot", "robot": "case"})       # CASE: the same buttons
+        self.assertEqual(s.calls[-1], ("body_action", ("case", "reboot")))
+        self.assertEqual(s.calls[2][1], ("train.sh", "case"))
 
     def test_people_need_names(self):
         s = FakeState()
