@@ -130,8 +130,8 @@ def context(thread, current=None, n=CONTEXT_LINES, rows=None):
         if t != thread:
             continue
         it = parse(line)
-        if not it or it["who"] == "PC" or it["text"] in ("…", "..."):
-            continue
+        if not it or it["who"] == "PC" or it["text"] in ("…", "...") or it["label"] == "filler":
+            continue                     # fillers are dead-air cover, not things anyone said
         picked.append(it)
     if current and tars_transcript.from_builder(current) is not None:
         current = tars_transcript.from_builder(current)
@@ -166,7 +166,7 @@ def elsewhere(current, n=ELSEWHERE_LINES, rows=None):
         picked = []
         for (key, line), t in zip(rows, tags):
             it = parse(line)
-            if t == chat and it and it["who"] != "PC" and it["text"] not in ("…", "..."):
+            if t == chat and it and it["who"] != "PC" and it["text"] not in ("…", "...") and it["label"] != "filler":
                 picked.append(it)
         if not picked:
             continue

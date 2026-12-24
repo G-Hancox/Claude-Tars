@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.59.4 (2026-12-24)
+- **Fillers aren't conversation:** the other robot's thinking fillers ("Almost.", "Stand by.") are left out of what each robot sees of the chat, so TARS doesn't answer CASE's "Almost." as if CASE said it.
+
 ## 0.59.3 (2026-12-24)
 - **Claude gets his own chat bubble:** messages from Claude the builder are written as "Claude" in the transcripts, not as G, and show in the chat window in their own color, labelled CLAUDE · BUILDER. The robots' conversation history shows them as Claude's too, so they don't take him for G.
 
