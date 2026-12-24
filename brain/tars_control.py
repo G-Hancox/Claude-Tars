@@ -147,6 +147,28 @@ def snapshot(state):
     }
 
 
+def _play_job(state, what, fn):
+    """Make and play a line on the PC, saying how it went on Endurance's voice panel and in the
+    log, so "nothing happened" always has a reason next to it."""
+    import traceback
+    def note(msg):
+        state.message = state.job = f"{what}: {msg}"
+        try:
+            state.brain.log.write(f"({what.lower()}) {msg}\n")
+        except Exception:  # noqa: BLE001
+            pass
+    note("making it...")
+    try:
+        fn()
+        note("played on the PC speakers")
+    except Exception as e:  # noqa: BLE001
+        note(f"couldn't play: {e}")
+        try:
+            state.brain.log.write(traceback.format_exc())
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def _safe(fn, default):
     try:
         return fn()
@@ -208,7 +230,9 @@ def do(state, body):
         state.voice_job("export.sh", robot)
     elif a == "voice_hear":
         which = body.get("which") if body.get("which") in ("trained", "community") else "trained"
-        threading.Thread(target=lambda: state.hear_voice(which, robot), daemon=True).start()
+        threading.Thread(target=lambda: _play_job(state, f"The {which} voice",
+                                                  lambda: __import__("tars_pc_voice").compare(which, robot=robot)),
+                         daemon=True).start()
         state.message = f"playing the {which} voice on the PC..."
     elif a == "voice_sounds":
         threading.Thread(target=lambda: state.find_thinking_sounds(robot), daemon=True).start()
@@ -216,7 +240,9 @@ def do(state, body):
     elif a == "voice_hear_sounds":
         import tars_pc_voice
         line = "Hmm. Let me think about that. Uh, yes. Um, probably."
-        threading.Thread(target=lambda: tars_pc_voice.compare("trained", line, robot), daemon=True).start()
+        threading.Thread(target=lambda: _play_job(state, "Thinking sounds",
+                                                  lambda: tars_pc_voice.compare("trained", line, robot)),
+                         daemon=True).start()
         state.message = "playing his thinking sounds on the PC..."
     elif a in ("tune_get", "tune_play", "tune_save"):
         import tars_pc_voice
@@ -234,9 +260,9 @@ def do(state, body):
                 return {"ok": False, "message": "No trained voice yet: it's made when training finishes."}
             text = str(body.get("text") or "").strip()[:300] or \
                 "Hmm. Humor setting, seventy five percent. Self destruct sequence, in T minus ten, nine..."
-            threading.Thread(target=lambda: _safe(lambda: tars_pc_voice.try_tune(robot, tune, text), None),
+            threading.Thread(target=lambda: _play_job(state, "Tuner", lambda: tars_pc_voice.try_tune(robot, tune, text)),
                              daemon=True).start()
-            state.message = "playing it on the PC..."
+            state.message = "making it (the first time takes a moment)..."
         else:
             try:
                 kept = tars_pc_voice.save_tune(robot, tune)
