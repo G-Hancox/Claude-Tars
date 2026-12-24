@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.67.2 (2026-12-24)
+- **Carry on training with fixed clips:** Train on a run that already finished goes on another 1000 rounds instead of stopping at once, and when the clips have changed (say after Fix clip endings) the trainer's clip cache is cleared so it learns from the new cuts, not the old ones.
+
 ## 0.67.1 (2026-12-24)
 - **Clip endings:** a third of TARS's training clips stopped before his last sound finished (Whisper marks word ends early), so the trained voice rushed and clipped its word endings. New clips now run on until the sound has died away (up to 0.5 s more, never into the next clip), and **Fix clip endings** in Voice training re-cuts the existing clips from the original recordings and exports them, ready for a fresh training run.
 - **Train on chosen recordings only:** clips.json can list train_sources; export then uses only those (TARS: the two bold interviews).
