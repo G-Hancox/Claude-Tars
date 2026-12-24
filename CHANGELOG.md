@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.67.5 (2026-12-24)
+- **Long sentences joined back:** the pieces of one long sentence (left out in 0.67.3) are rebuilt into the whole sentence from the original recording when it's 16 s or less, with natural start and end, and trained on as one clip (TARS: 8 joined back, 64 clips, 8.3 minutes).
+
 ## 0.67.4 (2026-12-24)
 - **Fix: training stopped right after copying the clips** on a fresh run: the clip-change check from 0.67.2 failed when the run folder was new, and the script quits on any failure. It now carries on.
 

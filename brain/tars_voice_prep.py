@@ -184,6 +184,29 @@ def mid_sentence(clips):
     return out
 
 
+MAX_JOIN_S = 16.0            # whole sentences up to this long are joined back from their pieces
+
+
+def _linked(a, b):
+    """b carries straight on from a, mid-sentence."""
+    return b["start"] - a["end"] < 0.3 and a["text"].strip()[-1:] not in ".!?"
+
+
+def chains(clips):
+    """Runs of pieces of the same long sentence (two or more), from one recording in order."""
+    out, cur = [], []
+    for c in clips:
+        if cur and _linked(cur[-1], c):
+            cur.append(c)
+        else:
+            if len(cur) > 1:
+                out.append(cur)
+            cur = [c]
+    if len(cur) > 1:
+        out.append(cur)
+    return out
+
+
 def recut(robot="case", sources=None, progress=print):
     """Cut the kept clips again from the original recordings, with endings that let the last
     sound finish (the first cut often chopped it). Same start, same words, same file names.
@@ -208,7 +231,24 @@ def recut(robot="case", sources=None, progress=print):
             a = audio[int(sound_start(audio, c["start"], prev) * RATE): int(sound_end(audio, c["end"], nxt) * RATE)]
             write_wav(os.path.join(p["clips"], c["clip"]), even_loudness(a))
             n += 1
-        progress(f"  {src}: {len(clips)} clips re-cut")
+        # the pieces of one long sentence, joined back into the whole sentence when it isn't too long
+        joined = [j for j in data.get("joined", []) if j["source"] != src]
+        pos = {c["clip"]: i for i, c in enumerate(clips)}
+        for ch in chains(clips):
+            first, last = ch[0], ch[-1]
+            if last["end"] - first["start"] > MAX_JOIN_S or last["text"].strip()[-1:] not in ".!?,":
+                continue
+            i, k = pos[first["clip"]], pos[last["clip"]]
+            prev = clips[i - 1]["end"] if i else None
+            nxt = clips[k + 1]["start"] if k + 1 < len(clips) else None
+            a = audio[int(sound_start(audio, first["start"], prev) * RATE): int(sound_end(audio, last["end"], nxt) * RATE)]
+            name = os.path.splitext(first["clip"])[0] + "_whole.wav"
+            write_wav(os.path.join(p["clips"], name), even_loudness(a))
+            joined.append({"clip": name, "source": src, "start": first["start"], "end": last["end"],
+                           "text": " ".join(c["text"].strip() for c in ch), "members": [c["clip"] for c in ch]})
+        data["joined"] = joined
+        progress(f"  {src}: {len(clips)} clips re-cut, {sum(j['source'] == src for j in joined)} long sentences joined")
+    save(data, robot)
     return n
 
 
@@ -451,6 +491,11 @@ def export(robot="case"):
             shutil.copy2(os.path.join(p["clips"], c["clip"]), os.path.join(wavs, c["clip"]))
             lines.append(f"{os.path.splitext(c['clip'])[0]}|{c['text'].replace('|', ' ')}")
             secs += c["end"] - c["start"]
+    for j in data.get("joined", []):                  # whole long sentences, rebuilt from their pieces
+        if (not only or j["source"] in only) and os.path.isfile(os.path.join(p["clips"], j["clip"])):
+            shutil.copy2(os.path.join(p["clips"], j["clip"]), os.path.join(wavs, j["clip"]))
+            lines.append(f"{os.path.splitext(j['clip'])[0]}|{j['text'].replace('|', ' ')}")
+            secs += j["end"] - j["start"]
     for c in data["clips"]:
         c["done"] = True                  # reviewed and exported (or left out): off the review list
     save(data, robot)

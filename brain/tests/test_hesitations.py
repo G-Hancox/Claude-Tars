@@ -98,3 +98,14 @@ class SoundStartTests(unittest.TestCase):
               {"clip": "c", "start": 10.1, "end": 14, "text": "on and on."},
               {"clip": "d", "start": 15, "end": 18, "text": "Done."}]
         self.assertEqual(vp.mid_sentence(cs), {"b", "c"})
+
+
+class ChainTests(unittest.TestCase):
+    def test_pieces_of_one_sentence_join(self):
+        import tars_voice_prep as vp
+        cs = [{"clip": "a", "start": 0, "end": 5, "text": "Whole."},
+              {"clip": "b", "start": 6, "end": 10, "text": "A long thought that"},
+              {"clip": "c", "start": 10.1, "end": 13, "text": "goes on and"},
+              {"clip": "d", "start": 13.1, "end": 15, "text": "on."},
+              {"clip": "e", "start": 16, "end": 18, "text": "Done."}]
+        self.assertEqual([[c["clip"] for c in ch] for ch in vp.chains(cs)], [["b", "c", "d"]])
