@@ -12,9 +12,9 @@ SRC="$WINHOME/.claude_$ROBOT/voice-training/dataset"
 [ -d "$PIPER/.venv" ] || { echo "Voice training isn't set up yet: tray -> Voice training -> Set up (one time)."; exit 1; }
 echo "== Copying $(wc -l < "$SRC/metadata.csv") clips into WSL (faster to train from) =="
 mkdir -p "$RUN/data" "$RUN/cache"
-OLD=$(cat "$RUN/data/metadata.csv" 2>/dev/null | md5sum; find "$RUN/data/wavs" -type f -printf '%s\n' 2>/dev/null | md5sum)
+OLD=$( { cat "$RUN/data/metadata.csv" 2>/dev/null; find "$RUN/data/wavs" -type f -printf '%s\n' 2>/dev/null; } | md5sum || true)
 rsync -a --delete --checksum "$SRC/" "$RUN/data/" 2>/dev/null || { rm -rf "$RUN/data"; cp -r "$SRC" "$RUN/data"; }
-NEW=$(cat "$RUN/data/metadata.csv" | md5sum; find "$RUN/data/wavs" -type f -printf '%s\n' | md5sum)
+NEW=$( { cat "$RUN/data/metadata.csv" 2>/dev/null; find "$RUN/data/wavs" -type f -printf '%s\n' 2>/dev/null; } | md5sum || true)
 # The trainer caches each clip by name: re-cut clips keep their names, so start the cache over.
 [ "$OLD" = "$NEW" ] || { rm -rf "$RUN/cache"; mkdir -p "$RUN/cache"; echo "== Clips changed: cache cleared =="; }
 cp "$ROOT/base/config.json" "$RUN/config.json"

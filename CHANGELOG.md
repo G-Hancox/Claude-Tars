@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.67.4 (2026-12-24)
+- **Fix: training stopped right after copying the clips** on a fresh run: the clip-change check from 0.67.2 failed when the run folder was new, and the script quits on any failure. It now carries on.
+
 ## 0.67.3 (2026-12-24)
 - **Clip starts too:** Whisper also marks the start of speech late, so clips began after the first sound. Clips now start back at real quiet (up to 0.5 s earlier, never into the clip before), as the endings already do.
 - **No mid-sentence pieces in training:** a long stretch of talk split at a word leaves clips that start or end while he's still speaking. Export now leaves those out, so the voice only learns whole sentences with natural starts and stops (TARS: 56 clips, 6.5 minutes from the two bold interviews).
