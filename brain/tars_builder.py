@@ -8,7 +8,7 @@ network, so this is a mailbox in .claude_tars/builder/:
                      minutes"). Endurance opens the door, pops a tray notice saying so, and
                      shows a countdown with a Close button. Claude only writes this when G has
                      said so in their chat; that rule is in Claude's own instructions, not here.
-  inbox/<id>.json    one command from Claude: status, chat, settings, send, set.
+  inbox/<id>.json    one command from Claude: status, chat, settings, send (robot "both" = the group chat), set.
   outbox/<id>.json   the answer, written by Endurance.
   log.txt            everything Claude did (shown in Endurance under Builder access).
 
@@ -251,23 +251,28 @@ def make_runner(local_json=None, load_settings=None, save_settings=None, clock=t
             app = {k: v for k, v in load_settings().items() if k in APP_SETTINGS}
             return {"ok": True, "robot": key, "robot_state": st, "endurance": app}
         if c == "send":
-            key = robot_key(cmd)
+            group = str(cmd.get("robot") or "").lower() in ("both", "group")
+            key = "tars" if group else robot_key(cmd)
             text = " ".join(str(cmd.get("text") or "").split())[:900]
             if not text:
                 raise ValueError("nothing to send")
             before = len(chat_lines(key, n=100000))
-            local_json(port(key), "/api/send", timeout=20, body={"text": PREFIX + text, "to": key})
-            name = tars_robot.ROBOTS[key]["name"]
+            local_json(port(key), "/api/send", timeout=20,
+                       body={"text": PREFIX + text, "to": "both" if group else key})
+            names = ([r["name"] for k, r in tars_robot.ROBOTS.items() if tars_chat_app.serving(port(k))]
+                     if group else [tars_robot.ROBOTS[key]["name"]])
             deadline = clock() + float(cmd.get("wait_s") or REPLY_WAIT_S)
             new = []
             while clock() < deadline:
                 new = chat_lines(key, n=100000)[before:]
-                if any(answered(ln, name) for ln in new):
+                if all(any(answered(ln, n) for ln in new) for n in names):
                     nap(2.0)                       # let the rest of his answer land
                     new = chat_lines(key, n=100000)[before:]
                     break
                 nap(1.0)
-            return {"ok": True, "robot": key, "new_lines": new}
+            if group:                              # CASE's side of the group chat too
+                new = sorted(set(new) | set(chat_lines("case", n=40)[-len(new) - 5:]))
+            return {"ok": True, "robot": "both" if group else key, "new_lines": new}
         if c == "set":
             key = str(cmd.get("key") or "")
             if key not in APP_SETTINGS:

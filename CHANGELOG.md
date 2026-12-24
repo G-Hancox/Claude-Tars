@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.59.1 (2026-12-24)
+- **Builder access:** Claude can talk in the group chat with both robots, not just one at a time.
+
 ## 0.59.0 (2026-12-24)
 - **Builder access:** a new Builder card in Endurance lets Claude (the one in G's claude.ai chat) in for 15 min to 2 hours: he can read both chats and settings, message TARS or CASE (marked as from him, not G), and change a few Endurance settings. G can also open it from the claude.ai chat, and a tray notice says so. Shut after every restart and update, shuts itself when time's up, Close now any time, and everything he does is logged on the card.
 
