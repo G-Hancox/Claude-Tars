@@ -202,14 +202,18 @@ input:focus{border-color:var(--amber)}
   <div class="frame span3" id="legs" data-page="legs"><div class="label">Leg calibration <span id="lstate"></span></div>
     <div class="lhead"><span>Move a servo with its slider, ±10 or a typed number (Enter); press ◀ here in a column to use where it is now, or type the number in. Changed boxes go orange; Save writes them to his Pi.
       <small style="display:block;color:var(--dim);font-size:11px;margin-top:6px;line-height:1.5">
-      1. <b>Ends on the stand</b>, legs hanging free, one servo at a time. Stop the moment it binds or strains, then <b>back off about 10</b> and set that: a servo held against a stop overheats and strips. Height needs fully up <i>and</i> fully down.<br>
+      1. <b>Ends on the stand</b>, legs hanging free, one servo at a time. Stop the moment it binds or strains, then press ◀ here: it <b>backs off 10</b> for you (tick box below), since a servo held against a stop overheats and strips. Height needs fully up <i>and</i> fully down.<br>
       2. <b>Neutral on the floor</b>: stand him on a flat floor, tick Hold the legs, press Go to neutral, and nudge the two heights until he stands level. Neutral is where every move starts and ends.<br>
       3. Left and right numbers run opposite ways (mirrored servos). That's right; don't make them match.<br>
-      4. Press Release when you're done. First test: one Step forward, standing close.</small></span>
+      4. Save, then test with the buttons at the bottom: Stand, then one step, standing close. Release when you're done.</small></span>
       <span class="seg"><button data-lr="tars" class="on">TARS</button><button data-lr="case" class="c">CASE</button></span></div>
     <div class="ltable" id="ltable"></div>
-    <div class="lhold"><input type="checkbox" id="lhold"><span onclick="$('lhold').click()">Hold the legs after each move <small>(off: they go limp between moves; on: they stay at standing)</small></span></div>
-    <div class="btns" style="grid-template-columns:repeat(3,1fr);margin-top:10px">
+    <div class="lhold"><input type="checkbox" id="lmargin" checked><span onclick="$('lmargin').click()">◀ here on an end backs off 10 toward neutral <small>(so the servo never sits against its stop)</small></span></div>
+    <div class="lhold" style="margin-top:4px"><input type="checkbox" id="lhold"><span onclick="$('lhold').click()">Hold the legs after each move <small>(off: they go limp between moves; on: they stay at standing)</small></span></div>
+    <div class="btns" style="grid-template-columns:auto repeat(4,1fr);margin-top:10px;align-items:center">
+      <span style="font-size:10px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase">Test after saving</span>
+      <button data-ltest="stand">Stand</button><button data-ltest="step_forward">One step forward</button><button data-ltest="step_backward">One step back</button><button id="lstop" class="warn">Stop</button></div>
+    <div class="btns" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
       <button id="lpreset">Go to neutral (all four)</button><button id="lrelease" class="warn">Release (limp)</button><button id="lsave" class="hot">Save to his Pi</button></div></div>
   <div class="frame span3" id="people" data-page="people"><div class="label">People <span id="pcount"></span></div>
     <div id="plist"></div>
@@ -396,7 +400,8 @@ function drawLegs(){const J=(LG&&LG.joints)||{},N=(LG&&LG.names)||{};lstat();$("
       inp.title=title+" for "+lab+": saved "+saved;
       inp.onchange=()=>{const v=Math.round(+inp.value);if(isNaN(v)||v<0||v>600){inp.value=nv!=null?nv:saved;return}
         if(v===saved)delete lpending[key];else lpending[key]=v;drawLegs()};
-      const here=el("button",null,"◀ here");here.title="Use where this servo is now";here.onclick=()=>{inp.value=d.now;inp.onchange()};
+      const here=el("button",null,"◀ here");here.title="Use where this servo is now"+(i<2?" (backed off 10 toward neutral if ticked below)":"");
+      here.onclick=()=>{let v=d.now;if(i<2&&$("lmargin").checked){const n=lpending[nm[2]]!=null?lpending[nm[2]]:d.preset;v+=v>n?-10:v<n?10:0}inp.value=v;inp.onchange()};
       const go=el("button",null,"go");go.title="Move the servo to this value";go.onclick=()=>moveTo(j,+inp.value);
       const bs=el("div");bs.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:4px";bs.append(here,go);
       c.append(inp,bs);t.append(c)})})}
@@ -405,6 +410,10 @@ document.querySelectorAll("[data-lr]").forEach(b=>b.onclick=()=>{lr=b.dataset.lr
 $("lpreset").onclick=()=>legs("legs_preset");
 $("lhold").onchange=()=>legs("legs_save",{save:{},hold_after_move:$("lhold").checked});
 $("lrelease").onclick=()=>legs("legs_release");
+document.querySelectorAll("[data-ltest]").forEach(b=>b.onclick=async()=>{if(Object.keys(lpending).length&&!(await ask("You have unsaved changes; the test uses what's saved on his Pi. Test anyway?")))return;
+  if(b.dataset.ltest!=="stand"&&!(await ask("Put him on a flat floor, clear of edges, and stay close. Go?")))return;
+  legs("legs_test",{move:b.dataset.ltest})});
+$("lstop").onclick=()=>legs("legs_stop");
 $("lsave").onclick=async()=>{if(!Object.keys(lpending).length){toast("Nothing changed yet: type a number in a box, or move a servo and press ◀ here",true);return}
   if(!(await ask("Save these to his Pi?\n\n"+Object.entries(lpending).map(([k,v])=>k+" = "+v).join("\n")+"\n\nHis walking uses them straight away.")))return;
   await legs("legs_save",{save:lpending});lpending={};drawLegs()};

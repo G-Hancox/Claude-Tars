@@ -317,6 +317,17 @@ def do(state, body):
                                                   lambda: tars_pc_voice.try_mood(robot, mood, speed, text), robot),
                          daemon=True).start()
         state.message = "making it..."
+    elif a in ("legs_test", "legs_stop"):
+        key = body.get("robot") or "tars"
+        if key not in tars_robot.ROBOTS:
+            return {"ok": False, "message": "no such robot"}
+        move = body.get("move") if body.get("move") in ("stand", "step_forward", "step_backward") else "stand"
+        try:
+            b = state.body(key)
+            b.stop() if a == "legs_stop" else b.start_move(move)
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "message": f"{tars_robot.ROBOTS[key]['name']}'s body: {e}"}
+        return {"ok": True, "message": "stopped" if a == "legs_stop" else move.replace("_", " ") + "…"}
     elif a in ("legs_get", "legs_hold", "legs_preset", "legs_release", "legs_save"):
         key = body.get("robot") or "tars"
         if key not in tars_robot.ROBOTS:

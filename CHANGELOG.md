@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.64.2 (2026-12-24)
+- **Leg calibration, test and margin:** ◀ here on an end backs off 10 toward neutral by itself (a tick box, on by default), so no servo is set against its stop. New test buttons on the same page: Stand, One step forward, One step back and Stop.
+
 ## 0.64.1 (2026-12-24)
 - **Leg calibration tips on the page:** set the ends on the stand and back off about 10 from where it binds; set neutral with him standing on the floor; left and right numbers run opposite ways; release when done.
 
