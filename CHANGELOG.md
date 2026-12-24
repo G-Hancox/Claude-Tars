@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.62.0 (2026-12-24)
+- **Voice training gets the graphics card:** while a voice is training, his own mind steps off the card (like gaming mode) and Claude answers, instead of the two fighting over it until his mind times out and training crawls. His mind comes back on its own a couple of minutes after training stops.
+
 ## 0.61.1 (2026-12-24)
 - **Leg calibration fix:** after moving a slider, the end buttons stopped recording (the page lost the setting names), so Save always said nothing had changed. The page now keeps them, and the Pi sends them with every answer. Save's message also says what to do when nothing's set yet.
 

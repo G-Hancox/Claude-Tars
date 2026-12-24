@@ -50,3 +50,20 @@ class CaseHumorTests(unittest.TestCase):
         finally:
             tars_robot.KEY = real
         self.assertIsNotNone(tars_settings.humor_up_joke(40, 100))     # TARS still does
+
+
+class TrainingYieldsTests(unittest.TestCase):
+    def test_mind_steps_off_card_while_training(self):
+        import os, tempfile, time
+        from unittest import mock
+        import tars_gaming, tars_robot
+        home = tempfile.mkdtemp()
+        os.makedirs(os.path.join(home, "voice-training"))
+        log = os.path.join(home, "voice-training", "train.log")
+        open(log, "w").write("Epoch 1")
+        with mock.patch.object(tars_robot, "folder_of", lambda k: home), \
+             mock.patch.object(tars_gaming, "_unload_model", lambda: True):
+            tars_gaming._was_training = False
+            self.assertIsNotNone(tars_gaming.training_now())
+            os.utime(log, (time.time() - 600, time.time() - 600))
+            self.assertIsNone(tars_gaming.training_now())

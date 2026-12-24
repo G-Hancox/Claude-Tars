@@ -111,14 +111,15 @@ def settings(ignore_gaming=False):
     on = s.get("local_brain", True) is not False
     if os.environ.get("TARS_LOCAL_BRAIN") in ("0", "1"):     # tests (and G, for a quick switch)
         on = os.environ["TARS_LOCAL_BRAIN"] == "1"
-    gaming = False
+    gaming = training = False
     if not ignore_gaming:
         try:
             import tars_gaming
             gaming = tars_gaming.is_on()
+            training = bool(tars_gaming.training_now())      # voice training has the card
         except Exception:  # noqa: BLE001
             pass
-    return {"on": on and not gaming, "gaming": gaming,
+    return {"on": on and not gaming and not training, "gaming": gaming, "training": training,
             "model": (s.get("local_model") or "").strip() or DEFAULT_MODEL}
 
 

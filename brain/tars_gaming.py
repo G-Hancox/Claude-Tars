@@ -55,3 +55,31 @@ def set_on(on):
         _unload_model()
         return ON_LINE
     return OFF_LINE
+
+
+# Voice training (Piper, in WSL) needs the graphics card too, and his own mind and the trainer
+# can't share it: both slow to a crawl and his mind times out. So while a training run is going
+# (its log is still being written), his mind steps off the card the same way as in gaming mode,
+# and comes back on its own a couple of minutes after training finishes.
+TRAINING_FRESH_S = 120
+_was_training = False
+
+
+def training_now(now=None):
+    """The robot whose voice is training right now, or None."""
+    global _was_training
+    import time
+    now = now or time.time()
+    who = None
+    for key in tars_robot.ROBOTS:
+        log = os.path.join(tars_robot.folder_of(key), "voice-training", "train.log")
+        try:
+            if now - os.path.getmtime(log) < TRAINING_FRESH_S:
+                who = key
+                break
+        except OSError:
+            pass
+    if who and not _was_training:
+        _unload_model()                 # make room for the trainer at once
+    _was_training = bool(who)
+    return who
