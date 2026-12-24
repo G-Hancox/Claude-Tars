@@ -260,7 +260,7 @@ class PiperVoiceEngine:
         self._hes_turn[kind] = i + 1
         audio = wav_at(clips[i % len(clips)], self.sample_rate)
         if self.drive:
-            audio = speaker_sound(audio, self.drive)
+            audio = self._driven(audio)
         if self.reverb:
             audio = add_reverb(audio, self.reverb, self.reverb_room)
         return audio
@@ -399,7 +399,14 @@ class PiperVoiceEngine:
             else:  # piper-tts 1.2
                 self._voice.synthesize(text, w, speaker_id=sid, length_scale=self._length(),
                                        noise_scale=self.noise_scale, noise_w=self.noise_w)
-        return speaker_sound(buf.getvalue(), self.drive) if self.drive else buf.getvalue()
+        return self._driven(buf.getvalue()) if self.drive else buf.getvalue()
+
+    def _driven(self, audio):
+        """The speaker grit: TARS-AI's hard clip at 16 kHz, or (the trained voice) the warm
+        kind at the voice's own rate, which keeps the ends of words."""
+        if getattr(self, "drive_style", "hard") == "soft":
+            return speaker_sound(audio, self.drive, rate=None, soft=True)
+        return speaker_sound(audio, self.drive)
 
 
 def add_reverb(wav_bytes, amount=0.15, room=0.35):
@@ -439,19 +446,24 @@ def add_reverb(wav_bytes, amount=0.15, room=0.35):
     return buf.getvalue()
 
 
-def speaker_sound(wav_bytes, drive=1.5, rate=16000):
+def speaker_sound(wav_bytes, drive=1.5, rate=16000, soft=False):
     """The TARS-AI playback sound: down to 16 kHz, peak to full, then `drive` x louder and
     clipped, which gives the gritty little-speaker edge."""
     import numpy as np
     with wave.open(io.BytesIO(wav_bytes)) as w:
         sr = w.getframerate()
         a = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32) / 32768.0
-    if len(a) and sr != rate:
+    if len(a) and rate and sr != rate:
         n = int(len(a) * rate / sr)
         a = np.interp(np.linspace(0, len(a) - 1, n), np.arange(len(a)), a).astype(np.float32)
         sr = rate
     peak = float(np.max(np.abs(a))) if len(a) else 0.0
-    if peak > 0:
+    if peak > 0 and soft:
+        # Warm overdrive: a smooth curve instead of a flat cut. Loud vowels thicken and grit
+        # up, but the quiet ends of words (the "t" in "that", a trailing "s") come through
+        # instead of being chopped off with the peaks.
+        a = np.tanh(a / peak * drive) / np.tanh(max(drive, 1e-3)) * 0.97
+    elif peak > 0:
         a = np.clip(a / peak * drive, -1.0, 1.0)
     out = io.BytesIO()
     with wave.open(out, "wb") as w:
@@ -471,7 +483,7 @@ def clean_tune(values):
     """Only known settings, inside their limits ({"drive": 9} -> {"drive": 4.0})."""
     out = {}
     for k, x in (values or {}).items():
-        if k == "split_commas":
+        if k in ("split_commas", "hard_clip"):
             out[k] = bool(x)
         elif k in TUNE_LIMITS:
             try:
@@ -500,10 +512,12 @@ def trained_engine(model, cfg, **change):
     v["reverb"] = cfg.voice_reverb
     v.update(tuned(model))
     v.update({k: x for k, x in clean_tune(change).items() if x is not None})
-    return PiperVoiceEngine(model, None, v["pace"], v["steadiness"], False, v["pause"],
-                            cfg.voice_respell, v["drive"], v["split_commas"], None,
-                            v["reverb"], cfg.voice_reverb_room,
-                            hesitations=os.path.join(os.path.dirname(os.path.expanduser(model)), HES_DIR))
+    eng = PiperVoiceEngine(model, None, v["pace"], v["steadiness"], False, v["pause"],
+                           cfg.voice_respell, v["drive"], v["split_commas"], None,
+                           v["reverb"], cfg.voice_reverb_room,
+                           hesitations=os.path.join(os.path.dirname(os.path.expanduser(model)), HES_DIR))
+    eng.drive_style = "hard" if v.get("hard_clip") else "soft"
+    return eng
 
 
 TRAINED_VOICE = "TARS-trained.onnx"     # a voice trained on the PC (voice training), sent over

@@ -1762,3 +1762,20 @@ class TuneFileTests(unittest.TestCase):
             audio.PiperVoiceEngine = real
         self.assertEqual(seen["a"][2], 0.9)      # what's being tried wins
         self.assertEqual(seen["a"][7], 4.0)      # the saved overdrive, capped
+
+
+class SoftDriveTests(unittest.TestCase):
+    def test_soft_drive_keeps_quiet_ends_and_rate(self):
+        import numpy as np
+        from tars.audio import speaker_sound
+        a = np.concatenate([np.sin(np.arange(4000) / 3) * 0.9, np.sin(np.arange(4000) / 3) * 0.05])
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050)
+            w.writeframes((a * 32767).astype("<i2").tobytes())
+        out = speaker_sound(buf.getvalue(), 2.5, rate=None, soft=True)
+        with wave.open(io.BytesIO(out)) as w:
+            self.assertEqual(w.getframerate(), 22050)              # not cut down to 16 kHz
+            b = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2") / 32767
+        self.assertLess(np.max(np.abs(b)), 0.98)                   # no flat-topped clip
+        self.assertGreater(np.max(np.abs(b[4000:])), 0.1)          # the quiet tail is still there
