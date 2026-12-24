@@ -1794,3 +1794,24 @@ class SpeedOnPaceTests(unittest.TestCase):
         e.speed_on_pace = True
         e.wav("Hey.", "joy")
         self.assertEqual(seen, [round(100 / 120, 3), round(1.2 * 100 / 120, 3)])
+
+
+class ToneTests(unittest.TestCase):
+    def test_bass_up_tin_down_same_length(self):
+        import io, wave
+        import numpy as np
+        from tars import audio
+        sr = 22050
+        t = np.arange(sr) / sr
+        x = (0.2 * np.sin(2 * np.pi * 120 * t) + 0.2 * np.sin(2 * np.pi * 1700 * t)).astype(np.float32)
+        b = io.BytesIO()
+        with wave.open(b, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+            w.writeframes((x * 32767).astype("<i2").tobytes())
+        self.assertEqual(audio.tone(b.getvalue()), b.getvalue())
+        with wave.open(io.BytesIO(audio.tone(b.getvalue(), bass=6, tin=6))) as w:
+            y = np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768
+        self.assertEqual(len(y), len(x))
+        F, f = np.abs(np.fft.rfft(y)), np.fft.rfftfreq(len(y), 1 / sr)
+        self.assertGreater(F[np.argmin(abs(f - 120))] / F[np.argmin(abs(f - 1700))], 2.5)
+        self.assertEqual(audio.clean_tune({"bass": 40, "tin": -3}), {"bass": 12.0, "tin": 0.0})

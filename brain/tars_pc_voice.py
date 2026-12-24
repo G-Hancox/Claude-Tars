@@ -400,7 +400,7 @@ def make_engine(path, kind, robot=None, tune=None):
                             hesitations=sounds)
 
 
-TUNE_KEYS = ("pace", "steadiness", "pause", "drive", "reverb", "split_commas", "hard_clip")
+TUNE_KEYS = ("pace", "steadiness", "pause", "drive", "reverb", "bass", "tin", "split_commas", "hard_clip")
 
 
 def tune_now(robot="tars"):
@@ -411,6 +411,7 @@ def tune_now(robot="tars"):
     eng = make_engine(path, kind, robot)
     return {"pace": eng.length_scale, "steadiness": round(max(0.0, (1 - eng.noise_w / 0.8) / 0.85), 2),
             "pause": eng.sentence_pause, "drive": eng.drive, "reverb": eng.reverb,
+            "bass": getattr(eng, "bass", 0.0), "tin": getattr(eng, "tin", 0.0),
             "split_commas": eng.split_commas, "hard_clip": getattr(eng, "drive_style", "soft") == "hard"}
 
 

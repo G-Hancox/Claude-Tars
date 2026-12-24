@@ -243,6 +243,8 @@ class PiperVoiceEngine:
             cache[key] = cache.pop(key)          # most recently used goes to the end
             return cache[key]
         audio = self._wav_uncached(text, emotion)
+        if getattr(self, "bass", 0) or getattr(self, "tin", 0):
+            audio = tone(audio, self.bass, self.tin)
         if self.reverb:
             audio = add_reverb(audio, self.reverb, self.reverb_room)
         if len(text) <= self.CACHE_MAX_CHARS:
@@ -263,6 +265,8 @@ class PiperVoiceEngine:
         i = self._hes_turn.get(kind, 0)
         self._hes_turn[kind] = i + 1
         audio = wav_at(clips[i % len(clips)], self.sample_rate)
+        if getattr(self, "bass", 0) or getattr(self, "tin", 0):
+            audio = tone(audio, self.bass, self.tin)
         if self.drive:
             audio = self._driven(audio)
         if self.reverb:
@@ -413,6 +417,41 @@ class PiperVoiceEngine:
         return speaker_sound(audio, self.drive)
 
 
+def tone(wav_bytes, bass=0.0, tin=0.0):
+    """Fuller, less tinny: `bass` dB more below ~180 Hz (a smooth shelf), and `tin` dB less of
+    the boxy, phone-like band around 1-3 kHz. Done in one pass in the frequency domain, so it
+    adds no delay and cuts nothing off. 0 and 0 = untouched."""
+    import numpy as np
+    if not bass and not tin:
+        return wav_bytes
+    with wave.open(io.BytesIO(wav_bytes)) as w:
+        sr = w.getframerate()
+        a = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32) / 32768.0
+    if not len(a):
+        return wav_bytes
+    pad = int(sr * 0.05)
+    x = np.concatenate([np.zeros(pad, np.float32), a, np.zeros(pad, np.float32)])
+    size = 1 << int(np.ceil(np.log2(len(x))))
+    f = np.fft.rfftfreq(size, 1 / sr)
+    gain_db = bass / (1 + (f / 180.0) ** 2)                          # shelf: full below 180 Hz
+    gain_db -= tin * np.exp(-0.5 * (np.log2(np.maximum(f, 1) / 1700.0) / 0.6) ** 2)   # bump at 1.7 kHz
+    gain_db[f < 50] = np.minimum(gain_db[f < 50], 0)                 # no rumble boost
+    y = np.fft.irfft(np.fft.rfft(x, size) * 10 ** (gain_db / 20), size)[pad:pad + len(a)]
+    rms_in, rms_out = np.sqrt(np.mean(a ** 2)), np.sqrt(np.mean(y ** 2))
+    if rms_out > 0:
+        y *= rms_in / rms_out                                        # same loudness as before
+    peak = float(np.max(np.abs(y)))
+    if peak > 0.98:
+        y *= 0.98 / peak
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes((y * 32767).astype("<i2").tobytes())
+    return out.getvalue()
+
+
 def add_reverb(wav_bytes, amount=0.15, room=0.35):
     """A little room around the voice: a few early echoes and a short fading tail, as if he's
     talking inside his own metal body. amount 0-1 is how much of it you hear; room is how long
@@ -480,7 +519,7 @@ def speaker_sound(wav_bytes, drive=1.5, rate=16000, soft=False):
 
 TUNE_FILE = "trained-voice.json"     # settings tuned by ear on the PC, sent with the voice
 TUNE_LIMITS = {"pace": (0.5, 2.0), "steadiness": (0.0, 1.0), "pause": (0.0, 2.0),
-               "drive": (0.0, 4.0), "reverb": (0.0, 1.0)}
+               "drive": (0.0, 4.0), "reverb": (0.0, 1.0), "bass": (0.0, 12.0), "tin": (0.0, 9.0)}
 
 
 def clean_tune(values):
@@ -510,7 +549,8 @@ def tuned(model):
 def trained_engine(model, cfg, **change):
     """The trained voice with its own settings (cfg.voice_trained_*, then anything tuned by
     ear in trained-voice.json beside it), on the body and on the PC alike. `change` overrides
-    any of them by its short name (pace, steadiness, pause, split_commas, drive, reverb)."""
+    any of them by its short name (pace, steadiness, pause, split_commas, drive, reverb,
+    bass, tin)."""
     v = {k: getattr(cfg, "voice_trained_" + k) for k in
          ("pace", "steadiness", "pause", "split_commas", "drive")}
     v["reverb"] = cfg.voice_reverb
@@ -520,6 +560,7 @@ def trained_engine(model, cfg, **change):
                            cfg.voice_respell, v["drive"], v["split_commas"], None,
                            v["reverb"], cfg.voice_reverb_room,
                            hesitations=os.path.join(os.path.dirname(os.path.expanduser(model)), HES_DIR))
+    eng.bass, eng.tin = v.get("bass", 0.0), v.get("tin", 0.0)
     eng.drive_style = "hard" if v.get("hard_clip") else "soft"
     eng.speed_on_pace = True
     return eng

@@ -155,6 +155,8 @@ input:focus{border-color:var(--amber)}
         <label>Flow <small>steadier →</small><input type="range" id="t_steadiness" min="0" max="1" step="0.05"><b id="v_steadiness">—</b></label>
         <label>Gap between sentences<input type="range" id="t_pause" min="0" max="1.5" step="0.05"><b id="v_pause">—</b></label>
         <label>Room<input type="range" id="t_reverb" min="0" max="0.5" step="0.01"><b id="v_reverb">—</b></label>
+        <label>Bass <small>bolder →</small><input type="range" id="t_bass" min="0" max="12" step="0.5"><b id="v_bass">—</b></label>
+        <label>Less tin <small>less phone-like →</small><input type="range" id="t_tin" min="0" max="9" step="0.5"><b id="v_tin">—</b></label>
         <label class="chk"><input type="checkbox" id="t_split_commas"> Little breaks at commas</label>
         <label class="chk" title="Off: a warm overdrive that keeps the ends of words. On: TARS-AI's flat clip at 16 kHz, harsher"><input type="checkbox" id="t_hard_clip"> Hard clip (TARS-AI style)</label>
       </div>
@@ -204,7 +206,7 @@ const VOICE_ACTS=new Set(["voice_hear","voice_hear_sounds","voice_sounds","tune_
 document.querySelectorAll("button[data-a]").forEach(b=>b.onclick=async()=>{
   if(b.dataset.ask&&!(await ask(b.dataset.ask.replace(/\\n/g,"\n"))))return;
   act({action:b.dataset.a,robot:b.hasAttribute("data-vr")?vr:b.dataset.r,which:b.dataset.which})});
-const TK=["drive","pace","steadiness","pause","reverb"];
+const TK=["drive","pace","steadiness","pause","reverb","bass","tin"];
 function tune(){const t={};TK.forEach(k=>t[k]=+$("t_"+k).value);t.split_commas=$("t_split_commas").checked;t.hard_clip=$("t_hard_clip").checked;return t}
 function showTune(t){TK.forEach(k=>{if(t[k]!=null)$("t_"+k).value=t[k];$("v_"+k).textContent=(+$("t_"+k).value).toFixed(2)});
   if(t.split_commas!=null)$("t_split_commas").checked=!!t.split_commas;if(t.hard_clip!=null)$("t_hard_clip").checked=!!t.hard_clip}

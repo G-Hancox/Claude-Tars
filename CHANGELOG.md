@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.60.0 (2026-12-24)
+- **Bass and Less tin in the voice tuner:** two new sliders for the trained voices. Bass adds up to 12 dB below about 180 Hz for a bolder, fuller voice; Less tin takes up to 9 dB out of the boxy, phone-like band around 1.7 kHz. Loudness stays the same and nothing is cut off. Saved with the rest of the tune, used on the PC and sent to the body with "Use trained on body". Works for TARS and CASE.
+
 ## 0.59.6 (2026-12-24)
 - **Robot chats don't stall:** once one robot is talking with the other in the group chat, every reply goes back to him, named or not (before, a reply only went across if it named him or asked a question, so conversations stopped as soon as one of them answered without saying the other's name). They still stop when one replies NOTHING, when G presses Interrupt, or at the cap on Claude's turns.
 
