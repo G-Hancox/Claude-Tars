@@ -452,6 +452,15 @@ def tone(wav_bytes, bass=0.0, tin=0.0):
     return out.getvalue()
 
 
+def wav_seconds(wav_bytes):
+    """How long a WAV plays, in seconds (0 if it can't be read)."""
+    try:
+        with wave.open(io.BytesIO(wav_bytes)) as w:
+            return w.getnframes() / float(w.getframerate() or 1)
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
 def add_reverb(wav_bytes, amount=0.15, room=0.35):
     """A little room around the voice: a few early echoes and a short fading tail, as if he's
     talking inside his own metal body. amount 0-1 is how much of it you hear; room is how long
@@ -613,6 +622,7 @@ class Speaker:
         self._speaking = False
         self.now_saying = None
         self.last_said = None   # (count, text): lets the screen catch even very short speech
+        self.speech_timing = None   # (started, seconds) of the line playing now
         self._said_count = 0
         self._last_error = None
         self._closed = False
@@ -689,6 +699,7 @@ class Speaker:
             finally:
                 self._speaking = False
                 self.now_saying = None
+                self.speech_timing = None
 
     def _aplay(self, *extra):
         return ["aplay", "-q", "-D", self._cfg.audio_out_device, *extra, "-"]
@@ -697,7 +708,10 @@ class Speaker:
         if self._piper:
             audio = self._piper.wav(text, emotion, speed)
             level = getattr(self._piper, "level", None)
-            return self._play(apply_gain(audio, level(emotion) if level else 0))
+            audio = apply_gain(audio, level(emotion) if level else 0)
+            self.speech_timing = (time.monotonic(), wav_seconds(audio))   # for the screen's typing
+            return self._play(audio)
+        self.speech_timing = (time.monotonic(), len(without_beats(text)) / 14.0)   # espeak: about 14 chars/s
         return run_pipeline(["espeak-ng", "--stdin", "--stdout"], self._aplay(),
                             without_beats(text).encode())
 

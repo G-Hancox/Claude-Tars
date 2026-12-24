@@ -253,12 +253,16 @@ class Display:
             state, color = "STANDING BY", DIM
         p = self._persona.to_dict() if self._persona else {
             "mode": "tars", "honesty": self._cfg.honesty, "humor": self._cfg.humor}
+        timing = getattr(self._speaker, "speech_timing", None) if (self._speaker and saying) else None
         return {"state": state, "color": color, "caption": caption, "speaking": bool(saying),
-                "listening": listening, "persona": p}
+                "listening": listening, "persona": p, "saying": saying, "timing": timing,
+                "shown": shown[0] if shown else None, "legs": legs}
 
     def render(self, now=None):
         now = self._clock() if now is None else now
         st = self._state(now)
+        if getattr(self._cfg, "display_kind", "fb") == "twin" and (self._fb.width, self._fb.height) == (480, 320):
+            return self._render_twin(now, st)
         W, H = self.width, self.height
         s = min(W / 800, H / 480)
         m = int(24 * s)
@@ -343,3 +347,107 @@ class Display:
             bx = x + i * (bw + gap)
             cy = y + height // 2
             d.rectangle([bx, cy - h // 2, bx + bw, cy + h // 2], fill=FG)
+
+    # ---- the twin 2.4" screens ----------------------------------------------------
+    # Left: his words, typed out at the pace he says them. Right: a running data readout.
+    # Both in one colour (screens_color), like the film's screens.
+
+    def _twin_color(self):
+        c = str(getattr(self._cfg, "screens_color", "#4CD6F0")).lstrip("#")
+        try:
+            return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+        except ValueError:
+            return FG
+
+    def _render_twin(self, now, st):
+        col = self._twin_color()
+        im = Image.new("RGB", (480, 320), (0, 0, 0))
+        left = Image.new("RGB", (240, 320), (0, 0, 0))
+        right = Image.new("RGB", (240, 320), (0, 0, 0))
+        self._twin_words(ImageDraw.Draw(left), now, st, col)
+        self._twin_readout(ImageDraw.Draw(right), now, st, col)
+        im.paste(left, (0, 0))
+        im.paste(right, (240, 0))
+        return im
+
+    def _typed(self, now, st):
+        """(text so far, whole text, still typing) for the left screen."""
+        saying, timing = st.get("saying"), st.get("timing")
+        if saying and timing:
+            started, secs = timing
+            frac = 1.0 if secs <= 0 else max(0.0, min(1.0, (time.monotonic() - started) / secs))
+            n = int(round(len(saying) * frac))
+            # end on a whole word, so letters don't pop in mid-word between frames
+            if n < len(saying):
+                sp = saying.rfind(" ", 0, n + 1)
+                n = sp if sp > 0 and n - sp < 12 else n
+            return saying[:n], saying, n < len(saying)
+        if saying:                                   # his voice is still being made
+            return "", saying, True
+        text = st.get("shown") or st.get("caption")
+        return (text, text, False) if text else ("", "", False)
+
+    def _twin_words(self, d, now, st, col):
+        m = 18
+        if st.get("listening"):
+            dots = "." * (1 + int(now * 3) % 3)
+            d.text((m, m), "LISTENING" + dots, font=_font(16), fill=col)
+            return
+        shown, whole, typing = self._typed(now, st)
+        cursor = "_" if (typing or not whole) and int(now * 2.5) % 2 == 0 else ""
+        if not whole:
+            d.text((m, m), cursor, font=_font(18), fill=col)
+            return
+        width, height = 240 - 2 * m, 320 - 2 * m
+        for size in (20, 18, 16, 14, 13, 12, 11):    # size picked for the whole line, so it never jumps
+            font = _font(size)
+            lines = _wrap(d, whole, font, width)
+            line_h = int(size * 1.3)
+            if len(lines) * line_h <= height:
+                break
+        # wrap what's been said so far the same way the whole line wraps
+        out, left = [], len(shown)
+        for ln in lines:
+            if left <= 0:
+                break
+            out.append(ln[:left])
+            left -= len(ln) + 1
+        if cursor:
+            if out:
+                out[-1] += cursor
+            else:
+                out = [cursor]
+        for i, ln in enumerate(out[: max(1, height // line_h)]):
+            d.text((m, m + i * line_h), ln, font=font, fill=col)
+
+    def _twin_readout(self, d, now, st, col):
+        import random
+        f = _font(11)
+        m, lh = 18, 14
+        name = str(getattr(self._cfg, "screens_name", "TARS"))
+        p, legs = st["persona"], st.get("legs") or {}
+        pos = legs.get("positions") or {}
+        try:
+            from .fan import pi_temp_c
+            temp = pi_temp_c()
+        except Exception:  # noqa: BLE001
+            temp = None
+        state = st["state"].replace("STANDING BY", "STBY")[:14]
+        head = [f"{name}  {state}",
+                f"HON {p.get('honesty', 0):03d}  HUM {p.get('humor', 0):03d}",
+                f"LH {pos.get('left_height', 0):03d} RH {pos.get('right_height', 0):03d}",
+                f"LS {pos.get('left_leg', 0):03d} RS {pos.get('right_leg', 0):03d}",
+                f"CPU {temp:4.1f}C" if temp is not None else "CPU  --.-C",
+                time.strftime("T %H:%M:%S")]
+        for i, ln in enumerate(head):
+            d.text((m, m + i * lh), ln, font=f, fill=col)
+        y0 = m + len(head) * lh + lh // 2          # a blank line, no rule
+        rows = (320 - y0 - m) // lh
+        tick = int(now * 2)                          # the columns step twice a second
+        for r in range(rows):
+            seed = tick - r                          # each line scrolls up as new ones arrive
+            rnd = random.Random(seed * 7919)
+            ln = (f"{(seed * 37) % 1000:03d} {rnd.choice('ABCDEFGHJKLMNPRSTUVWXZ')}{rnd.randint(10, 99)} "
+                  f"{rnd.random():.4f} {rnd.choice(('OK', 'OK', 'OK', 'NOM', '--'))}")
+            d.text((m, y0 + r * lh), ln, font=f, fill=col)
+

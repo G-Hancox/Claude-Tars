@@ -41,4 +41,13 @@ if [ -f "$BOOTCFG" ] && ! grep -q "^$PWMLINE" "$BOOTCFG"; then
   echo "$PWMLINE" >> "$BOOTCFG"
   echo "setup: added the fan's PWM line to $BOOTCFG; it takes effect after a reboot"
 fi
+# The twin 2.4" screens: SPI on, and the two Python libraries they need.
+if [ -f "$BOOTCFG" ] && ! grep -q "^dtparam=spi=on" "$BOOTCFG"; then
+  echo "dtparam=spi=on" >> "$BOOTCFG"
+  echo "setup: turned SPI on in $BOOTCFG for the screens; it takes effect after a reboot"
+fi
+for PKG in python3-spidev python3-gpiozero python3-lgpio; do
+  dpkg -s "$PKG" >/dev/null 2>&1 || { timeout 300 apt-get install -y -q "$PKG" >/dev/null 2>&1 \
+    && echo "setup: installed $PKG"; }
+done
 exit 0

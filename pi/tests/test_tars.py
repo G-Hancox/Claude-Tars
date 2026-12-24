@@ -1854,3 +1854,25 @@ class MoveSpeedTests(unittest.TestCase):
         self.assertEqual(json.load(open(path))["move_time_scale"], 0.5)
         with self.assertRaises(ValueError):
             config_mod.save_legs(path, {"move_time_scale": 0.1})
+
+
+class TwinScreenTests(unittest.TestCase):
+    def test_left_types_at_speaking_pace_right_reads_out(self):
+        import time
+        from tars.display import Display, MockFramebuffer
+        cfg = Config()
+        class Sp: pass
+        sp = Sp()
+        line = "Humor setting, seventy five percent. Confirmed."
+        sp.now_saying, sp.last_said = line, (1, line)
+        sp.speech_timing = (time.monotonic() - 1.0, 4.0)       # a quarter of the way through
+        d = Display(MockFramebuffer(480, 320), cfg, speaker=sp)
+        shown, whole, typing = d._typed(0, d._state(0))
+        self.assertTrue(typing)
+        self.assertTrue(0 < len(shown) < len(line))
+        im = d.render()
+        self.assertEqual(im.size, (480, 320))
+        cols = {px for px in im.getdata() if px != (0, 0, 0)}
+        self.assertTrue(cols)                                  # something drawn, one hue only
+        sp.speech_timing = (time.monotonic() - 10, 4.0)
+        self.assertEqual(d._typed(0, d._state(0))[0], line)

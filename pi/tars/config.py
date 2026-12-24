@@ -135,6 +135,18 @@ class Config:
     display_device: str = "/dev/fb0"
     display_fps: float = 10.0
     display_rotate: int = 0         # 0, 90, 180 or 270 if the picture is turned
+    # Which screen: "twin" = the two 2.4" SPI screens in the twin-screen lid (ILI9341);
+    # "fb" = one screen through the framebuffer (display_device), like the original 5".
+    display_kind: str = "twin"
+    screens_color: str = "#4CD6F0"  # the one colour both twin screens draw in (the film's cyan)
+    screens_name: str = "TARS"      # shown on the readout ("CASE" on CASE's Pi)
+    screens_brightness: int = 100   # backlight, 0-100
+    screens_spi_hz: int = 32000000
+    screens_dc_gpio: int = 25       # pin 22
+    screens_rst_gpio: int = 27      # pin 13
+    screens_madctl: int = 8         # panel orientation byte; 8 = upright portrait, 72 = mirrored
+    screens_invert: bool = False    # set true if the colours come out inverted
+    screens_swap: bool = False      # set true if left and right are the wrong way round
     honesty: int = 90               # shown on the idle screen. 90 percent, as in the film.
     humor: int = 75
 
@@ -280,6 +292,8 @@ def load(path=None):
         raise ValueError("edge_drop_mm 20-500, obstacle_mm 30-1000, fall_deg 10-80")
     if cfg.sleep_after_minutes < 0:
         raise ValueError("sleep_after_minutes must be 0 (never) or more")
+    if cfg.display_kind not in ("twin", "fb"):
+        raise ValueError('display_kind must be "twin" or "fb"')
     if cfg.display_rotate not in (0, 90, 180, 270):
         raise ValueError("display_rotate must be 0, 90, 180 or 270")
     if not all(isinstance(v, int) and 0 <= v <= 100 for v in (cfg.honesty, cfg.humor)):

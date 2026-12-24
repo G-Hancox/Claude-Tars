@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.66.0 (2026-12-24)
+- **The twin 2.4" screens work:** a driver for the two Waveshare ILI9341 screens in the twin-screen lid (SPI, left on CE0, right on CE1, shared DC/RST, backlight on GPIO 18's PWM). To the rest of TARS they're one 480x320 screen; each is only sent a new picture when it changes. display_kind "twin" is the default; "fb" keeps the old single framebuffer screen.
+- **Left screen types out his words** at the pace he says them (from the length of each spoken clip), with a blinking cursor; "LISTENING..." after the wake word; anything he show()s stays up.
+- **Right screen is a system readout:** his name and state, honesty and humor, all four leg positions, CPU temperature and the time, over slowly scrolling columns of figures. No bars.
+- **One colour**, the film's cyan by default (screens_color), small monospaced text inset from the edges. CASE's Pi can set screens_name "CASE" and his own colour.
+- **Pi setup:** turns SPI on (after a reboot) and installs python3-spidev, gpiozero and lgpio if they're missing.
+
 ## 0.65.0 (2026-12-24)
 - **Move speed slider:** on the Leg calibration page, 0.5x to 3x (1x = as before, a step forward in about 2.8 s; 2x about 1.4 s). Saved on his Pi (move_time_scale in tars.json) and used straight away.
 

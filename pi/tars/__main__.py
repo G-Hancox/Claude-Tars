@@ -166,7 +166,14 @@ def main():
     display = None
     if cfg.display_enabled:
         def start_display():
-            fb = MockFramebuffer() if mock else Framebuffer(cfg.display_device)
+            if cfg.display_kind == "twin":
+                if mock:
+                    fb = MockFramebuffer(480, 320)
+                else:
+                    from .twin_screens import TwinScreens
+                    fb = TwinScreens(cfg)
+            else:
+                fb = MockFramebuffer() if mock else Framebuffer(cfg.display_device)
             d = Display(fb, cfg, legs=legs, speaker=speaker, mic=mic, persona=persona,
                         listener=listener)
             d.start()
