@@ -164,9 +164,17 @@ class Legs:
         }
 
     def percent_to_value(self, joint, percent):
+        """Move percent to a servo value. 50 (standing) is the joint's neutral position, so every
+        move comes back to it; 1 and 100 are its two calibrated ends. A neutral outside the
+        ends (or none set) falls back to halfway, as TARS-AI does."""
         lo, hi = self._ranges[joint]
         p = max(1.0, min(100.0, float(percent)))
-        return lo + (hi - lo) * (p - 1) / 99
+        mid = float(self._preset.get(joint, (lo + hi) / 2))
+        if not min(lo, hi) <= mid <= max(lo, hi):
+            mid = (lo + hi) / 2
+        if p <= 50:
+            return lo + (mid - lo) * (p - 1) / 49
+        return mid + (hi - mid) * (p - 50) / 50
 
     # ---- worker -------------------------------------------------------------
 

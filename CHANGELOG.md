@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.64.0 (2026-12-24)
+- **Leg calibration as a table:** one row per servo, with columns Neutral (hold) for all four, Fully up and Fully down for the two height servos, and Front swing max and Rear swing max for the two swing servos. Each row has its own slider, ±10 and number box to move it; each setting has a number box, ◀ here (use where the servo is now) and go. Go to neutral moves all four there.
+- **Neutral is where he stands:** every move's standing position (and the end of every move) is now each joint's neutral setting, not just halfway between its ends. If neutral isn't between the two ends, halfway is used, as before.
+
 ## 0.63.1 (2026-12-24)
 - **Leg calibration, guided:** one joint at a time (tabs across the top, ✓ when both ends are set). Each has a plain instruction, a slider with −10/−1/+1/+10 buttons and a number box, and three big cards (Up/Down or Forward/Back, and Assembly) showing the saved value and any new one, with Set ... here and Go to buttons. Everything sits on a fixed grid so nothing skews.
 

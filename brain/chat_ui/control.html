@@ -27,6 +27,14 @@ nav a:hover{color:var(--amber2)}nav a.on{color:var(--amber2);background:rgba(255
 nav .foot{margin-top:auto;font:11px var(--mono);color:var(--faint);padding:8px;line-height:1.6}
 .main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:min-content;gap:14px;overflow:auto;padding-right:2px}
 .main [data-page]:not(.shown){display:none}
+.ltable{display:grid;grid-template-columns:92px minmax(175px,1fr) repeat(5,minmax(64px,84px));gap:8px 8px;align-items:center;overflow-x:auto}
+.ltable .h{font-size:10px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;text-align:center;line-height:1.3}
+.ltable .h:first-child,.ltable .h:nth-child(2){text-align:left}
+.ltable .j{font-size:13px}.ltable .j small{display:block;color:var(--dim);font-size:10px}
+.lmv{display:grid;grid-template-columns:32px minmax(40px,1fr) 32px 52px;gap:4px;align-items:center}
+.lmv button{padding:5px 0;font-size:10px;letter-spacing:0}.lmv input[type=range]{width:100%;accent-color:var(--amber)}.lmv input[type=number]{width:100%;text-align:center;padding-left:2px;padding-right:2px}
+.lc{display:grid;gap:4px}.lc input{width:100%;text-align:center;font-size:14px;padding-left:2px;padding-right:2px}.lc button{padding:3px 0;font-size:9px;letter-spacing:0}
+.lc.changed input{border-color:var(--amber);color:var(--amber)}.lc.na{text-align:center;color:var(--line)}
 .lhead{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;margin-bottom:10px}
 .ltabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
 .ltabs button{padding:8px 4px;font-size:11px}.ltabs button.on{border-color:var(--amber);color:var(--amber)}
@@ -192,22 +200,12 @@ input:focus{border-color:var(--amber)}
     <div class="btns" style="grid-template-columns:1fr;margin-top:8px"><button class="warn" id="bclose" hidden>Close now</button></div>
     <ul id="blog" class="cap" style="list-style:none;margin:8px 0 0;padding:0;font-size:11px;max-height:84px;overflow:auto"></ul></div>
   <div class="frame span3" id="legs" data-page="legs"><div class="label">Leg calibration <span id="lstate"></span></div>
-    <div class="lhead"><span>Keep him on his stand with both legs free. Go in small steps and stop the moment anything binds or a servo strains.</span>
+    <div class="lhead"><span>Keep him on his stand with both legs free. Move a servo with its slider, ±10 or a typed number (Enter), and stop the moment anything binds or strains. When it's at a spot you want, press ◀ here in that column, or type the number in. Neutral is where he stands and where every move ends. Changed boxes go orange; Save writes them to his Pi.</span>
       <span class="seg"><button data-lr="tars" class="on">TARS</button><button data-lr="case" class="c">CASE</button></span></div>
-    <div class="ltabs" id="ltabs"></div>
-    <div class="lpanel">
-      <div class="lsay" id="lsay"></div>
-      <div class="lmove">
-        <button data-step="-10">−10</button><button data-step="-1">−1</button>
-        <input type="range" id="lslider" min="0" max="600" step="1">
-        <button data-step="1">+1</button><button data-step="10">+10</button>
-        <input type="number" id="lnum" min="0" max="600" title="Type a number and press Enter">
-      </div>
-      <div class="lends" id="lends"></div>
-    </div>
+    <div class="ltable" id="ltable"></div>
     <div class="lhold"><input type="checkbox" id="lhold"><span onclick="$('lhold').click()">Hold the legs after each move <small>(off: they go limp between moves; on: they stay at standing)</small></span></div>
     <div class="btns" style="grid-template-columns:repeat(3,1fr);margin-top:10px">
-      <button id="lpreset">Hold assembly position</button><button id="lrelease" class="warn">Release (limp)</button><button id="lsave" class="hot">Save to his Pi</button></div></div>
+      <button id="lpreset">Go to neutral (all four)</button><button id="lrelease" class="warn">Release (limp)</button><button id="lsave" class="hot">Save to his Pi</button></div></div>
   <div class="frame span3" id="people" data-page="people"><div class="label">People <span id="pcount"></span></div>
     <div id="plist"></div>
     <div class="add"><input id="newname" placeholder="Learn someone new: their name"><button id="learnnew">Learn</button></div></div>
@@ -360,46 +358,49 @@ function builder(){const B=S.builder;if(!B){$("bstate").textContent="· not runn
 document.querySelectorAll("#bopen button").forEach(b=>b.onclick=()=>act({action:"builder_open",minutes:+b.dataset.m}));
 $("bclose").onclick=()=>act({action:"builder_close"});
 // ---- leg calibration ----
-const JOINTS_UI=[["left_height","Left leg height","UP","DOWN","Raise and lower the left leg."],
-  ["right_height","Right leg height","UP","DOWN","Raise and lower the right leg."],
-  ["left_leg","Left leg swing","FORWARD","BACK","Swing the left leg forward and back."],
-  ["right_leg","Right leg swing","FORWARD","BACK","Swing the right leg forward and back."]];
-let lr="tars",LG=null,lpending={},lsendT=null,lj="left_height";
+// rows: [joint, label, kind]; columns: [title, which setting of the joint (0 first end, 1 second end, 2 neutral), kind it applies to]
+const LROWS=[["left_height","Left height","h"],["right_height","Right height","h"],["left_leg","Left swing","s"],["right_leg","Right swing","s"]];
+const LCOLS=[["Neutral (hold)",2,"hs"],["Fully up",0,"h"],["Fully down",1,"h"],["Front swing max",0,"s"],["Rear swing max",1,"s"]];
+let lr="tars",LG=null,lpending={},lsendT={};
 async function legs(action,extra){try{const r=await fetch("/api/control/do",{method:"POST",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({action,robot:lr,...(extra||{})})});const j=await r.json();
   if(!j.ok){toast(j.message,true);$("lstate").textContent="· body not answering";return}
   if(j.message)toast(j.message);
-  if(j.legs){const keep=LG&&LG.joints&&LG.joints[lj]?LG.joints[lj].now:null;LG={...(LG||{}),...j.legs};
-    if(action==="legs_hold"){LG.released=false;if(keep!=null)LG.joints[lj].now=keep;lstat();return}drawLegs()}}catch(e){toast("The tray isn't answering.",true)}}
-function cur(){return LG&&LG.joints&&LG.joints[lj]}
+  if(j.legs){const nows=LG&&LG.joints?Object.fromEntries(Object.entries(LG.joints).map(([k,v])=>[k,v.now])):null;LG={...(LG||{}),...j.legs};
+    if(action==="legs_hold"){LG.released=false;if(nows)Object.entries(nows).forEach(([k,v])=>{if(LG.joints[k])LG.joints[k].now=v});lstat();return}drawLegs()}}catch(e){toast("The tray isn't answering.",true)}}
 function lstat(){const n=Object.keys(lpending).length;$("lstate").textContent=LG?(LG.released?"· limp":"· holding")+(n?" · "+n+" unsaved":""):"";
   $("lsave").textContent=n?"Save "+n+" change"+(n>1?"s":"")+" to his Pi":"Save to his Pi"}
-function moveTo(v){const d=cur();if(!d)return;v=Math.max(0,Math.min(600,Math.round(+v||0)));d.now=v;$("lslider").value=v;$("lnum").value=v;
-  clearTimeout(lsendT);lsendT=setTimeout(()=>legs("legs_hold",{joint:lj,value:v}),120)}
+const lnow={};
+function moveTo(j,v){const d=LG&&LG.joints&&LG.joints[j];if(!d)return;v=Math.max(0,Math.min(600,Math.round(+v||0)));d.now=v;
+  if(lnow[j]){lnow[j].sl.value=v;lnow[j].num.value=v}
+  clearTimeout(lsendT[j]);lsendT[j]=setTimeout(()=>legs("legs_hold",{joint:j,value:v}),120)}
 function drawLegs(){const J=(LG&&LG.joints)||{},N=(LG&&LG.names)||{};lstat();$("lhold").checked=!!(LG&&LG.hold_after_move);
-  const tabs=$("ltabs");tabs.innerHTML="";JOINTS_UI.forEach(([k,lab])=>{const nm=N[k]||[],done=nm.slice(0,2).every(x=>lpending[x]!=null);
-    const b=el("button",k===lj?"on":null,lab+(done?" ✓":""));b.onclick=()=>{lj=k;drawLegs()};tabs.append(b)});
-  const d=J[lj];if(!d){$("lsay").textContent="Waiting for his body…";$("lends").innerHTML="";return}
-  const [,lab,ea,eb,how]=JOINTS_UI.find(x=>x[0]===lj),nm=N[lj]||[];
-  $("lsay").innerHTML="";$("lsay").append(lab+" (channel "+d.channel+"). "+how,
-    el("small",null,"Move it with the slider, the ±1/±10 buttons, or type a number and press Enter. When the leg is fully "+ea.toLowerCase()+", just before it binds, press Set "+ea+". Then the same for "+eb+"."));
-  $("lslider").value=d.now;$("lnum").value=d.now;
-  const ends=$("lends");ends.innerHTML="";
-  [[ea,0],[eb,1],["ASSEMBLY",2]].forEach(([txt,i])=>{const key=nm[i],saved=i<2?d.ends[i]:d.preset,nv=lpending[key];
-    const box=el("div","lend"+(nv!=null?" changed":""));box.append(el("div","t",txt));
-    const v=el("div","v",String(nv!=null?nv:saved));v.append(el("small",null,nv!=null?"was "+saved+" · not saved yet":"saved"));box.append(v);
-    const set=el("button",null,"Set "+txt+" here");set.onclick=()=>{const now=cur().now;if(now===saved)delete lpending[key];else lpending[key]=now;drawLegs()};
-    const go=el("button",null,"Go to "+(nv!=null?nv:saved));go.onclick=()=>moveTo(nv!=null?nv:saved);
-    box.append(set,go);ends.append(box)})}
-$("lslider").oninput=()=>moveTo($("lslider").value);
-$("lnum").onkeydown=e=>{if(e.key==="Enter")moveTo($("lnum").value)};
-document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{const d=cur();if(d)moveTo(d.now+ +b.dataset.step)});
+  const t=$("ltable");t.innerHTML="";
+  ["Servo","Move it (0–600)",...LCOLS.map(c=>c[0])].forEach(h=>t.append(el("div","h",h)));
+  LROWS.forEach(([j,lab,kind])=>{const d=J[j],nm=N[j]||[];
+    const jl=el("div","j",lab);jl.append(el("small",null,d?"channel "+d.channel:"…"));t.append(jl);
+    const mv=el("div","lmv");const m10=el("button",null,"−10"),sl=el("input"),p10=el("button",null,"+10"),num=el("input");
+    sl.type="range";sl.min=0;sl.max=600;num.type="number";num.min=0;num.max=600;num.title="Type a number and press Enter";
+    if(d){sl.value=d.now;num.value=d.now}lnow[j]={sl,num};
+    sl.oninput=()=>moveTo(j,sl.value);num.onkeydown=e=>{if(e.key==="Enter")moveTo(j,num.value)};
+    m10.onclick=()=>moveTo(j,d.now-10);p10.onclick=()=>moveTo(j,d.now+10);
+    mv.append(m10,sl,p10,num);t.append(mv);
+    LCOLS.forEach(([title,i,applies])=>{if(!applies.includes(kind)||!d){t.append(el("div","lc na","—"));return}
+      const key=nm[i],saved=i<2?d.ends[i]:d.preset,nv=lpending[key];
+      const c=el("div","lc"+(nv!=null?" changed":""));const inp=el("input");inp.type="number";inp.min=0;inp.max=600;inp.value=nv!=null?nv:saved;
+      inp.title=title+" for "+lab+": saved "+saved;
+      inp.onchange=()=>{const v=Math.round(+inp.value);if(isNaN(v)||v<0||v>600){inp.value=nv!=null?nv:saved;return}
+        if(v===saved)delete lpending[key];else lpending[key]=v;drawLegs()};
+      const here=el("button",null,"◀ here");here.title="Use where this servo is now";here.onclick=()=>{inp.value=d.now;inp.onchange()};
+      const go=el("button",null,"go");go.title="Move the servo to this value";go.onclick=()=>moveTo(j,+inp.value);
+      const bs=el("div");bs.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:4px";bs.append(here,go);
+      c.append(inp,bs);t.append(c)})})}
 document.querySelectorAll("[data-lr]").forEach(b=>b.onclick=()=>{lr=b.dataset.lr;lpending={};
   document.querySelectorAll("[data-lr]").forEach(x=>x.classList.toggle("on",x===b));legs("legs_get")});
 $("lpreset").onclick=()=>legs("legs_preset");
 $("lhold").onchange=()=>legs("legs_save",{save:{},hold_after_move:$("lhold").checked});
 $("lrelease").onclick=()=>legs("legs_release");
-$("lsave").onclick=async()=>{if(!Object.keys(lpending).length){toast("Nothing changed yet: move a joint to its end and press its Set button",true);return}
+$("lsave").onclick=async()=>{if(!Object.keys(lpending).length){toast("Nothing changed yet: type a number in a box, or move a servo and press ◀ here",true);return}
   if(!(await ask("Save these to his Pi?\n\n"+Object.entries(lpending).map(([k,v])=>k+" = "+v).join("\n")+"\n\nHis walking uses them straight away.")))return;
   await legs("legs_save",{save:lpending});lpending={};drawLegs()};
 document.querySelectorAll('nav a[data-go="legs"]').forEach(a=>a.addEventListener("click",()=>legs("legs_get")));
