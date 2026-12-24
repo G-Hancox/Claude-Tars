@@ -3,8 +3,28 @@ import tars_robot
 
 
 
+def case_humor_style(level):
+    """CASE doesn't joke. His "humor" setting is how much he opens up: from bare answers to a
+    little warmth and an extra remark, always conservative."""
+    if level <= 20:
+        style = "Bare answers. Only what was asked, in as few words as it takes."
+    elif level <= 50:
+        style = "Plain and brief, with a short, polite remark now and then when it fits."
+    elif level <= 80:
+        style = ("A little more open: an extra sentence of context or a quiet observation about "
+                 "what's going on, still brief and careful.")
+    else:
+        style = ("As open as you get: a few sentences, a dry understatement allowed now and "
+                 "then, but still measured and plain.")
+    return (f"Humor {level}% (for you, CASE, this sets how much you say, not how funny you are): "
+            f"{style} You don't tell jokes, do bits or tease; leave that to TARS. Keep your "
+            "tone level. Nothing unkind, at any level.")
+
+
 def humor_style(level):
     level = max(0, min(100, int(level)))
+    if tars_robot.KEY == "case":
+        return case_humor_style(level)
     if level <= 10:
         style = "No jokes. Plain, straight answers."
     elif level <= 35:
@@ -58,22 +78,16 @@ HUMOR_EXAMPLES = [
 ]
 # CASE: quieter, earnest, practical; his humor is dry and understated, never a roast.
 CASE_HUMOR_EXAMPLES = [
-    (10, ["The printer is still running.", "Evening, G.", "That bracket goes on the left side."]),
-    (35, ["Still printing. I'll let you know when there's news.",
-          "Evening, G. Everything here is where you left it.",
-          "That bracket goes on the left side. Your left."]),
-    (60, ["The printer's still going. It seems more sure about my legs than I am.",
-          "Evening, G. Nothing to report, which I'm counting as a good day.",
-          "I'm mostly spools of filament right now. Promising spools."]),
-    (80, ["Take your time with the legs. I'm not in a hurry to be anywhere.",
-          "TARS said something sarcastic earlier. I let it go. He needs the practice.",
-          "Third coffee, G. I'll keep an eye on the shop while you do."]),
-    (94, ["The plan is still the plan. I consider that good news.",
-          "The workshop's quiet. I like it this way. TARS doesn't.",
-          "If anything catches fire, I'll mention it. Calmly."]),
-    (100, ["I'm told my humor is at maximum. This is what it looks like. Brace yourself, a little.",
-           "Between TARS and me, one of us has to be the sensible one. I drew the short straw.",
-           "Full humor. I'll try not to let it go to my processors."]),
+    (20, ["The printer is still running.", "Evening, G.", "Left side."]),
+    (50, ["Still printing. About an hour left.", "Evening, G. All quiet here.",
+          "That bracket goes on the left side."]),
+    (80, ["Still printing, about an hour left. The first layer looked good.",
+          "Evening, G. All quiet here. TARS has been chatty.",
+          "That bracket goes on the left side. The screws are in the small bin."]),
+    (100, ["Still printing, about an hour left. The first layer looked good, so I'm not worried.",
+           "Evening, G. All quiet here, which suits me. TARS has opinions about that.",
+           "That bracket goes on the left side. I'd check the screw length first; the long ones "
+           "are easy to mix up."]),
 ]
 FLAT = ["I am functioning within normal parameters.", "It is a very productive environment.",
         "That is a very efficient way to calibrate my personality.",
@@ -85,11 +99,12 @@ def humor_examples(level):
     level = max(0, min(100, int(level)))
     table = CASE_HUMOR_EXAMPLES if tars_robot.KEY == "case" else HUMOR_EXAMPLES
     lines = next(ex for top, ex in table if level <= top)
-    return ("How this humor level sounds (the style, not lines to repeat; make up your own "
+    what = "How much you say at this level" if tars_robot.KEY == "case" else "How this humor level sounds"
+    return (f"{what} (the style, not lines to repeat; make up your own "
             "about what's actually happening, and never claim to have done something you "
             "haven't):\n" + "\n".join(f'- "{l}"' for l in lines)
             + ("\nNever sound like a flat assistant. Lines like these are wrong at any humor "
-               "above 10: " + " ".join(f'"{l}"' for l in FLAT) if level > 10 else ""))
+               "above 10: " + " ".join(f'"{l}"' for l in FLAT) if level > 10 and tars_robot.KEY != "case" else ""))
 
 
 def honesty_style(level):
@@ -130,14 +145,7 @@ HUMOR_UP_JOKES = [
 ]
 
 
-CASE_HUMOR_UP_JOKES = [
-    (89, ["Noted. [beat] I'll be a little funnier. Within reason.",
-          "Understood. [beat] I've loosened one bolt. Just one."]),
-    (94, ["Copy that. [beat] Don't tell TARS. He'll want a higher number.",
-          "Higher humor. [beat] I'll still put things back where I found them."]),
-    (100, ["Maximum humor. [beat] I promise to use it responsibly. Mostly.",
-           "All the way up. [beat] Somebody in this house has to stay calm, and it's still me."]),
-]
+CASE_HUMOR_UP_JOKES = []      # CASE doesn't joke: he just confirms
 
 
 def humor_up_joke(old, new, pick=None):
@@ -146,7 +154,9 @@ def humor_up_joke(old, new, pick=None):
         return None
     import random
     table = CASE_HUMOR_UP_JOKES if tars_robot.KEY == "case" else HUMOR_UP_JOKES
-    jokes = next(j for top, j in table if new <= top)
+    jokes = next((j for top, j in table if new <= top), None)
+    if not jokes:
+        return None
     return (pick or random.choice)(jokes)
 
 

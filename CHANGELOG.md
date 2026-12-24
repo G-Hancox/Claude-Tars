@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.58.2 (2026-12-23)
+- **CASE doesn't joke:** for him the humor setting is how much he opens up. Low is bare answers; higher adds a sentence of context or a quiet observation, still brief and conservative; at the top, a dry understatement now and then. No jokes, bits or teasing at any level, and no joke tagged on when his humor goes up. TARS is unchanged.
+
 ## 0.58.1 (2026-12-23)
 - **Every setting change is repeated back with "Confirmed.":** volume, mic, speaking speed, a mood's voice or speed, filler timing, as well as humor, honesty and mode. The tools hand both minds the exact line ("Volume, 40 percent. Confirmed."), and both are told to say it back whenever they change anything.
 

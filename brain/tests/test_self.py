@@ -35,3 +35,18 @@ class SelfTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CaseHumorTests(unittest.TestCase):
+    def test_case_says_more_instead_of_joking(self):
+        import tars_robot
+        import tars_settings
+        real = tars_robot.KEY
+        tars_robot.KEY = "case"
+        try:
+            self.assertIn("how much you say", tars_settings.humor_style(90))
+            self.assertIn("don't tell jokes", tars_settings.humor_style(90))
+            self.assertIsNone(tars_settings.humor_up_joke(40, 100))
+        finally:
+            tars_robot.KEY = real
+        self.assertIsNotNone(tars_settings.humor_up_joke(40, 100))     # TARS still does
