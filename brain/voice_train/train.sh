@@ -4,7 +4,7 @@
 # Overnight on the graphics card. Close the window to stop; "Export" makes a voice from the
 # newest checkpoint any time, and a new Train picks up where this one stopped.
 set -e -o pipefail
-ROBOT="${1:-case}"; EPOCHS="${2:-3000}"
+ROBOT="${1:-case}"; EPOCHS="${2:-auto}"
 ROOT="$HOME/voice-train"; PIPER="$ROOT/piper1-gpl"; RUN="$ROOT/$ROBOT"
 WINHOME=$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")
 SRC="$WINHOME/.claude_$ROBOT/voice-training/dataset"
@@ -19,6 +19,26 @@ NEW=$( { cat "$RUN/data/metadata.csv" 2>/dev/null; find "$RUN/data/wavs" -type f
 [ "$OLD" = "$NEW" ] || { rm -rf "$RUN/cache"; mkdir -p "$RUN/cache"; echo "== Clips changed: cache cleared =="; }
 cp "$ROOT/base/config.json" "$RUN/config.json"
 cd "$PIPER"; . .venv/bin/activate
+if [ "$EPOCHS" = auto ]; then
+  # Enough rounds for the vocoder to go over the sound about 200 times (Piper warns below ~150):
+  # longer clips need more rounds. At least 3000.
+  EPOCHS=$(python3 - "$RUN/data" <<'PY'
+import os, sys, wave
+d = sys.argv[1]
+names = [l.split("|")[0] for l in open(os.path.join(d, "metadata.csv"), encoding="utf-8") if l.strip()]
+n = []
+for x in names:
+    try:
+        with wave.open(os.path.join(d, "wavs", x + ".wav")) as w:
+            n.append(w.getnframes())
+    except Exception:
+        pass
+mean = sum(n) / max(1, len(n))
+print(max(3000, int(200 * mean / 8192 + 0.5) // 100 * 100))
+PY
+) || EPOCHS=3000
+  echo "== $EPOCHS rounds for these clips =="
+fi
 NAME="en_US-$ROBOT-medium"
 RESUME=$(ls -t "$RUN"/lightning_logs/version_*/checkpoints/*.ckpt 2>/dev/null | head -1 || true)
 if [ -n "$RESUME" ]; then

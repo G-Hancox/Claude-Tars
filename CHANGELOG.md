@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.67.6 (2026-12-24)
+- **Training length from the clips:** Train now works out how many rounds the clips need for the vocoder to go over the sound about 200 times (Piper warns that under ~150 the word timing underfits), at least 3000. Longer, whole-sentence clips get more rounds (TARS's 64 clips: 4100).
+
 ## 0.67.5 (2026-12-24)
 - **Long sentences joined back:** the pieces of one long sentence (left out in 0.67.3) are rebuilt into the whole sentence from the original recording when it's 16 s or less, with natural start and end, and trained on as one clip (TARS: 8 joined back, 64 clips, 8.3 minutes).
 
