@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.67.3 (2026-12-24)
+- **Clip starts too:** Whisper also marks the start of speech late, so clips began after the first sound. Clips now start back at real quiet (up to 0.5 s earlier, never into the clip before), as the endings already do.
+- **No mid-sentence pieces in training:** a long stretch of talk split at a word leaves clips that start or end while he's still speaking. Export now leaves those out, so the voice only learns whole sentences with natural starts and stops (TARS: 56 clips, 6.5 minutes from the two bold interviews).
+
 ## 0.67.2 (2026-12-24)
 - **Carry on training with fixed clips:** Train on a run that already finished goes on another 1000 rounds instead of stopping at once, and when the clips have changed (say after Fix clip endings) the trainer's clip cache is cleared so it learns from the new cuts, not the old ones.
 

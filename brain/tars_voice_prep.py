@@ -149,6 +149,41 @@ def sound_end(audio, end, next_start=None, rate=RATE):
     return min(limit, max(end + PAD_S, hi / rate))
 
 
+def sound_start(audio, start, prev_end=None, rate=RATE):
+    """Where the clip should begin: before Whisper's start time (often late, clipping the first
+    sound) back to real quiet, at most TAIL_MAX_S earlier, and never into the previous clip."""
+    import numpy as np
+    limit = start - TAIL_MAX_S
+    if prev_end is not None:
+        limit = max(limit, min(start, prev_end + 0.02))
+    limit = max(0.0, limit)
+    seg = audio[int(start * rate):int((start + 1.0) * rate)]
+    ref = float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0
+    win = int(0.04 * rate)
+    t = int(start * rate)
+    lo = int(limit * rate)
+    while t - win >= lo:
+        if float(np.sqrt(np.mean(audio[t - win:t] ** 2))) < TAIL_QUIET * ref:
+            return max(limit, (t - win) / rate - 0.06)       # a breath of quiet before it
+        t -= win // 2
+    return max(limit, min(start - PAD_S, lo / rate))
+
+
+def mid_sentence(clips):
+    """Clips that start or end in the middle of a sentence: a long stretch of talk Whisper split
+    at a word, so the cut lands while he's still speaking. They teach a voice to start and stop
+    words abruptly, so they're left out of training. `clips` from one recording, in order."""
+    out = set()
+    for i, c in enumerate(clips):
+        nxt = clips[i + 1] if i + 1 < len(clips) else None
+        prev = clips[i - 1] if i else None
+        if nxt and nxt["start"] - c["end"] < 0.3 and c["text"].strip()[-1:] not in ".!?":
+            out.add(c["clip"])
+        if prev and c["start"] - prev["end"] < 0.3 and prev["text"].strip()[-1:] not in ".!?":
+            out.add(c["clip"])
+    return out
+
+
 def recut(robot="case", sources=None, progress=print):
     """Cut the kept clips again from the original recordings, with endings that let the last
     sound finish (the first cut often chopped it). Same start, same words, same file names.
@@ -167,10 +202,10 @@ def recut(robot="case", sources=None, progress=print):
             progress(f"  couldn't read {src}: {e}")
             continue
         clips.sort(key=lambda c: c["start"])
-        starts = [c["start"] for c in clips]
         for i, c in enumerate(clips):
-            nxt = starts[i + 1] if i + 1 < len(starts) else None
-            a = audio[max(0, int((c["start"] - PAD_S) * RATE)): int(sound_end(audio, c["end"], nxt) * RATE)]
+            nxt = clips[i + 1]["start"] if i + 1 < len(clips) else None
+            prev = clips[i - 1]["end"] if i else None
+            a = audio[int(sound_start(audio, c["start"], prev) * RATE): int(sound_end(audio, c["end"], nxt) * RATE)]
             write_wav(os.path.join(p["clips"], c["clip"]), even_loudness(a))
             n += 1
         progress(f"  {src}: {len(clips)} clips re-cut")
@@ -315,7 +350,8 @@ def prepare(robot="case", progress=print):
         used, n = {c["clip"] for c in data["clips"]}, 0
         for s, e, text in sorted(planned):
             nxt = min([x[0] for x in planned if x[0] > s] or [len(audio) / RATE])
-            a = audio[max(0, int((s - PAD_S) * RATE)): int(sound_end(audio, e, nxt) * RATE)]
+            prv = max([x[1] for x in planned if x[1] < s] or [0.0])
+            a = audio[int(sound_start(audio, s, prv) * RATE): int(sound_end(audio, e, nxt) * RATE)]
             n += 1
             while f"{stem}_{n:04d}.wav" in used:     # a redo never overwrites an exported clip
                 n += 1
@@ -402,8 +438,16 @@ def export(robot="case"):
     os.makedirs(wavs)
     lines, secs = [], 0.0
     only = set(data.get("train_sources") or [])      # train on these recordings only (one voice)
+    pieces = set()
+    by_src = {}
     for c in data["clips"]:
-        if c.get("keep") and c.get("text") and (not only or c["source"] in only):
+        if c.get("keep") and c.get("text"):
+            by_src.setdefault(c["source"], []).append(c)
+    for cs in by_src.values():
+        pieces |= mid_sentence(sorted(cs, key=lambda c: c["start"]))
+    for c in data["clips"]:
+        if (c.get("keep") and c.get("text") and (not only or c["source"] in only)
+                and c["clip"] not in pieces):
             shutil.copy2(os.path.join(p["clips"], c["clip"]), os.path.join(wavs, c["clip"]))
             lines.append(f"{os.path.splitext(c['clip'])[0]}|{c['text'].replace('|', ' ')}")
             secs += c["end"] - c["start"]

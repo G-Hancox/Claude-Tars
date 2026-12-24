@@ -78,3 +78,23 @@ class SoundEndTests(unittest.TestCase):
         self.assertGreater(end, 1.3)
         self.assertLess(end, 1.1 + vp.TAIL_MAX_S + 0.01)
         self.assertLessEqual(vp.sound_end(a, 1.1, next_start=1.2), 1.2)   # never into the next clip
+
+
+class SoundStartTests(unittest.TestCase):
+    def test_clip_starts_before_the_first_sound(self):
+        import numpy as np
+        import tars_voice_prep as vp
+        r = vp.RATE
+        a = np.zeros(3 * r, np.float32)
+        a[int(1.0 * r): 2 * r] = 0.3 * np.sin(np.arange(r) * 0.1)      # sound from 1.0 s
+        st = vp.sound_start(a, 1.25)                                     # Whisper said 1.25: late
+        self.assertLess(st, 1.0)
+        self.assertGreaterEqual(vp.sound_start(a, 1.25, prev_end=1.1), 1.1)   # never into the last clip
+
+    def test_mid_sentence_pieces(self):
+        import tars_voice_prep as vp
+        cs = [{"clip": "a", "start": 0, "end": 5, "text": "One whole sentence."},
+              {"clip": "b", "start": 6, "end": 10, "text": "A long thought that goes"},
+              {"clip": "c", "start": 10.1, "end": 14, "text": "on and on."},
+              {"clip": "d", "start": 15, "end": 18, "text": "Done."}]
+        self.assertEqual(vp.mid_sentence(cs), {"b", "c"})
