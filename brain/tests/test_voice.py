@@ -224,6 +224,25 @@ class ClaudeCallTests(unittest.TestCase):
     def arg(self, cmd, flag):
         return cmd[cmd.index(flag) + 1]
 
+    def test_body_off_chat_reply_is_spoken_on_the_pc(self):
+        import tars_pc_voice
+        import tars_transcript
+        said, real = [], (tars_pc_voice.speak, tars_pc_voice.settings)
+        real_write = tars_transcript.write
+        tars_transcript.write = lambda *a, **k: None          # keep the shared transcript clean
+        tars_pc_voice.speak = lambda text, emotion=None, speed=None, wait=False: said.append(text)
+        tars_pc_voice.settings = lambda robot=None: {"voice_here": True, "voice_muted": False}
+        try:
+            v = self.voice([ok("Hello, Gabe.")])
+            self.assertEqual(v.offline_reply("hey tars"), "Hello, Gabe.")
+            tars_pc_voice.settings = lambda robot=None: {"voice_here": True, "voice_muted": True}
+            v2 = self.voice([ok("Quiet now.")])
+            v2.offline_reply("hello")
+        finally:
+            tars_pc_voice.speak, tars_pc_voice.settings = real
+            tars_transcript.write = real_write
+        self.assertEqual(said, ["Hello, Gabe."])              # muted: written, not said
+
     def test_command_is_locked_down(self):
         v = self.voice([ok("Hi.")])
         v.handle("hello")

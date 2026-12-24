@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.55.3 (2026-12-23)
+- **Chat replies are spoken with the body off:** typing to him while his body's off went down an older path that answered in the chat window only, so you heard his fillers but never his reply. That path now says the reply on the PC speakers too (with Voices on the PC on, unless muted), in his voice and speed.
+- **The brain tells the PC voice the body's off** as soon as it starts waiting for him, so even the first filler after a restart doesn't sit waiting on the body and come out after the reply. It hands back to the body when he connects.
+
 ## 0.55.2 (2026-12-23)
 - **Fillers come before the answer again (body off):** every line used to try the switched-off body first, and every 20 s that try waited seconds for no answer, so a filler meant to cover the wait came out after the reply. Now, once the body misses, lines go straight to the PC speakers, and a quick background check (every 10 s) notices when he's back on.
 

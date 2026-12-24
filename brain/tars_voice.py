@@ -606,7 +606,8 @@ class Voice:
             self.session = None
 
     def offline_reply(self, text, via="chat", who=None):
-        """The chat window while his body's switched off: answer on the PC, no voice."""
+        """The chat window while his body's switched off: answer on the PC (and out loud on
+        its speakers, with Voices on the PC on)."""
         with self.lock:
             self.last_handled = self.clock()
             tars_transcript.write(who if who in ("TARS", "CASE") else "G", text,
@@ -622,14 +623,25 @@ class Voice:
                 reply, _ = (local, None) if local else self.ask_claude(ctx + text)
             finally:
                 self.raw_text = None
-            reply, _ = split_emotion(reply or "")
+            reply, emotion = split_emotion(reply or "")
             reply = not_their_lines(reply)
             if not reply or quiet(reply):
                 return None
             self.wait_for_others()
             tars_transcript.write(tars_robot.NAME, reply, "pc")
+            self.speak_here(reply, emotion)
             self.pass_on_group(reply)
             return reply
+
+    def speak_here(self, reply, emotion=None):
+        """His body's off: say the reply on the PC's speakers (Voices on the PC, unless muted)."""
+        try:
+            import tars_pc_voice
+            s = tars_pc_voice.settings()
+            if s["voice_here"] and not s["voice_muted"]:
+                tars_pc_voice.speak(spoken(reply), emotion, tars_voices.speed("replies"))
+        except Exception as e:  # noqa: BLE001 - no voice is no reason to lose the reply
+            print(f"(Couldn't speak on the PC: {e})", flush=True)
 
     def claude_once(self, prompt, system, allowed=ALLOWED, denied=DENIED, session=None,
                     max_turns=None, timeout=CLAUDE_TIMEOUT_S, model=None, env_extra=None,
@@ -1211,6 +1223,11 @@ def wait_for_tars(tars, quiet=False, meanwhile=None):
             if not said:
                 print(f"Waiting for {tars_robot.ROBOTS[tars_robot.KEY]['name']} to be switched on..." if quiet else f"  {e}  Retrying.", flush=True)
                 said = True
+                try:                             # his body's off: lines go to the PC speakers
+                    import tars_pc_voice         # straight away, not after a wasted try each
+                    tars_pc_voice.note_body(False, tars)
+                except Exception:  # noqa: BLE001
+                    pass
             if meanwhile:
                 try:
                     meanwhile()
@@ -1277,6 +1294,11 @@ def main(argv=None):
             if tars_start.update():
                 return UPDATED_EXIT
         first = False
+        try:
+            import tars_pc_voice
+            tars_pc_voice.note_body(True)        # he's on: lines go to his body again
+        except Exception:  # noqa: BLE001
+            pass
         fresh = just_switched_on(tars)           # a real power-on, or only the PC brain restarting?
         if always:
             tars_transcript.write("PC", "TARS switched on and connected." if fresh

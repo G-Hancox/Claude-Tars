@@ -109,6 +109,13 @@ def _watch_body(client, sleep=time.sleep):
             _state["off_until"] = time.monotonic() + 3600
 
 
+def note_body(on, client=None):
+    """The brain knows his body is off (or back): lines go to the right place from the first."""
+    _state["off_until"] = 0.0 if on else time.monotonic() + 3600
+    if client is not None and not on:
+        _start_watch(client)
+
+
 def _start_watch(client):
     if _state.get("watching"):
         return
