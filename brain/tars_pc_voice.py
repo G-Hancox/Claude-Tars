@@ -174,12 +174,33 @@ def _say_now(text, emotion=None, speed=None):
             _state["busy"] = False
 
 
+LEAD_S, TAIL_S = 0.25, 0.2     # quiet before and after: sound cards wake up a beat late
+
+
+def padded(wav_bytes, lead=LEAD_S, tail=TAIL_S):
+    """The same sound with a little silence on each end. Many PC sound cards (USB, HDMI,
+    Bluetooth) take a fraction of a second to wake, and that eats the first syllable."""
+    import io
+    import wave
+    with wave.open(io.BytesIO(wav_bytes)) as w:
+        p = w.getparams()
+        frames = w.readframes(w.getnframes())
+    gap = lambda s: b"\0" * (int(p.framerate * s) * p.sampwidth * p.nchannels)   # noqa: E731
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(p.nchannels)
+        w.setsampwidth(p.sampwidth)
+        w.setframerate(p.framerate)
+        w.writeframes(gap(lead) + frames + gap(tail))
+    return out.getvalue()
+
+
 def play(wav_bytes):
     try:
         import winsound
     except ImportError:
         return                                   # not Windows (tests): nothing to play on
-    winsound.PlaySound(wav_bytes, winsound.SND_MEMORY)
+    winsound.PlaySound(padded(wav_bytes), winsound.SND_MEMORY)
 
 
 # ---- the voice -------------------------------------------------------------------------------

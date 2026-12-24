@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.54.8 (2026-12-23)
+- **PC speakers: a beat of quiet before and after each line** (0.25 s / 0.2 s). Many PC sound cards (USB, HDMI, Bluetooth) wake a fraction of a second late and swallowed the first syllable.
+
 ## 0.54.7 (2026-12-23)
 - **"Maximum recursion depth" on Play:** with thinking sounds but no real "hmm", a "Hmm" in a line was handed back to be spoken as a word, which saw the "Hmm" again and handed it back, forever. The fallback word is now just said.
 

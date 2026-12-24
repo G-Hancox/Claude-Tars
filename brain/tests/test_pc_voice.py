@@ -105,3 +105,14 @@ class PcVoiceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaddingTests(unittest.TestCase):
+    def test_quiet_on_both_ends(self):
+        import io, wave
+        import tars_pc_voice as pcv
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050); w.writeframes(b"\x01\x00" * 22050)
+        with wave.open(io.BytesIO(pcv.padded(buf.getvalue()))) as w:
+            self.assertAlmostEqual(w.getnframes() / 22050, 1 + pcv.LEAD_S + pcv.TAIL_S, places=2)
