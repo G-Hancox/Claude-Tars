@@ -388,37 +388,40 @@ class Display:
         return (text, text, False) if text else ("", "", False)
 
     def _twin_words(self, d, now, st, col):
-        m = 18
+        """A running thread of what he's said: each new line starts at the bottom of what's
+        there and types out at his speaking pace; once the screen is full, older lines scroll
+        off the top. Same small font as the readout."""
+        f, m, lh = _font(11), 18, 14
+        hist = self.__dict__.setdefault("_talk", [])
+        last = getattr(self._speaker, "last_said", None) if self._speaker else None
+        if last and last[0] != self.__dict__.get("_talk_id"):
+            self._talk_id = last[0]
+            hist.append(["said", last[0], last[1]])
+        shown = st.get("shown")
+        if shown and shown != self.__dict__.get("_talk_shown"):
+            self._talk_shown = shown
+            hist.append(["shown", None, shown])
+        del hist[:-40]
+        typed, whole, typing = self._typed(now, st)
+        width = 240 - 2 * m
+        lines = []
+        for kind, sid, text in hist:
+            if kind == "said" and st.get("saying") and text == st["saying"] and sid == self._talk_id:
+                text = typed                       # the line he's saying now, so far
+            if not text:
+                continue
+            for ln in _wrap(d, "> " + text if kind == "said" else text, f, width):
+                lines.append(ln)
         if st.get("listening"):
-            dots = "." * (1 + int(now * 3) % 3)
-            d.text((m, m), "LISTENING" + dots, font=_font(16), fill=col)
-            return
-        shown, whole, typing = self._typed(now, st)
-        cursor = "_" if (typing or not whole) and int(now * 2.5) % 2 == 0 else ""
-        if not whole:
-            d.text((m, m), cursor, font=_font(18), fill=col)
-            return
-        width, height = 240 - 2 * m, 320 - 2 * m
-        for size in (20, 18, 16, 14, 13, 12, 11):    # size picked for the whole line, so it never jumps
-            font = _font(size)
-            lines = _wrap(d, whole, font, width)
-            line_h = int(size * 1.3)
-            if len(lines) * line_h <= height:
-                break
-        # wrap what's been said so far the same way the whole line wraps
-        out, left = [], len(shown)
-        for ln in lines:
-            if left <= 0:
-                break
-            out.append(ln[:left])
-            left -= len(ln) + 1
-        if cursor:
-            if out:
-                out[-1] += cursor
+            lines.append("> listening" + "." * (1 + int(now * 3) % 3))
+        elif (typing or not hist) and int(now * 2.5) % 2 == 0:
+            if lines and typing:
+                lines[-1] += "_"
             else:
-                out = [cursor]
-        for i, ln in enumerate(out[: max(1, height // line_h)]):
-            d.text((m, m + i * line_h), ln, font=font, fill=col)
+                lines.append("_")
+        rows = (320 - 2 * m) // lh
+        for k, ln in enumerate(lines[-rows:]):
+            d.text((m, m + k * lh), ln, font=f, fill=col)
 
     def _twin_readout(self, d, now, st, col):
         import random

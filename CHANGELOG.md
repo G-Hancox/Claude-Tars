@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.66.1 (2026-12-24)
+- **Left screen is a conversation thread:** each thing he says starts on a new line ("> ...") below the last and types out at his speaking pace; when the screen fills, older lines scroll off the top. Same small font as the readout.
+
 ## 0.66.0 (2026-12-24)
 - **The twin 2.4" screens work:** a driver for the two Waveshare ILI9341 screens in the twin-screen lid (SPI, left on CE0, right on CE1, shared DC/RST, backlight on GPIO 18's PWM). To the rest of TARS they're one 480x320 screen; each is only sent a new picture when it changes. display_kind "twin" is the default; "fb" keeps the old single framebuffer screen.
 - **Left screen types out his words** at the pace he says them (from the length of each spoken clip), with a blinking cursor; "LISTENING..." after the wake word; anything he show()s stays up.
