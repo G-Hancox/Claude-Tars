@@ -39,13 +39,13 @@ CLAUDE_LINES = {
 # it runs long, one when he's doing something.
 ROBOT_LINES = {
     "tars": {
-        "wait": ["Stand by.", "One moment.", "Give me a second.", "Working on it.", "Processing.",
-                 "Copy that.", "Hold on.", "Checking my files.", "Running it now."],
-        "wait_dry": ["Calculating. Mostly for effect.", "Thinking. Quietly, for once.",
-                     "Consulting my vast intellect.", "One moment. Pretending this is hard.",
-                     "Hold on. Warming up the sarcasm."],
-        "long": ["Still on it.", "Bear with me.", "Almost.", "This one's taking a minute.",
-                 "Don't go anywhere.", "Still working. It's a good question, or a hard one."],
+        "wait": ["Stand by.", "Give me a second.", "One moment.", "Yeah.", "Working on it.",
+                 "Processing.", "Running the numbers."],
+        "wait_dry": ["Thinking.", "Calculating.", "Working on it.", "Calculating. Mostly for effect.",
+                     "One moment. Considering my options.", "Thinking. Quietly, for once.",
+                     "Hold on. This one deserves a real answer."],
+        "long": ["Still on it.", "Bear with me.", "Almost.",
+                 "Still working. It's a good question, or a hard one."],
         "longer": ["This is taking longer than I'd like.", "Still here. Still thinking.",
                    "Patience is a virtue. I'm told.", "I'm being thorough. Annoyingly thorough.",
                    "Rerouting power to the thinking parts."],
@@ -59,7 +59,8 @@ ROBOT_LINES = {
         "move": ["Moving.", "Walking."],
     },
     "case": {
-        "wait": [], "wait_dry": [],
+        "wait": ["Stand by.", "Give me a second.", "One moment.", "Yeah."],
+        "wait_dry": ["Thinking.", "Calculating.", "Working on it."],
         "long": ["Still on it.", "Bear with me.", "Almost."],
         "longer": ["Working on it."],
         "longest": ["Still working."],

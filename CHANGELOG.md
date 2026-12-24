@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.66.3 (2026-12-24)
+- **Filler lines from G's doc:** TARS's waiting, dry and taking-long lines are the ones G set in the "TARS and CASE" doc (his longer and longest lines are kept). CASE now has short waiting lines too: Stand by, Give me a second, One moment, Yeah; Thinking, Calculating, Working on it when his humor's up. TARS's own fillers.json on the PC was updated to match (backup kept).
+
 ## 0.66.2 (2026-12-24)
 - **CASE's Pi settings:** pi/case.example.json, his starting tars.json: wake reply "Yes?" in an even voice, his name on the screens, twin screens on. BUILD.md says to start from it, and notes that his wake word is still "Hey TARS" until a "Hey CASE" model is trained.
 

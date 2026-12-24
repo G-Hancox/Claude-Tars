@@ -70,7 +70,7 @@ class FillerTests(unittest.TestCase):
         try:
             f = Fillers(self.said.append, timer=FakeTimer, now=self.clock, rand=random.Random(1))
             f.persona = {"mode": "tars", "humor": 75}
-            self.assertIsNone(f.pick("wait"))                 # nothing while he just thinks
+            self.assertIn(f.pick("wait"), tars_fillers.ROBOT_LINES["case"]["wait"])   # short and plain
             self.assertEqual(f.pick("longer"), "Working on it.")
         finally:
             tars_fillers.LINES = real
@@ -99,11 +99,12 @@ class FillerTests(unittest.TestCase):
 
     def test_dry_ones_only_with_humor_up(self):
         self.f.persona = {"mode": "tars", "humor": 20}
+        dry_only = set(LINES["tars"]["wait_dry"]) - set(LINES["tars"]["wait"])
         picks = {self.f.pick("wait") for _ in range(200)}
-        self.assertFalse(picks & set(LINES["tars"]["wait_dry"]))
+        self.assertFalse(picks & dry_only)
         self.f.persona = {"mode": "tars", "humor": 90}
         picks = {self.f.pick("wait") for _ in range(200)}
-        self.assertTrue(picks & set(LINES["tars"]["wait_dry"]))
+        self.assertTrue(picks & dry_only)
 
     def test_never_the_same_line_twice_in_a_row(self):
         last = None
