@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.58.1 (2026-12-23)
+- **Every setting change is repeated back with "Confirmed.":** volume, mic, speaking speed, a mood's voice or speed, filler timing, as well as humor, honesty and mode. The tools hand both minds the exact line ("Volume, 40 percent. Confirmed."), and both are told to say it back whenever they change anything.
+
 ## 0.58.0 (2026-12-23)
 - **Base personalities:** TARS and CASE each get a full base (one line, core traits, how they talk, humor, what they care about, with Gabe, with each other, under pressure, and what they never do), from the doc G approved. It's the same at every start.
 - **Who he's becoming:** each robot keeps his own short list of how he's changed, in his own words (`becoming()`, `who_i_am_becoming()`, `drop_becoming()`, for both minds and in idle moments). It rides on top of the base; changes that would replace him, or drop his never-lines, are refused. Endurance shows each robot's list on his card, with ✕ to drop an item.

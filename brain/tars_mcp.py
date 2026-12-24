@@ -232,7 +232,11 @@ async def levels(volume: int = -1, mic: int = -1, speed: int = -1) -> str:
     def pct(v):
         return "unknown" if v is None else f"{v}%"
     now = f"Volume {pct(lv.get('volume'))}, mic {pct(lv.get('mic'))}, speed {pct(lv.get('speed'))}."
-    return ("CHANGED. " if changes else "") + now
+    if not changes:
+        return now
+    names = {"volume": "Volume", "mic": "Mic level", "speed": "Speaking speed"}
+    line = tars_settings.confirm(*[(names[k], f"{lv.get(k, v)} percent") for k, v in changes.items()])
+    return tars_settings.say_back(line, now)
 
 
 @mcp.tool()
@@ -479,7 +483,9 @@ async def voice(part: str = "", mood: str = "", speed: int = -1, loudness: int =
             return f"Unknown voice '{mood}'. Choose one of: {', '.join(tars_voices.MOODS)}."
         db = None if loudness <= -50 else max(-12, min(6, loudness))
         table = await _call(tars.mood_loudness, m, db)
-        return f"Done: your {m} voice is now {table.get(m, 0):+g} dB against your everyday level."
+        return tars_settings.say_back(tars_settings.confirm(
+            (f"{m.capitalize()} voice", f"{table.get(m, 0):+g} decibels")),
+            f"Your {m} voice is now {table.get(m, 0):+g} dB against your everyday level.")
     if not part and not mood and speed < 0:
         try:
             w = await _call(tars.wake_voice)
@@ -503,7 +509,8 @@ async def voice(part: str = "", mood: str = "", speed: int = -1, loudness: int =
         if not m:
             return f"Unknown voice '{mood}'. Choose one of: {', '.join(tars_voices.MOODS)}."
         await _call(tars.mood_speeds, m, speed or None)
-        return (f"Done: your {m} voice now goes at {speed} percent." if speed
+        return (tars_settings.say_back(tars_settings.confirm((f"{m.capitalize()} speed", f"{speed} percent")))
+                if speed
                 else f"Done: your {m} voice now follows your overall speed.")
     out = []
     if speed >= 0:
@@ -531,7 +538,11 @@ async def filler_timing(wait_seconds: float) -> str:
     seconds (2-20; standard 4, so quick answers get none), or 0 for none at all while just
     thinking. Lines for looking, web searches and moving always play, since those take a
     while. Yours to tune; G may ask too ("only use fillers on long ones")."""
-    return tars_voices.set_filler_wait(wait_seconds)
+    out = tars_voices.set_filler_wait(wait_seconds)
+    if out.startswith("Done"):
+        return tars_settings.say_back(tars_settings.confirm(
+            ("Filler wait", f"{wait_seconds or 4} seconds")), out)
+    return out
 
 
 @mcp.tool()

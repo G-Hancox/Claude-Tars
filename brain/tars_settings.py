@@ -150,6 +150,18 @@ def humor_up_joke(old, new, pick=None):
     return (pick or random.choice)(jokes)
 
 
+def confirm(*pairs):
+    """The line to say back after any change: confirm(("Volume", "50 percent")) ->
+    'Volume, 50 percent. Confirmed.'"""
+    return " ".join(f"{what}, {value}." for what, value in pairs) + " Confirmed."
+
+
+def say_back(line, detail=""):
+    """A tool's answer after a change: the exact line to repeat to G, then the details."""
+    return (f"CHANGED. Repeat it back to G with exactly this line (out loud if you're talking "
+            f"through the body): \"{line}\"" + (f"\n\n{detail}" if detail else ""))
+
+
 def confirmation(changes, persona, old=None):
     """The exact line to say after a change, e.g. 'Humor level, 100 percent. Confirmed.'
     old: the settings before, so a big step up in humor (TARS mode) gets a joke on the end."""
