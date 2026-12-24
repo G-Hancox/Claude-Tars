@@ -249,8 +249,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 else:
                     self._send(503, {"error": "no wake word"})
             elif path == "/calibration":
-                self._send(200, {"joints": legs.calibration(), "released": legs.status()["released"],
-                                 "names": CAL_NAMES, "can_save": bool(getattr(cfg, "path", None))})
+                self._send(200, self._cal())
             elif path == "/levels":
                 if levels:
                     self._send(200, levels.get())
@@ -374,10 +373,10 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 from . import config as config_mod
                 saved = config_mod.save_legs(getattr(cfg, "path", None), data["save"])
                 legs.set_calibration(saved)
-                return self._send(200, {"saved": saved, "joints": legs.calibration()})
+                return self._send(200, self._cal(saved=saved))
             if data.get("preset"):
                 legs.preset()
-                return self._send(200, {"joints": legs.calibration()})
+                return self._send(200, self._cal())
             joint = data.get("joint")
             if joint not in CAL_NAMES:
                 raise BadRequest(f"joint must be one of {', '.join(CAL_NAMES)}")
@@ -385,7 +384,11 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 legs.hold(joint, data.get("value"))
             except (TypeError, ValueError) as e:
                 raise BadRequest(str(e))
-            self._send(200, {"joints": legs.calibration()})
+            self._send(200, self._cal())
+
+        def _cal(self, **extra):
+            return {"joints": legs.calibration(), "released": legs.status()["released"],
+                    "names": CAL_NAMES, "can_save": bool(getattr(cfg, "path", None)), **extra}
 
         def _release(self):
             legs.release()

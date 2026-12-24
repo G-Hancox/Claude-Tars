@@ -341,7 +341,7 @@ let lr="tars",LG=null,lpending={},lsend={};
 async function legs(action,extra){try{const r=await fetch("/api/control/do",{method:"POST",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({action,robot:lr,...(extra||{})})});const j=await r.json();
   if(!j.ok){toast(j.message,true);$("lstate").textContent="· body not answering";return}
-  if(j.message)toast(j.message);if(j.legs){LG=j.legs.joints?j.legs:{joints:j.legs.joints||j.legs};drawLegs()}}catch(e){toast("The tray isn't answering.",true)}}
+  if(j.message)toast(j.message);if(j.legs){LG={...(LG||{}),...j.legs};if(action==="legs_hold")LG.released=false;drawLegs()}}catch(e){toast("The tray isn't answering.",true)}}
 function holdSoon(joint,v){clearTimeout(lsend[joint]);lsend[joint]=setTimeout(()=>legs("legs_hold",{joint,value:v}),120)}
 function drawLegs(){const box=$("ljoints"),J=(LG&&LG.joints)||{},N=(LG&&LG.names)||{};
   $("lstate").textContent=LG?(LG.released?"· limp":"· holding")+(Object.keys(lpending).length?" · unsaved changes":""):"";
@@ -361,7 +361,7 @@ document.querySelectorAll("[data-lr]").forEach(b=>b.onclick=()=>{lr=b.dataset.lr
   document.querySelectorAll("[data-lr]").forEach(x=>x.classList.toggle("on",x===b));legs("legs_get")});
 $("lpreset").onclick=()=>legs("legs_preset");
 $("lrelease").onclick=()=>legs("legs_release");
-$("lsave").onclick=async()=>{if(!Object.keys(lpending).length){toast("Nothing changed to save");return}
+$("lsave").onclick=async()=>{if(!Object.keys(lpending).length){toast("Nothing set yet: move a joint, then press its Up/Down (or Forward/Back, Assembly) button to set that end from where it is",true);return}
   if(!(await ask("Save these to his Pi?\n\n"+Object.entries(lpending).map(([k,v])=>k+" = "+v).join("\n")+"\n\nHis walking uses them straight away.")))return;
   await legs("legs_save",{save:lpending});lpending={};drawLegs()};
 document.querySelectorAll('nav a[data-go="legs"]').forEach(a=>a.addEventListener("click",()=>legs("legs_get")));

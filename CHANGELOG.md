@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.61.1 (2026-12-24)
+- **Leg calibration fix:** after moving a slider, the end buttons stopped recording (the page lost the setting names), so Save always said nothing had changed. The page now keeps them, and the Pi sends them with every answer. Save's message also says what to do when nothing's set yet.
+
 ## 0.61.0 (2026-12-24)
 - **Leg calibration in Endurance:** a new Leg calibration page, for TARS or CASE. Each of the four joints has a slider and a number box (0-600, TARS-AI units); the servo goes there as you drag or when you press Enter. Buttons set where it is now as that joint's Up/Down (or Forward/Back) end or its assembly position; Save writes them into tars.json on his Pi and his walking uses them straight away, no restart. Also Hold assembly position (for fitting the horns) and Release. Pi: new GET /calibration and POST /calibrate_legs.
 
