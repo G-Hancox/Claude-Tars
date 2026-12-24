@@ -4,12 +4,12 @@ import tars_robot
 
 
 def case_humor_style(level):
-    """CASE doesn't joke. His "humor" setting is how much he opens up: from bare answers to a
-    little warmth and an extra remark, always conservative."""
+    """CASE doesn't joke. His "humor" setting is how much he opens up: from just the facts to
+    context and a remark of his own, always careful. Never quiet: straight to the point."""
     if level <= 20:
-        style = "Bare answers. Only what was asked, in as few words as it takes."
+        style = "Just the facts: what was asked, plainly, and nothing extra."
     elif level <= 50:
-        style = "Plain and brief, with a short, polite remark now and then when it fits."
+        style = "Plain and direct, with a polite remark now and then when it fits."
     elif level <= 80:
         style = ("A little more open: an extra sentence of context or a quiet observation about "
                  "what's going on, still brief and careful.")

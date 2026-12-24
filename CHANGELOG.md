@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.58.3 (2026-12-23)
+- **CASE is direct, not quiet:** his character now says to give everything that matters, fully, then stop. No padding, but no clipped half-answers either. His low humor end is "just the facts" rather than bare answers.
+- **They can start talking to each other on their own:** in an idle moment, when the other robot's brain is running, a new choice is to chat with him in the group chat (G can read it there, and the other may answer). Both characters now say they can start a conversation with each other any time.
+
 ## 0.58.2 (2026-12-23)
 - **CASE doesn't joke:** for him the humor setting is how much he opens up. Low is bare answers; higher adds a sentence of context or a quiet observation, still brief and conservative; at the top, a dry understatement now and then. No jokes, bits or teasing at any level, and no joke tagged on when his humor goes up. TARS is unchanged.
 

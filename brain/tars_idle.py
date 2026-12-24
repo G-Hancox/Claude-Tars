@@ -151,9 +151,9 @@ def parse_choice(reply):
                        re.MULTILINE | re.IGNORECASE)
         found[key] = m[-1].strip() if m else ""
     choice = found["CHOICE"].lower().strip(" .*")
-    choice = next((c for c in ("say", "show", "ask", "nothing") if choice.startswith(c)), None)
+    choice = next((c for c in ("say", "show", "ask", "chat", "nothing") if choice.startswith(c)), None)
     text = found["TEXT"].strip().strip('"').strip()
-    if choice in ("say", "show", "ask") and not text:
+    if choice in ("say", "show", "ask", "chat") and not text:
         choice = "nothing"
     if choice is None:
         return "nothing", "", "couldn't read his reply, so nothing happened"
@@ -397,10 +397,28 @@ class Idle:
                        "  know you asked),\n- or do nothing at all.\n"
                        "(Your screen isn't fitted yet, so showing something isn't an option today.)")
             choices = "say, ask or nothing"
+        other = self.other_robot()
+        if other:
+            options = options.replace("- or do nothing at all.",
+                                      f"- talk to {other} in the group chat you share (start a conversation, pass on\n"
+                                      f"  something you noticed, ask him something; G can read it, and {other} may answer),\n"
+                                      "- or do nothing at all.")
+            choices = choices.replace(" or nothing", ", chat or nothing")
         senses = ("Use your senses first, every time: look() through your camera before you choose "
                   "(it's quick, and nothing is saved), and check sensors() if they're fitted.")
         return PROMPT.format(when=f"{when} ({part})", recent=recent_text, senses=senses, name=tars_robot.NAME,
                              options=options, choices=choices), system
+
+    def other_robot(self):
+        """The other robot's name, if his brain is running (so a chat with him can happen)."""
+        try:
+            import tars_chat_app as chat_app
+            for key, r in tars_robot.ROBOTS.items():
+                if key != tars_robot.KEY and chat_app.sibling_on(key):
+                    return r["name"]
+        except Exception:  # noqa: BLE001
+            pass
+        return None
 
     def senses(self):
         """What he can sense right now, gathered for him so every moment starts from it: a
@@ -503,6 +521,15 @@ class Idle:
             if late:
                 self.log(f"dropped {choice}: {text}", f"{why} (not done: {late})", test)
                 return "dropped"
+        if choice == "chat":                      # to the other robot: no body needed
+            import tars_threads
+            try:
+                tars_threads.post_group(text)
+            except ValueError as e:
+                self.log(f"dropped chat: {text}", f"{why} ({e})", test)
+                return "dropped"
+            self.log(f"chatted: {text}", why, test)
+            return "chat"
         if choice != "nothing":
             try:
                 if self.tars.status().get("asleep"):
