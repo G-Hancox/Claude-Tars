@@ -278,7 +278,7 @@ function add(it){
   else if(BOT(it.who)&&(it.label==="filler"||(it.text.length<=40&&!it.label&&/^(?:[A-Z][^.!?]{0,30}[.!?]|\.\.\.)$/.test(it.text)&&busyFor(it.who.toLowerCase())))){
     d=el("div","fill"+(it.who==="CASE"?" case":""),it.text)}
   else{const cl=it.who==="Claude",mine=!BOT(it.who)&&!cl;d=el("div","msg "+(cl?"t cl":mine?"g":"t")+(it.who==="CASE"?" case":""));
-    const s=el("small",null,(cl?"CLAUDE · BUILDER":mine?"YOU":it.who)+" · "+fmt(it.time));
+    const s=el("small",null,(cl?"CLAUDE CODER":mine?"YOU":it.who)+" · "+fmt(it.time));
     const v=VIA[it.label]??it.label; if(v)s.append(el("span","via"," · "+v.toUpperCase()));
     const txt=document.createTextNode(it.text); d.append(s,txt);
     if(mine&&it.label==="voice"){const b=el("button","fixbtn","FIX");b.title="Heard wrong? Correct it, and he learns the words";

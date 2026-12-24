@@ -28,7 +28,7 @@ def path_for(day=None):
 MARKS = re.compile(r"\s*\[\s*(?:long\s+)?(?:beat|pause)\s*\]\s*|\s*\[\s*(?:loud|soft)\s*\]\s*", re.I)
 
 
-BUILDER_MARK = "(From Claude, the builder"
+BUILDER_MARKS = ("(From Claude Coder", "(From Claude, the builder")
 BUILDER = "Claude"
 
 
@@ -36,7 +36,7 @@ def from_builder(text):
     """A message Claude the builder typed (tars_builder puts a note in front of it): its own
     words, without the note, or None if it isn't one."""
     text = str(text or "").strip()
-    if not text.startswith(BUILDER_MARK):
+    if not text.startswith(BUILDER_MARKS):
         return None
     end = text.find(") ")
     return text[end + 2:].strip() if end > 0 else text

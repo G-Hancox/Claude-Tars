@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.59.5 (2026-12-24)
+- **Claude Coder:** the builder's chat bubble reads CLAUDE CODER, and his messages introduce him to the robots as Claude Coder.
+
 ## 0.59.4 (2026-12-24)
 - **Fillers aren't conversation:** the other robot's thinking fillers ("Almost.", "Stand by.") are left out of what each robot sees of the chat, so TARS doesn't answer CASE's "Almost." as if CASE said it.
 

@@ -28,9 +28,9 @@ MAX_MINUTES = 120
 CHOICES = (15, 30, 60, 120)
 POLL_S = 1.0
 CHAT_LINES = 80
-WHO = "Claude (builder)"
-PREFIX = ("(From Claude, the builder who writes your code, typing from G's claude.ai chat while G "
-          "has let him in; not G himself) ")
+WHO = "Claude Coder"
+PREFIX = ("(From Claude Coder, the Claude who writes your code, typing from G's claude.ai chat "
+          "while G has let him in; not G himself) ")
 REPLY_WAIT_S = 90
 
 # Endurance settings Claude may change (settings.json). Anything else is refused.
