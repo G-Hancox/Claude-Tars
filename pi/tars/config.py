@@ -152,7 +152,10 @@ class Config:
 
     # Wake word: say "Hey TARS", then talk. The PC side (brain/tars_voice.py) answers.
     wake_enabled: bool = True
-    wake_threshold: float = 0.84    # 0-1; lower = wakes more easily (and more by mistake)
+    wake_threshold: float = 0.84    # 0-1; lower = wakes more easily (and more by mistake). 0 = the model's own
+    # Which wake word model: "" = the built-in "Hey TARS". A trained one (like "Hey CASE") is
+    # sent from the PC to ~/.claude_wake/ and named here, e.g. "~/.claude_wake/hey_case.onnx".
+    wake_model: str = ""
     # Said after "Hey TARS", taking turns down the list ("" or [] = just beep)
     wake_reply: list = field(default_factory=lambda: ["Yes?", "You called?"])
     wake_reply_mood: str = "joy"    # which mood voice says it (TARS can change it)
@@ -274,8 +277,8 @@ def load(path=None):
         raise ValueError("voice_pace must be between 0.5 and 2.0 (1.0 = normal, higher = slower)")
     if cfg.persona not in ("claude", "tars"):
         raise ValueError('persona must be "claude" or "tars"')
-    if not 0 < cfg.wake_threshold < 1:
-        raise ValueError("wake_threshold must be between 0 and 1")
+    if not 0 <= cfg.wake_threshold < 1:
+        raise ValueError("wake_threshold must be between 0 and 1 (0 = the model's own)")
     if not isinstance(cfg.voice_steadiness, (int, float)) or not 0 <= cfg.voice_steadiness <= 1:
         raise ValueError("voice_steadiness must be between 0 and 1")
     if not isinstance(cfg.voice_sentence_pause, (int, float)) or not 0 <= cfg.voice_sentence_pause <= 2:

@@ -138,7 +138,8 @@ def main():
                         speaker.play_wav(beep_wav())     # no TARS voice: fall back to the beep
 
                 from .config import refresh_audio
-                det = Detector(cfg.wake_threshold, min_level=cfg.wake_min_level)
+                from .wake import model_path
+                det = Detector(cfg.wake_threshold, model_path=model_path(cfg), min_level=cfg.wake_min_level)
                 from . import wake_learn
                 det.personal = wake_learn.load_model(cfg.wake_personal_file)   # G's own voice, if trained
                 lst = WakeListener(ArecordStream(lambda: refresh_audio(cfg)), det, heard, busy=busy, beep=beep)

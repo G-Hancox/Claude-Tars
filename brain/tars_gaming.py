@@ -72,13 +72,16 @@ def training_now(now=None):
     now = now or time.time()
     who = None
     for key in tars_robot.ROBOTS:
-        log = os.path.join(tars_robot.folder_of(key), "voice-training", "train.log")
-        try:
-            if now - os.path.getmtime(log) < TRAINING_FRESH_S:
-                who = key
-                break
-        except OSError:
-            pass
+        for log in (os.path.join(tars_robot.folder_of(key), "voice-training", "train.log"),
+                    os.path.join(tars_robot.folder_of(key), "wake", "train.log")):
+            try:
+                if now - os.path.getmtime(log) < TRAINING_FRESH_S:
+                    who = key
+                    break
+            except OSError:
+                pass
+        if who:
+            break
     if who and not _was_training:
         _unload_model()                 # make room for the trainer at once
     _was_training = bool(who)

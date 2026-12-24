@@ -574,7 +574,7 @@ class TrayState:
             tell(f"Couldn't find the voice training scripts from WSL ({distro}). Looked for: {win}")
             return
         title = {"setup.sh": "Voice training setup", "train.sh": "Voice training",
-                 "export.sh": "Making the voice"}[script]
+                 "export.sh": "Making the voice", "wake.sh": "Wake word training"}[script]
         # A .bat in the robot's folder runs it in a window that stays open afterwards (cmd /k),
         # so G sees how it went. No nested quoting for cmd, start and wsl to garble.
         import tars_robot

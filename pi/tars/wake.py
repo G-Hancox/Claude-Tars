@@ -111,6 +111,12 @@ class Features:
 
 # ---- detector ---------------------------------------------------------------------------
 
+def model_path(cfg):
+    """The wake model to use: a trained one if wake_model names one that's there, else "Hey TARS"."""
+    p = os.path.expanduser(getattr(cfg, "wake_model", "") or "")
+    return p if p and os.path.isfile(p) else MODEL
+
+
 class Detector:
     """Scores the last second of audio. Same gates as TARS-AI's: quiet, low SNR, bangs,
     rumbles and non-speech are rejected before the model runs; two hits in the last five
@@ -134,6 +140,8 @@ class Detector:
             name_in, name_out = sess.get_inputs()[0].name, sess.get_outputs()[0].name
             model = lambda feat: float(sess.run([name_out], {name_in: feat[None].astype(np.float32)})[0][0][0])  # noqa: E731
         self.model = model
+        if not threshold:                    # 0: the threshold the model was trained for
+            threshold = float(meta.get("optimal_threshold") or 0.84)
         self.threshold = threshold
         # Quietest sound worth scoring. The model doesn't care how loud you are (its features
         # are normalised), so this only filters room hiss; set too high, you have to shout.
@@ -585,7 +593,7 @@ def main():
     from . import config as config_mod
     args = [a for a in sys.argv[1:] if a != "--config"]      # "live tars.json" or "live --config tars.json"
     cfg = config_mod.load(args[1] if len(args) > 1 else None)
-    det = Detector(cfg.wake_threshold, min_level=cfg.wake_min_level)
+    det = Detector(cfg.wake_threshold, model_path=model_path(cfg), min_level=cfg.wake_min_level)
     if args[:1] == ["test"]:
         print(f"threshold {det.threshold:.2f} (scores 0-1; the wake phrase should score well above the rest)")
         voices = [("espeak", ["espeak-ng", "--stdin", "--stdout"])]

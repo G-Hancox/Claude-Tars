@@ -159,6 +159,10 @@ class Tars:
         """Send a trained voice file to his body (TARS-trained.onnx, then its .onnx.json)."""
         return self._request("POST", f"/voice_upload?file={urllib.parse.quote(name)}", data, timeout=300)
 
+    def upload_wake_model(self, name, data):
+        """Send a trained wake word (hey_case.onnx, then hey_case_meta.json) to his body."""
+        return self._request("POST", f"/wake_model?file={urllib.parse.quote(name)}", data, timeout=120)
+
     def use_voice(self, which):
         """"trained" or "community": his body switches voice and restarts."""
         return self._request("POST", "/voice_use", {"voice": which}, timeout=15)

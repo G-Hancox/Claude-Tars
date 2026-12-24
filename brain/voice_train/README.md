@@ -20,3 +20,14 @@ Personal use only: a voice trained on a real actor stays on your robot.
 
 
 While it trains, train.sh keeps a copy of its output in `.claude_<robot>\voice-training\train.log`; the Control Center reads it for the round, time left and finish time.
+
+## Wake word ("Hey CASE")
+
+`wake.sh case` trains a robot's own wake word (Endurance → Wake word → Train). It makes thousands
+of examples of the phrase with every Piper voice it finds (the robots' trained voices, the PC
+voice, and Piper's 900-speaker LibriTTS voice, downloaded once into `~/voice-train/wake-voices`),
+adds sound-alikes, half-phrases, "Hey TARS", real speech from the voice-training clips and noise
+as "not it", mixes in G's own recordings (only their sound features, `wake/mine.npz`), and trains
+a small network on the same 62x39 features the Pi's detector uses. Output: `hey_case.onnx`,
+`hey_case_meta.json` (with the threshold it picked) and `report.txt` in `.claude_case\wake\`.
+The examples are cached in `~/voice-train/wake-case-data.npz`; `--fresh` makes new ones.

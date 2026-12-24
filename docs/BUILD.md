@@ -137,7 +137,9 @@ way, with hostname `case`.
   (`cp case.example.json tars.json`): his wake reply is just "Yes?" in an even voice, and his
   screens show CASE. His screen colour is `screens_color`; it's the film's cyan to start.
   Calibrate his legs from Endurance's Leg calibration page with CASE picked.
-- His wake word is still "Hey TARS": there's no "Hey CASE" model yet. That needs training a
-  wake word of his own before his body goes live.
+- His wake word is "Hey CASE", trained on your PC: Endurance → Voice training → **Wake word**.
+  Record yourself saying it (and something else) about 30 times each through TARS's mic, press
+  **Train Hey CASE** (about an hour on the graphics card; it makes thousands of examples in other
+  voices too), then **Put on CASE's body**. Until it's there, his Pi falls back to "Hey TARS".
 - He has almost no filler lines on purpose: nothing at first, "Still on it." and the like once
   an answer runs past 12 s.

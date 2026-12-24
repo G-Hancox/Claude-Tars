@@ -36,6 +36,7 @@ If the TARS_TOKEN environment variable is set, POST requests must send the same
 value in an X-TARS-Token header.
 """
 import json
+import re
 import math
 import os
 import threading
@@ -343,6 +344,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/calibrate_sensors": self._calibrate_sensors,
                 "/calibrate_legs": self._calibrate_legs,
                 "/voice_upload": self._voice_upload, "/voice_use": self._voice_use,
+                "/wake_model": self._wake_model,
             }.get(path)
             if not route:
                 return self._send(404, {"error": "not found"})
@@ -435,6 +437,30 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 f.write(data)
             os.replace(tmp, os.path.join(folder, name))
             self._send(200, {"saved": name, "bytes": len(data)})
+
+        def _wake_model(self):
+            """A wake word model trained on the PC (?file=hey_case.onnx or hey_case_meta.json),
+            saved in ~/.claude_wake/. Takes effect when wake_model names it, after a restart."""
+            from urllib.parse import parse_qs, urlsplit
+            name = (parse_qs(urlsplit(self.path).query).get("file") or [""])[0]
+            if not re.fullmatch(r"hey_[a-z]{2,12}(\.onnx|_meta\.json)", name):
+                raise BadRequest("file must be hey_<name>.onnx or hey_<name>_meta.json")
+            data = self._body(8 * 1024 * 1024)
+            if not data:
+                raise BadRequest("empty file")
+            if name.endswith(".json"):
+                try:
+                    json.loads(data)
+                except ValueError:
+                    raise BadRequest("the meta file must be JSON") from None
+            folder = os.path.expanduser("~/.claude_wake")
+            os.makedirs(folder, exist_ok=True)
+            tmp = os.path.join(folder, name + ".part")
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, os.path.join(folder, name))
+            using = os.path.expanduser(getattr(cfg, "wake_model", "") or "") == os.path.join(folder, name)
+            self._send(200, {"saved": name, "bytes": len(data), "in_use_after_restart": using})
 
         def _voice_use(self):
             """{"voice": "trained" | "community"}: pick his voice, then restart to load it. The

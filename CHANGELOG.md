@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.67.0 (2026-12-24)
+- **"Hey CASE" wake word:** a new Wake word page in Endurance. Record yourself saying "Hey CASE" (and something else) through TARS's mic; only the sound features are kept, never the audio. Train Hey CASE runs brain/voice_train/wake.sh in WSL: thousands of generated examples in every voice on the PC plus Piper's 900-speaker LibriTTS voice, sound-alikes, "Hey TARS", half-phrases, real speech and noise as "not it", your recordings weighted up, then a small network on the same features the Pi hears. It picks its own threshold and writes a report. Put on CASE's body sends it to his Pi.
+- **Pi:** wake_model chooses a trained wake word (falls back to Hey TARS if it isn't there); wake_threshold 0 uses the model's own; POST /wake_model takes the trained files. case.example.json points at hey_case.onnx.
+- While a wake word trains, their own minds step off the graphics card, as for voice training.
+
 ## 0.66.3 (2026-12-24)
 - **Filler lines from G's doc:** TARS's waiting, dry and taking-long lines are the ones G set in the "TARS and CASE" doc (his longer and longest lines are kept). CASE now has short waiting lines too: Stand by, Give me a second, One moment, Yeah; Thinking, Calculating, Working on it when his humor's up. TARS's own fillers.json on the PC was updated to match (backup kept).
 

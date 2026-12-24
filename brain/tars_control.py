@@ -198,6 +198,69 @@ def _safe(fn, default):
 
 # ---- buttons -----------------------------------------------------------------------------------
 
+def _wake_action(state, a, body):
+    """The "Hey CASE" card: record G saying it (or something else), train, send to his body."""
+    import tars_robot
+    import tars_wake_record as wr
+    robot = body.get("robot") if body.get("robot") in tars_robot.ROBOTS and body.get("robot") != "tars" else "case"
+    name = tars_robot.ROBOTS[robot]["name"]
+
+    def info(msg="", ok=True):
+        m = wr.model_files(robot)
+        try:
+            meta = json.load(open(m["meta"], encoding="utf-8")) if m["meta"] else None
+        except (OSError, ValueError):
+            meta = None
+        return {"ok": ok, "message": msg, "wake": {"robot": robot, "counts": wr.counts(robot),
+                "model": bool(m["onnx"]), "meta": meta, "report": m["report"]}}
+
+    if a == "wake_get":
+        return info()
+    if a == "wake_forget":
+        wr.forget(robot)
+        return info("your recordings' numbers are gone")
+    if a == "wake_rec":
+        positive = body.get("kind") != "other"
+        mic = None
+        for key in (robot, "tars"):                       # his own mic if he has a body, else TARS's
+            try:
+                b = state.body(key)
+                b.status()
+                mic = b
+                break
+            except Exception:  # noqa: BLE001
+                continue
+        if mic is None:
+            return info("no robot body is on to record with: switch TARS's body on", ok=False)
+        try:
+            wav = mic.listen(wr.RECORD_S)
+            c = wr.add(wav, positive, robot)
+            del wav
+        except ValueError as e:
+            return info(str(e), ok=False)
+        except Exception as e:  # noqa: BLE001
+            return info(f"couldn't record: {e}", ok=False)
+        return info(("got it" if positive else "got it, kept as 'not the name'") + f" ({c['yes']} / {c['other']})")
+    if a == "wake_train":
+        state.voice_job("wake.sh", robot)
+        return info(f"Hey {name} training started in its own window (about an hour the first time)")
+    if a == "wake_put":
+        m = wr.model_files(robot)
+        if not m["onnx"]:
+            return info("train it first", ok=False)
+        try:
+            b = state.body(robot)
+            fn = os.path.basename(m["onnx"])
+            b.upload_wake_model(fn, open(m["onnx"], "rb").read())
+            if m["meta"]:
+                b.upload_wake_model(os.path.basename(m["meta"]), open(m["meta"], "rb").read())
+            b.restart()
+        except Exception as e:  # noqa: BLE001
+            return info(f"{name}'s body didn't take it: {e}", ok=False)
+        return info(f"sent to {name}'s body; he restarts to use it (wake_model in his tars.json)")
+    return info("unknown wake action", ok=False)
+
+
 def do(state, body):
     """Run one button. Returns {ok, message}."""
     import tars_robot
@@ -317,6 +380,8 @@ def do(state, body):
                                                   lambda: tars_pc_voice.try_mood(robot, mood, speed, text), robot),
                          daemon=True).start()
         state.message = "making it..."
+    elif a.startswith("wake_"):
+        return _wake_action(state, a, body)
     elif a in ("legs_test", "legs_stop"):
         key = body.get("robot") or "tars"
         if key not in tars_robot.ROBOTS:

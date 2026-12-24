@@ -35,6 +35,9 @@ nav .foot{margin-top:auto;font:11px var(--mono);color:var(--faint);padding:8px;l
 .lmv button{padding:5px 0;font-size:10px;letter-spacing:0}.lmv input[type=range]{width:100%;accent-color:var(--amber)}.lmv input[type=number]{width:100%;text-align:center;padding-left:2px;padding-right:2px}
 .lc{display:grid;gap:4px}.lc input{width:100%;text-align:center;font-size:14px;padding-left:2px;padding-right:2px}.lc button{padding:3px 0;font-size:9px;letter-spacing:0}
 .lc.changed input{border-color:var(--amber);color:var(--amber)}.lc.na{text-align:center;color:var(--line)}
+.wgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.wcount{margin-top:10px;font-size:12px;color:var(--dim)}.wcount b{color:var(--fg,#e8eef0);font-size:16px}
+.wreport{margin:8px 0 0;font-size:11px;color:var(--dim);white-space:pre-wrap;font-family:inherit;max-height:96px;overflow:auto}
 .lhead{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;margin-bottom:10px}
 .ltabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
 .ltabs button{padding:8px 4px;font-size:11px}.ltabs button.on{border-color:var(--amber);color:var(--amber)}
@@ -119,7 +122,7 @@ input:focus{border-color:var(--amber)}
 <div class="app">
 <nav class="frame">
   <div class="brand">ENDURANCE</div>
-  <a data-go="home" class="on">Robots &amp; settings</a><a data-go="voice">Voice training</a><a data-go="legs">Leg calibration</a><a data-go="people">People</a>
+  <a data-go="home" class="on">Robots &amp; settings</a><a data-go="voice">Voice training</a><a data-go="wake">Wake word</a><a data-go="legs">Leg calibration</a><a data-go="people">People</a>
   <a id="openchat">Open chat ↗</a>
   <div class="foot"><span id="ver">—</span><br><span id="brainline">checking…</span><br>Close this window any time:<br>TARS keeps running in the tray.</div>
 </nav>
@@ -199,6 +202,17 @@ input:focus{border-color:var(--amber)}
       <button data-m="15">15 min</button><button data-m="30">30 min</button><button data-m="60">1 hr</button><button data-m="120">2 hr</button></div>
     <div class="btns" style="grid-template-columns:1fr;margin-top:8px"><button class="warn" id="bclose" hidden>Close now</button></div>
     <ul id="blog" class="cap" style="list-style:none;margin:8px 0 0;padding:0;font-size:11px;max-height:84px;overflow:auto"></ul></div>
+  <div class="frame span3" id="wake" data-page="wake"><div class="label">Wake word · Hey CASE <span id="wstate"></span></div>
+    <div class="wgrid">
+      <div><div class="row" style="border:0;padding:0 0 6px"><span>1. Your voice<small>Press a button, then speak into TARS's mic (or CASE's, once he has a body). Only the sound's numbers are kept, never the recording. About 30 of each is good.</small></span></div>
+        <div class="btns"><button id="wyes" class="hot">Say “Hey CASE”</button><button id="wno">Say something else</button></div>
+        <div class="wcount" id="wcount">—</div></div>
+      <div><div class="row" style="border:0;padding:0 0 6px"><span>2. Train<small>Makes thousands of examples in other voices, mixes in yours, and trains on the graphics card in its own window: about an hour the first time. Best after TARS's voice training is done.</small></span></div>
+        <div class="btns" style="grid-template-columns:1fr"><button id="wtrain">Train Hey CASE</button></div>
+        <pre class="wreport" id="wreport">Not trained yet.</pre></div>
+      <div><div class="row" style="border:0;padding:0 0 6px"><span>3. Put it on his body<small>Sends it to CASE's Pi; his tars.json (from case.example.json) already points at it. He restarts to use it.</small></span></div>
+        <div class="btns" style="grid-template-columns:1fr"><button id="wput">Put on CASE's body</button><button id="wforget" class="warn">Forget my recordings</button></div></div>
+    </div></div>
   <div class="frame span3" id="legs" data-page="legs"><div class="label">Leg calibration <span id="lstate"></span></div>
     <div class="lhead"><span>Move a servo with its slider, ±10 or a typed number (Enter); press ◀ here in a column to use where it is now, or type the number in. Changed boxes go orange; Save writes them to his Pi.
       <small style="display:block;color:var(--dim);font-size:11px;margin-top:6px;line-height:1.5">
@@ -369,6 +383,25 @@ function builder(){const B=S.builder;if(!B){$("bstate").textContent="· not runn
     (B.log||[]).slice().reverse().forEach(t=>ul.append(el("li",null,t.replace(/^\d{4}-\d\d-\d\d /,""))))}}
 document.querySelectorAll("#bopen button").forEach(b=>b.onclick=()=>act({action:"builder_open",minutes:+b.dataset.m}));
 $("bclose").onclick=()=>act({action:"builder_close"});
+// ---- wake word ----
+let W=null;
+async function wake(action,extra,label){const btns=["wyes","wno","wtrain","wput","wforget"].map($);btns.forEach(b=>b.disabled=true);
+  if(label)$("wstate").textContent="· "+label;
+  try{const r=await fetch("/api/control/do",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,robot:"case",...(extra||{})})});
+    const j=await r.json();if(j.message)toast(j.message,!j.ok);if(j.wake){W=j.wake;drawWake()}}
+  catch(e){toast("The tray isn't answering.",true)}finally{btns.forEach(b=>b.disabled=false);drawWake()}}
+function drawWake(){if(!W){return}const c=W.counts||{};
+  $("wcount").innerHTML="Yours: <b>"+(c.yes||0)+"</b> “Hey CASE” · <b>"+(c.other||0)+"</b> something else";
+  $("wreport").textContent=W.report||(W.model?"Trained.":"Not trained yet.");
+  $("wstate").textContent=W.model?"· trained"+(W.meta?" ("+W.meta.trained_at+")":""):"· not trained";
+  $("wput").disabled=!W.model}
+$("wyes").onclick=()=>wake("wake_rec",{kind:"yes"},"listening: say “Hey CASE” now");
+$("wno").onclick=()=>wake("wake_rec",{kind:"other"},"listening: say anything else now");
+$("wtrain").onclick=async()=>{if(await ask("Train Hey CASE now?\n\nIt runs in its own window on the graphics card, about an hour the first time. While it runs, their own minds step off the card and Claude answers."))wake("wake_train")};
+$("wput").onclick=async()=>{if(await ask("Send Hey CASE to CASE's body? He restarts to use it."))wake("wake_put")};
+$("wforget").onclick=async()=>{if(await ask("Forget all your Hey CASE recordings' numbers? You'd record them again."))wake("wake_forget")};
+document.querySelectorAll('nav a[data-go="wake"]').forEach(a=>a.addEventListener("click",()=>wake("wake_get")));
+if(document.querySelector("#wake.shown"))setTimeout(()=>wake("wake_get"),400);
 // ---- leg calibration ----
 // rows: [joint, label, kind]; columns: [title, which setting of the joint (0 first end, 1 second end, 2 neutral), kind it applies to]
 const LROWS=[["left_height","Left height","h"],["right_height","Right height","h"],["left_leg","Left swing","s"],["right_leg","Right swing","s"]];

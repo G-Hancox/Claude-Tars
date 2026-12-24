@@ -1876,3 +1876,15 @@ class TwinScreenTests(unittest.TestCase):
         self.assertTrue(cols)                                  # something drawn, one hue only
         sp.speech_timing = (time.monotonic() - 10, 4.0)
         self.assertEqual(d._typed(0, d._state(0))[0], line)
+
+
+class WakeModelTests(unittest.TestCase):
+    def test_trained_model_used_only_when_there(self):
+        import tempfile, os
+        from tars import wake
+        cfg = Config()
+        self.assertEqual(wake.model_path(cfg), wake.MODEL)
+        cfg.wake_model = os.path.join(tempfile.mkdtemp(), "hey_case.onnx")
+        self.assertEqual(wake.model_path(cfg), wake.MODEL)          # not sent yet: Hey TARS
+        open(cfg.wake_model, "wb").write(b"x")
+        self.assertEqual(wake.model_path(cfg), cfg.wake_model)

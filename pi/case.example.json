@@ -1,6 +1,8 @@
 {
   "mock": false,
 
+  "wake_model": "~/.claude_wake/hey_case.onnx",
+  "wake_threshold": 0,
   "wake_reply": ["Yes?"],
   "wake_reply_mood": "neutral",
 
