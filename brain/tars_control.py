@@ -141,7 +141,8 @@ def snapshot(state):
                      "chat_on_power_on": _safe(state.chat_on_power_on, False),
                      "gaming": _safe(state.gaming, False)},
         "robots": robots, "people": people,
-        "update_ready": bool(getattr(state, "update_ready", None)),
+        "update_ready": isinstance(getattr(state, "update_ready", None), str),
+        "job": (lambda j: j if isinstance(j, str) else None)(getattr(state, "job", None)),   # a long job's progress
         "training": {k: training(k) for k in tars_robot.ROBOTS},
     }
 

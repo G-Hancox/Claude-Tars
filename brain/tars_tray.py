@@ -358,14 +358,20 @@ class TrayState:
         self._finding_sounds = True
 
         def tell(msg):
-            self.message = msg
+            self.message = self.job = f"Thinking sounds: {msg}"
+            try:
+                self.brain.log.write(f"(thinking sounds) {msg}\n")
+            except Exception:  # noqa: BLE001
+                pass
         try:
+            tell("starting: loading Whisper...")
             n = tars_hesitations.harvest(key, progress=tell)
             if n:
-                self.message = (f"{n} thinking sounds saved. Hear them with 'Hear thinking sounds'; "
-                                "'Use trained on body' sends them to his body too")
+                tell(f"done: {n} saved. Press 'Hear thinking sounds'; 'Use trained on body' sends them too")
+            else:
+                tell("done, but none clean enough were found")
         except Exception as e:  # noqa: BLE001
-            self.message = f"couldn't find thinking sounds: {e}"
+            tell(f"couldn't: {e}")
         finally:
             self._finding_sounds = False
 
