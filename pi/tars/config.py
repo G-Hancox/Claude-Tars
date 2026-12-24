@@ -210,6 +210,11 @@ def save_legs(path, values):
         if k == "release_after_move":
             clean[k] = bool(v)
             continue
+        if k == "move_time_scale":                 # 1 = normal; 0.5 = twice as fast
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0.3 <= v <= 2.0:
+                raise ValueError("move_time_scale must be between 0.3 (fast) and 2.0 (slow)")
+            clean[k] = round(float(v), 3)
+            continue
         if k not in LEG_KEYS:
             raise ValueError(f"{k} isn't a leg calibration setting")
         if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0 <= v <= 600:

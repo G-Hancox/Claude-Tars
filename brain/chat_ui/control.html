@@ -210,6 +210,9 @@ input:focus{border-color:var(--amber)}
     <div class="ltable" id="ltable"></div>
     <div class="lhold"><input type="checkbox" id="lmargin" checked><span onclick="$('lmargin').click()">◀ here on an end backs off 10 toward neutral <small>(so the servo never sits against its stop)</small></span></div>
     <div class="lhold" style="margin-top:4px"><input type="checkbox" id="lhold"><span onclick="$('lhold').click()">Hold the legs after each move <small>(off: they go limp between moves; on: they stay at standing)</small></span></div>
+    <div class="lhold" style="margin-top:8px;gap:12px"><span style="flex:none">Move speed</span>
+      <input type="range" id="lspeed" min="0.5" max="3" step="0.1" value="1" style="width:220px;height:auto;accent-color:var(--amber)">
+      <b id="lspeedv" style="min-width:40px">1×</b><small id="lspeedt">one step forward ≈ 2.8 s</small></div>
     <div class="btns" style="grid-template-columns:auto repeat(4,1fr);margin-top:10px;align-items:center">
       <span style="font-size:10px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase">Test after saving</span>
       <button data-ltest="stand">Stand</button><button data-ltest="step_forward">One step forward</button><button data-ltest="step_backward">One step back</button><button id="lstop" class="warn">Stop</button></div>
@@ -383,7 +386,9 @@ const lnow={};
 function moveTo(j,v){const d=LG&&LG.joints&&LG.joints[j];if(!d)return;v=Math.max(0,Math.min(600,Math.round(+v||0)));d.now=v;
   if(lnow[j]){lnow[j].sl.value=v;lnow[j].num.value=v}
   clearTimeout(lsendT[j]);lsendT[j]=setTimeout(()=>legs("legs_hold",{joint:j,value:v}),120)}
+function showSpeed(v){$("lspeedv").textContent=(+v).toFixed(1)+"×";$("lspeedt").textContent="one step forward ≈ "+(2.76/v).toFixed(1)+" s"+(v>2?" · fast: watch for slipping and wobble":"")}
 function drawLegs(){const J=(LG&&LG.joints)||{},N=(LG&&LG.names)||{};lstat();$("lhold").checked=!!(LG&&LG.hold_after_move);
+  if(LG&&LG.move_time_scale){const v=Math.round(10/LG.move_time_scale)/10;$("lspeed").value=v;showSpeed(v)}
   const t=$("ltable");t.innerHTML="";
   ["Servo","Move it (0–600)",...LCOLS.map(c=>c[0])].forEach(h=>t.append(el("div","h",h)));
   LROWS.forEach(([j,lab,kind])=>{const d=J[j],nm=N[j]||[];
@@ -414,6 +419,8 @@ document.querySelectorAll("[data-ltest]").forEach(b=>b.onclick=async()=>{if(Obje
   if(b.dataset.ltest!=="stand"&&!(await ask("Put him on a flat floor, clear of edges, and stay close. Go?")))return;
   legs("legs_test",{move:b.dataset.ltest})});
 $("lstop").onclick=()=>legs("legs_stop");
+$("lspeed").oninput=()=>showSpeed($("lspeed").value);
+$("lspeed").onchange=()=>legs("legs_save",{save:{},speed:+$("lspeed").value});
 $("lsave").onclick=async()=>{if(!Object.keys(lpending).length){toast("Nothing changed yet: type a number in a box, or move a servo and press ◀ here",true);return}
   if(!(await ask("Save these to his Pi?\n\n"+Object.entries(lpending).map(([k,v])=>k+" = "+v).join("\n")+"\n\nHis walking uses them straight away.")))return;
   await legs("legs_save",{save:lpending});lpending={};drawLegs()};

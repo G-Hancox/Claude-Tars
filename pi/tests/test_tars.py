@@ -1843,3 +1843,14 @@ class LegCalibrationTests(unittest.TestCase):
             config_mod.save_legs(path, {"mock": False})
         with self.assertRaises(ValueError):
             config_mod.save_legs(None, {"back_left_leg": 400})
+
+
+class MoveSpeedTests(unittest.TestCase):
+    def test_speed_saves_and_applies(self):
+        import json, tempfile
+        from tars import config as config_mod
+        path = tempfile.mktemp(suffix=".json")
+        config_mod.save_legs(path, {"move_time_scale": 0.5})
+        self.assertEqual(json.load(open(path))["move_time_scale"], 0.5)
+        with self.assertRaises(ValueError):
+            config_mod.save_legs(path, {"move_time_scale": 0.1})

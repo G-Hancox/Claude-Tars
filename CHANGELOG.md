@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.65.0 (2026-12-24)
+- **Move speed slider:** on the Leg calibration page, 0.5x to 3x (1x = as before, a step forward in about 2.8 s; 2x about 1.4 s). Saved on his Pi (move_time_scale in tars.json) and used straight away.
+
 ## 0.64.2 (2026-12-24)
 - **Leg calibration, test and margin:** ◀ here on an end backs off 10 toward neutral by itself (a tick box, on by default), so no servo is set against its stop. New test buttons on the same page: Stand, One step forward, One step back and Stop.
 
