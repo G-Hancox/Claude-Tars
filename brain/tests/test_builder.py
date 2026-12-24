@@ -73,3 +73,10 @@ class RunnerTests(unittest.TestCase):
     def test_answered_skips_fillers(self):
         self.assertTrue(b.answered("10:00:00  CASE: Done.", "CASE"))
         self.assertFalse(b.answered("10:00:00  CASE (filler): Still on it.", "CASE"))
+
+
+class BubbleTests(unittest.TestCase):
+    def test_builder_lines_are_written_as_claude(self):
+        import tars_transcript
+        self.assertEqual(tars_transcript.from_builder(b.PREFIX + "Hi both."), "Hi both.")
+        self.assertIsNone(tars_transcript.from_builder("Hi both."))

@@ -133,7 +133,9 @@ def context(thread, current=None, n=CONTEXT_LINES, rows=None):
         if not it or it["who"] == "PC" or it["text"] in ("…", "..."):
             continue
         picked.append(it)
-    if picked and current and picked[-1]["who"] == "G" and picked[-1]["text"] == " ".join(current.split()):
+    if current and tars_transcript.from_builder(current) is not None:
+        current = tars_transcript.from_builder(current)
+    if picked and current and picked[-1]["who"] in ("G", "Claude") and picked[-1]["text"] == " ".join(current.split()):
         picked = picked[:-1]
     picked = picked[-n:]
     if not picked:

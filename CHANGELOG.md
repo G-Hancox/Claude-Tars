@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.59.3 (2026-12-24)
+- **Claude gets his own chat bubble:** messages from Claude the builder are written as "Claude" in the transcripts, not as G, and show in the chat window in their own color, labelled CLAUDE · BUILDER. The robots' conversation history shows them as Claude's too, so they don't take him for G.
+
 ## 0.59.2 (2026-12-24)
 - **Endurance fits the screen:** three pages instead of one long scroll. Robots & settings (both units, power, behavior, Builder access, maintenance), Voice training, and People. It remembers the page you were on. Long "who he's becoming" lists and the builder log scroll inside their own cards.
 

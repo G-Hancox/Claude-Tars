@@ -28,10 +28,27 @@ def path_for(day=None):
 MARKS = re.compile(r"\s*\[\s*(?:long\s+)?(?:beat|pause)\s*\]\s*|\s*\[\s*(?:loud|soft)\s*\]\s*", re.I)
 
 
+BUILDER_MARK = "(From Claude, the builder"
+BUILDER = "Claude"
+
+
+def from_builder(text):
+    """A message Claude the builder typed (tars_builder puts a note in front of it): its own
+    words, without the note, or None if it isn't one."""
+    text = str(text or "").strip()
+    if not text.startswith(BUILDER_MARK):
+        return None
+    end = text.find(") ")
+    return text[end + 2:].strip() if end > 0 else text
+
+
 def write(who, text, kind="said", when=None):
     """Add one line to the day's transcript. Timing and emphasis marks ([beat], [loud]...) are
-    for his voice only, so they're left out."""
+    for his voice only, so they're left out. Claude the builder's messages arrive as G's: they're
+    written as his own, so the chat shows him in his own bubble and nobody takes him for G."""
     when = when or dt.datetime.now()
+    if who == "G" and from_builder(text) is not None:
+        who, text = BUILDER, from_builder(text)
     text = " ".join(MARKS.sub(" ", str(text)).split())
     if not text:
         return None
