@@ -109,6 +109,29 @@ def _watch_body(client, sleep=time.sleep):
             _state["off_until"] = time.monotonic() + 3600
 
 
+def _mood_file(robot=None):
+    return os.path.join(tars_robot.folder_of(robot or tars_robot.KEY), "mood-speeds.json")
+
+
+def keep_mood_speeds(speeds, robot=None):
+    """A copy of his body's mood speeds ({"joy": 115, ...}), so the PC voice uses them too
+    while the body's off."""
+    if not isinstance(speeds, dict):
+        return
+    clean = {str(k): float(v) for k, v in speeds.items() if isinstance(v, (int, float))}
+    with open(_mood_file(robot), "w", encoding="utf-8") as f:
+        json.dump(clean, f, indent=1)
+    _state["engine_key"] = None
+
+
+def mood_speeds(robot=None):
+    try:
+        with open(_mood_file(robot), encoding="utf-8") as f:
+            return {str(k): float(v) for k, v in json.load(f).items()}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
 def note_body(on, client=None):
     """The brain knows his body is off (or back): lines go to the right place from the first."""
     _state["off_until"] = 0.0 if on else time.monotonic() + 3600
@@ -295,6 +318,7 @@ def engine(robot=None):
            os.path.getmtime(sounds) if os.path.isdir(sounds) else 0)
     if _state["engine_key"] != key:
         _state["engine"], _state["engine_key"] = make_engine(path, kind, robot), key
+        _state["engine"].mood_speeds = mood_speeds(robot)     # as his body has them
     return _state["engine"]
 
 

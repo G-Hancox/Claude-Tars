@@ -224,6 +224,10 @@ class PiperVoiceEngine:
         if speed:
             outer = getattr(tl, "length", None)
             tl.length = 100.0 / max(50, min(200, float(speed)))
+            if getattr(self, "speed_on_pace", False):
+                # the trained voice: a mood's (or a line's) speed is on top of the pace tuned
+                # for it, so 100 % means "his tuned pace", not the raw speed of the recordings
+                tl.length *= self.length_scale
             try:
                 return self.wav(text, emotion, sounds=sounds)
             finally:
@@ -517,6 +521,7 @@ def trained_engine(model, cfg, **change):
                            v["reverb"], cfg.voice_reverb_room,
                            hesitations=os.path.join(os.path.dirname(os.path.expanduser(model)), HES_DIR))
     eng.drive_style = "hard" if v.get("hard_clip") else "soft"
+    eng.speed_on_pace = True
     return eng
 
 

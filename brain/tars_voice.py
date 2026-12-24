@@ -1297,6 +1297,7 @@ def main(argv=None):
         try:
             import tars_pc_voice
             tars_pc_voice.note_body(True)        # he's on: lines go to his body again
+            tars_pc_voice.keep_mood_speeds(tars.mood_speeds())   # so the PC voice matches him
         except Exception:  # noqa: BLE001
             pass
         fresh = just_switched_on(tars)           # a real power-on, or only the PC brain restarting?

@@ -1779,3 +1779,18 @@ class SoftDriveTests(unittest.TestCase):
             b = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2") / 32767
         self.assertLess(np.max(np.abs(b)), 0.98)                   # no flat-topped clip
         self.assertGreater(np.max(np.abs(b[4000:])), 0.1)          # the quiet tail is still there
+
+
+class SpeedOnPaceTests(unittest.TestCase):
+    def test_mood_speed_scales_the_trained_pace(self):
+        from tars.audio import PiperVoiceEngine
+        e = PiperVoiceEngine.__new__(PiperVoiceEngine)
+        e.length_scale, e.respell, e.reverb, e.CACHE_MAX_CHARS = 1.2, {}, 0.0, 120
+        e.hesitations = {}
+        seen = []
+        e._wav_uncached = lambda t, emo=None: seen.append(round(e._length(), 3)) or b""
+        e.mood_speeds = {"joy": 120}
+        e.wav("Hi.", "joy")
+        e.speed_on_pace = True
+        e.wav("Hey.", "joy")
+        self.assertEqual(seen, [round(100 / 120, 3), round(1.2 * 100 / 120, 3)])

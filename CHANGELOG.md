@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.55.4 (2026-12-23)
+- **Mood speeds work with the tuned pace:** with the trained voice, a mood's speed (and a line type's, like replies) now goes on top of the pace you tuned: 100 % is his tuned pace, 120 % a fifth quicker than that. Before, any mood or line speed replaced the tuned pace with the raw speed of the recordings. The community voice works as before.
+- **The PC voice uses his mood speeds too:** each time his body connects, the brain keeps a copy of its mood speeds, so his voice on the PC speakers keeps them while the body's off.
+
 ## 0.55.3 (2026-12-23)
 - **Chat replies are spoken with the body off:** typing to him while his body's off went down an older path that answered in the chat window only, so you heard his fillers but never his reply. That path now says the reply on the PC speakers too (with Voices on the PC on, unless muted), in his voice and speed.
 - **The brain tells the PC voice the body's off** as soon as it starts waiting for him, so even the first filler after a restart doesn't sit waiting on the body and come out after the reply. It hands back to the body when he connects.
