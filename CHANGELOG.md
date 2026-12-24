@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.67.1 (2026-12-24)
+- **Clip endings:** a third of TARS's training clips stopped before his last sound finished (Whisper marks word ends early), so the trained voice rushed and clipped its word endings. New clips now run on until the sound has died away (up to 0.5 s more, never into the next clip), and **Fix clip endings** in Voice training re-cuts the existing clips from the original recordings and exports them, ready for a fresh training run.
+- **Train on chosen recordings only:** clips.json can list train_sources; export then uses only those (TARS: the two bold interviews).
+
 ## 0.67.0 (2026-12-24)
 - **"Hey CASE" wake word:** a new Wake word page in Endurance. Record yourself saying "Hey CASE" (and something else) through TARS's mic; only the sound features are kept, never the audio. Train Hey CASE runs brain/voice_train/wake.sh in WSL: thousands of generated examples in every voice on the PC plus Piper's 900-speaker LibriTTS voice, sound-alikes, "Hey TARS", half-phrases, real speech and noise as "not it", your recordings weighted up, then a small network on the same features the Pi hears. It picks its own threshold and writes a report. Put on CASE's body sends it to his Pi.
 - **Pi:** wake_model chooses a trained wake word (falls back to Hey TARS if it isn't there); wake_threshold 0 uses the model's own; POST /wake_model takes the trained files. case.example.json points at hey_case.onnx.

@@ -65,3 +65,16 @@ class HarvestTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SoundEndTests(unittest.TestCase):
+    def test_clip_runs_until_the_sound_dies(self):
+        import numpy as np
+        import tars_voice_prep as vp
+        r = vp.RATE
+        a = np.zeros(3 * r, np.float32)
+        a[r // 2: int(1.3 * r)] = 0.3 * np.sin(np.arange(int(0.8 * r)) * 0.1)   # sound to 1.3 s
+        end = vp.sound_end(a, 1.1)                       # Whisper said 1.1: too early
+        self.assertGreater(end, 1.3)
+        self.assertLess(end, 1.1 + vp.TAIL_MAX_S + 0.01)
+        self.assertLessEqual(vp.sound_end(a, 1.1, next_start=1.2), 1.2)   # never into the next clip

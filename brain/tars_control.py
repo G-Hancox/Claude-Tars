@@ -318,6 +318,9 @@ def do(state, body):
                                                   lambda: __import__("tars_pc_voice").compare(which, robot=robot), robot),
                          daemon=True).start()
         state.message = f"playing the {which} voice on the PC..."
+    elif a == "voice_recut":
+        threading.Thread(target=state.fix_clip_endings, args=(robot,), daemon=True).start()
+        return {"ok": True, "message": "re-cutting the clips..."}
     elif a == "voice_sounds":
         threading.Thread(target=lambda: state.find_thinking_sounds(robot), daemon=True).start()
         state.message = "listening to his recordings for hmm, um and uh (a few minutes)..."

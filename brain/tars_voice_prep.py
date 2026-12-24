@@ -125,6 +125,58 @@ def even_loudness(a, target_rms=0.08, peak=0.95):
 
 # ---- cutting at the pauses -----------------------------------------------------------------
 
+TAIL_MAX_S = 0.5             # how far past Whisper's end a clip may run to let the last sound finish
+TAIL_QUIET = 0.15            # "finished" = 40 ms windows this quiet, relative to the clip
+
+
+def sound_end(audio, end, next_start=None, rate=RATE):
+    """Where the clip should stop: past Whisper's end time (which is often early, chopping the
+    last consonant) until the sound has really died away, at most TAIL_MAX_S more, and never
+    into the next clip."""
+    import numpy as np
+    limit = end + TAIL_MAX_S
+    if next_start is not None:
+        limit = min(limit, max(end, next_start - 0.02))
+    lo, hi = int(max(0, end - 1.0) * rate), int(min(len(audio), limit * rate))
+    seg = audio[lo:int(end * rate)]
+    ref = float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0
+    win = int(0.04 * rate)
+    t = int(end * rate)
+    while t + win <= hi:
+        if float(np.sqrt(np.mean(audio[t:t + win] ** 2))) < TAIL_QUIET * ref:
+            return min(limit, (t + win) / rate + 0.06)      # a breath of quiet after it
+        t += win // 2
+    return min(limit, max(end + PAD_S, hi / rate))
+
+
+def recut(robot="case", sources=None, progress=print):
+    """Cut the kept clips again from the original recordings, with endings that let the last
+    sound finish (the first cut often chopped it). Same start, same words, same file names.
+    Returns how many were redone."""
+    p = paths(robot)
+    data = load(robot)
+    by_src = {}
+    for c in data["clips"]:
+        if c.get("keep") and (not sources or c["source"] in sources):
+            by_src.setdefault(c["source"], []).append(c)
+    n = 0
+    for src, clips in by_src.items():
+        try:
+            audio = decode(os.path.join(p["raw"], src))
+        except Exception as e:  # noqa: BLE001
+            progress(f"  couldn't read {src}: {e}")
+            continue
+        clips.sort(key=lambda c: c["start"])
+        starts = [c["start"] for c in clips]
+        for i, c in enumerate(clips):
+            nxt = starts[i + 1] if i + 1 < len(starts) else None
+            a = audio[max(0, int((c["start"] - PAD_S) * RATE)): int(sound_end(audio, c["end"], nxt) * RATE)]
+            write_wav(os.path.join(p["clips"], c["clip"]), even_loudness(a))
+            n += 1
+        progress(f"  {src}: {len(clips)} clips re-cut")
+    return n
+
+
 def plan_clips(segments):
     """Whisper's segments [(start, end, text, words)] -> clips [(start, end, text)]: short
     segments joined across small pauses, long ones split at word boundaries, 1.5 to 15 s each."""
@@ -262,7 +314,8 @@ def prepare(robot="case", progress=print):
         planned = [c for run in runs for c in plan_clips(run)]
         used, n = {c["clip"] for c in data["clips"]}, 0
         for s, e, text in sorted(planned):
-            a = audio[max(0, int((s - PAD_S) * RATE)): int((e + PAD_S) * RATE)]
+            nxt = min([x[0] for x in planned if x[0] > s] or [len(audio) / RATE])
+            a = audio[max(0, int((s - PAD_S) * RATE)): int(sound_end(audio, e, nxt) * RATE)]
             n += 1
             while f"{stem}_{n:04d}.wav" in used:     # a redo never overwrites an exported clip
                 n += 1
@@ -348,8 +401,9 @@ def export(robot="case"):
         shutil.rmtree(wavs)
     os.makedirs(wavs)
     lines, secs = [], 0.0
+    only = set(data.get("train_sources") or [])      # train on these recordings only (one voice)
     for c in data["clips"]:
-        if c.get("keep") and c.get("text"):
+        if c.get("keep") and c.get("text") and (not only or c["source"] in only):
             shutil.copy2(os.path.join(p["clips"], c["clip"]), os.path.join(wavs, c["clip"]))
             lines.append(f"{os.path.splitext(c['clip'])[0]}|{c['text'].replace('|', ' ')}")
             secs += c["end"] - c["start"]

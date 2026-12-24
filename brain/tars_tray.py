@@ -377,6 +377,24 @@ class TrayState:
         finally:
             self._finding_sounds = False
 
+    def fix_clip_endings(self, key="tars"):
+        """Re-cut the training clips so each one lets its last sound finish, then export them
+        for training (only the recordings set to train on, if any are set)."""
+        import tars_voice_prep as vp
+
+        def tell(msg, stage="working"):
+            self.message = f"Clip endings: {msg}"
+            self.job = {"panel": "voice", "robot": key, "stage": stage, "text": self.message}
+        try:
+            tell("re-cutting from the original recordings...")
+            only = vp.load(key).get("train_sources") or None
+            n = vp.recut(key, only, progress=tell)
+            out = vp.export(key)
+            tell(f"done: {n} clips re-cut, {out['clips']} ({out['minutes']} min) ready. "
+                 "Start a fresh training to use them", "done")
+        except Exception as e:  # noqa: BLE001
+            tell(f"couldn't: {e}", "error")
+
     def body_voice(self, key, which):
         """Switch his body between "trained" and "community" (both already on the Pi)."""
         self._try(f"{key.upper()}: {which} voice (restarting to load it)",

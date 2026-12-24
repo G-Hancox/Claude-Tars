@@ -162,9 +162,9 @@ input:focus{border-color:var(--amber)}
       <div><div class="big" style="font-size:20px" id="vclips">—</div><div class="cap">CLIPS EXPORTED</div></div>
       <div style="margin-left:auto;text-align:right"><div class="cap" id="vstatus" style="font-size:12px">—</div></div></div>
     <div class="bar"><b id="vbar"></b></div>
-    <div class="btns" style="grid-template-columns:repeat(4,1fr);margin-top:12px">
+    <div class="btns" style="grid-template-columns:repeat(5,1fr);margin-top:12px">
       <button data-a="voice_page" data-vr>Clips ↗</button><button data-a="voice_train" data-vr id="vtrain">Train</button>
-      <button data-a="voice_make" data-vr>Make voice now</button><button data-a="voice_sample" data-vr id="vsample">Play sample</button></div>
+      <button data-a="voice_recut" data-vr data-ask="Re-cut the training clips so each word gets to finish?\n\nThen move the old training aside and press Train for a fresh run.">Fix clip endings</button><button data-a="voice_make" data-vr>Make voice now</button><button data-a="voice_sample" data-vr id="vsample">Play sample</button></div>
     <div class="row" style="margin-top:10px;border-top:1px solid var(--line);padding-top:12px">
       <span>On his body<small id="vbody">—</small></span>
       <span class="person"><button data-a="voice_hear" data-which="community" data-vr id="vhearc">Hear current</button><button data-a="voice_hear" data-which="trained" data-vr>Hear trained</button><button data-a="voice_sounds" data-vr title="Cut his real hmm, um and uh out of his recordings (after training: it uses the graphics card)">Find thinking sounds</button><button data-a="voice_hear_sounds" data-vr>Hear thinking sounds</button>
