@@ -35,12 +35,12 @@ CLAUDE_LINES = {
 }
 
 # Where each robot starts (in character). TARS: plenty of them, getting drier and darker the
-# longer the wait. CASE: straight to the point: nothing while he thinks, a plain word if it
-# runs long or when he's doing something.
+# longer the wait. CASE: straight to the point: nothing at first, a few plain words only once
+# it runs long, one when he's doing something.
 ROBOT_LINES = {
     "tars": {
         "wait": ["Stand by.", "One moment.", "Give me a second.", "Working on it.", "Processing.",
-                 "Affirmative.", "Copy that.", "Hold on.", "Checking my files.", "Running it now."],
+                 "Copy that.", "Hold on.", "Checking my files.", "Running it now."],
         "wait_dry": ["Calculating. Mostly for effect.", "Thinking. Quietly, for once.",
                      "Consulting my vast intellect.", "One moment. Pretending this is hard.",
                      "Hold on. Warming up the sarcasm."],
@@ -59,7 +59,8 @@ ROBOT_LINES = {
         "move": ["Moving.", "Walking."],
     },
     "case": {
-        "wait": [], "wait_dry": [], "long": [],
+        "wait": [], "wait_dry": [],
+        "long": ["Still on it.", "Bear with me.", "Almost."],
         "longer": ["Working on it."],
         "longest": ["Still working."],
         "look": ["Looking."],

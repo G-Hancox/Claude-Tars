@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.57.1 (2026-12-23)
+- From G's edits: TARS drops "Affirmative." from his fillers; CASE says nothing at first, then "Still on it.", "Bear with me." or "Almost." once an answer passes 12 s; CASE's wake reply is just "Yes?" (set on his Pi: docs/BUILD.md).
+
 ## 0.57.0 (2026-12-23)
 - **Fillers that get worse the longer you wait:** two more steps after the first two: at 25 s ("longer") and 45 s ("longest"), drier and darker each time ("If I had fingers, I'd be drumming them."). TARS starts with many more lines in each kind (G's file got them added, kept as fillers.json.before-more-lines).
 - **CASE gets his own, and hardly any:** straight to the point. Nothing while he just thinks, "Working on it." only if it runs past 25 s, and one plain word when he looks, searches or moves. His character now says his tone stays level whatever's happening.

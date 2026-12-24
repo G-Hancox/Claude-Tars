@@ -131,5 +131,8 @@ way, with hostname `case`.
   TARS first.
 - His body's address is `"case_url"` in `settings.json` (default `http://case.local:8080`).
   With no body yet, he can still chat in the window.
-- His own voice is still to come. The plan is a voice trained for personal use, with a
-  "tin can" effect on top.
+- His voice: trained the same way as TARS's (voice training, personal use only); a "tin can"
+  effect is still to come.
+- On his Pi, put `"wake_reply": ["Yes?"]` in `tars.json`: CASE keeps it short.
+- He has almost no filler lines on purpose: nothing at first, "Still on it." and the like once
+  an answer runs past 12 s.
