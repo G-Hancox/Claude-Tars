@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.55.1 (2026-12-23)
+- **One Endurance, one chat window each:** opening Endurance (or a robot's chat window) when it's already open brings that window to the front instead of opening another. The chat windows are titled "TARS chat" / "CASE chat".
+- The PC voice notes in the log what it says (how long each line took to make), when it's hushed and when it's muted, to track down replies that weren't heard.
+
 ## 0.55.0 (2026-12-23)
 - **Warm overdrive for the trained voice:** the old overdrive cut his voice down to 16 kHz and flattened every peak, which also chopped off the quiet ends of words (G heard it straight away). The trained voice now overdrives on a smooth curve at its own rate: the vowels grit up, the "t"s and "s"es stay. **Hard clip (TARS-AI style)** in the tuner brings back the old harsh kind. The community voice keeps the TARS-AI sound.
 

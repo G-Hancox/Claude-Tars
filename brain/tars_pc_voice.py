@@ -143,6 +143,7 @@ def speak(text, emotion=None, speed=None, wait=False):
 
 def hush():
     """Stop what's playing and drop what's queued."""
+    print("(PC voice: hushed)", flush=True)
     while not _q.empty():
         try:
             _q.get_nowait()
@@ -164,12 +165,17 @@ def _work():
 def _say_now(text, emotion=None, speed=None):
     with _lock:
         if muted():
+            print("(PC voice: muted, not said)", flush=True)
             return
         _state["busy"] = True
+        t0 = time.monotonic()
         try:
-            play(wav(text, emotion, speed))
+            audio = wav(text, emotion, speed)
+            print(f"(PC voice: {len(text)} characters, made in {time.monotonic() - t0:.1f} s)", flush=True)
+            play(audio)
         except Exception as e:  # noqa: BLE001 - a voice that won't load mustn't stop the brain
-            print(f"(Couldn't speak on the PC: {e})", flush=True)
+            import traceback
+            print(f"(Couldn't speak on the PC: {e})\n{traceback.format_exc()}", flush=True)
         finally:
             _state["busy"] = False
 

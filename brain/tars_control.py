@@ -443,6 +443,8 @@ def open_window(popen=None, port=CONTROL_PORT):
     import subprocess
     import tars_chat_app
     popen = popen or subprocess.Popen
+    if tars_chat_app.bring_to_front("Endurance"):        # already open: that one, not another
+        return True
     browser = tars_chat_app.find_app_browser()
     if browser:
         popen([browser, f"--app={url(port)}", "--window-size=1280,800"], close_fds=True)

@@ -612,7 +612,11 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                 name, ctype = files[url.path]
                 try:
                     with open(os.path.join(UI, name), "rb") as f:
-                        return self._send(200, f.read(), ctype)
+                        body = f.read()
+                    if name == "index.html":           # each robot's window has his own title
+                        body = body.replace(b"<title>TARS chat</title>",
+                                            f"<title>{tars_robot.NAME} chat</title>".encode(), 1)
+                    return self._send(200, body, ctype)
                 except OSError:
                     return self._send(404, {"error": "missing"})
             if url.path == "/api/state":
@@ -767,9 +771,47 @@ def find_app_browser():
     return shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
 
 
+def bring_to_front(title):
+    """If a window with exactly this title is open (Windows), show it and bring it to the front
+    instead of opening another. True if one was found."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        found = []
+        proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+        def each(hwnd, _):
+            if user32.IsWindowVisible(hwnd):
+                n = user32.GetWindowTextLengthW(hwnd)
+                buf = ctypes.create_unicode_buffer(n + 1)
+                user32.GetWindowTextW(hwnd, buf, n + 1)
+                if buf.value == title:
+                    found.append(hwnd)
+                    return False
+            return True
+        user32.EnumWindows(proc(each), 0)
+        if not found:
+            return False
+        hwnd = found[0]
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, 9)                 # SW_RESTORE
+        user32.keybd_event(0x12, 0, 0, 0)              # a tap of Alt lets this process bring it
+        user32.keybd_event(0x12, 0, 2, 0)              # forward (Windows blocks it otherwise)
+        user32.SetForegroundWindow(hwnd)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def open_window(popen=None, port=PORT):
     import subprocess
     popen = popen or subprocess.Popen
+    names = {r["chat_port"]: r["name"] for r in tars_robot.ROBOTS.values()}
+    if bring_to_front(f"{names.get(port, tars_robot.NAME)} chat"):   # already open: that one
+        return True
     browser = find_app_browser()
     if browser:
         popen([browser, f"--app={url(port)}", "--window-size=1180,780"], close_fds=True)
