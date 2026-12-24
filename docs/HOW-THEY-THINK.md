@@ -35,13 +35,19 @@ recordings are ever kept.
   practical, with dry understated humor, and he lets TARS have the sarcasm. "Claude mode"
   drops the character. Their instructions are [`brain/CLAUDE.md`](../brain/CLAUDE.md) and the
   character text in [`brain/tars_robot.py`](../brain/tars_robot.py).
+- **A base personality, and who he's becoming.** Each robot has a fixed base (core traits,
+  how he talks, his humor, what he cares about, how he is with G and with the other robot, and
+  a few things he never does). On top of it he keeps his own short list of how he's changed,
+  in his own words, added when he chooses (`becoming()`): it bends the base, never replaces
+  it. G sees both lists on the robots' cards in Endurance and can drop any item.
 - **Honesty and humor dials**, like the film: "set humor to 75 percent". Turn humor to 80 or
   more and he tells a darker joke straight away.
 - **His voice is his to tune.** He picks a mood voice for his fillers, his replies and his
   "Yes?". He sets his own speaking speeds and volume, gets one [beat] pause per reply for
   comic timing, and says angry or surprised lines a little louder.
-- **Filler lines are his.** What he says while he thinks ("Processing.") starts as a stock
-  list he can change himself.
+- **Filler lines are his.** What he says while he thinks starts as a stock list he can change
+  himself. TARS's get drier and darker the longer a wait runs (4, 12, 25 and 45 s); CASE says
+  nothing at first and only a few plain words if it runs long.
 
 All of it lives in his own files (below), so two robots built from this repo end up
 different.

@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.58.0 (2026-12-23)
+- **Base personalities:** TARS and CASE each get a full base (one line, core traits, how they talk, humor, what they care about, with Gabe, with each other, under pressure, and what they never do), from the doc G approved. It's the same at every start.
+- **Who he's becoming:** each robot keeps his own short list of how he's changed, in his own words (`becoming()`, `who_i_am_becoming()`, `drop_becoming()`, for both minds and in idle moments). It rides on top of the base; changes that would replace him, or drop his never-lines, are refused. Endurance shows each robot's list on his card, with ✕ to drop an item.
+
 ## 0.57.1 (2026-12-23)
 - From G's edits: TARS drops "Affirmative." from his fillers; CASE says nothing at first, then "Still on it.", "Bear with me." or "Almost." once an answer passes 12 s; CASE's wake reply is just "Yes?" (set on his Pi: docs/BUILD.md).
 

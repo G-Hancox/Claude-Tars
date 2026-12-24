@@ -72,6 +72,10 @@ button.warn{border-color:#5a2f26;color:var(--red)}button.warn:hover{border-color
 .mrow{display:grid;grid-template-columns:18px 84px 1fr 44px 34px;gap:8px;align-items:center;font:11px var(--mono);letter-spacing:.06em;color:var(--dim)}
 .mrow input[type=range]{width:100%;accent-color:var(--amber)}.mrow input[type=range]:disabled{opacity:.3}
 .mrow b{color:var(--amber2);font-weight:600;text-align:right}.mrow button{padding:2px 0;font-size:11px}
+.becoming{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.becoming ul{list-style:none;margin:6px 0 0;padding:0;font-size:12px;color:var(--dim)}
+.becoming li{display:flex;gap:8px;align-items:flex-start;padding:2px 0}.becoming li span{flex:1}
+.becoming li button{padding:0 6px;font-size:10px;line-height:16px}.becoming li.none{font-style:italic;color:var(--faint)}
 button.hot{border-color:var(--amber);color:#1a1006;background:var(--amber)}
 .seg{display:flex;gap:6px}.seg button{padding:3px 10px;font-size:10px}.seg button.on{background:var(--amber);color:#1a1006;border-color:var(--amber)}
 .seg button.c.on{background:var(--case);border-color:var(--case)}
@@ -102,10 +106,12 @@ input:focus{border-color:var(--amber)}
     <div class="bot"><div class="ring off" id="tring"><i></i></div><div><div class="name" style="color:var(--amber2)">TARS</div><div class="state" id="tstate">—</div></div></div>
     <dl><dt>Mind</dt><dd id="tmind">—</dd><dt>Humor</dt><dd id="thumor">—</dd><dt>Honesty</dt><dd id="thonesty">—</dd>
     <dt>Systems</dt><dd id="tsys">—</dd><dt>Today</dt><dd id="tusage">—</dd><dt>Body</dt><dd id="tbody">—</dd><dt>Voice</dt><dd id="tvoice">—</dd></dl>
+    <div class="becoming"><div class="cap">Who he's becoming</div><ul id="tbecoming"></ul></div>
     <div class="btns" style="margin-top:12px"><button data-a="chat">Chat ↗</button><button data-a="mute" data-r="tars" id="tmute">Mute</button></div></div>
   <div class="frame case"><div class="label">Unit 02 <span id="cmode"></span></div>
     <div class="bot"><div class="ring off" id="cring"><i></i></div><div><div class="name" style="color:var(--case2)">CASE</div><div class="state" id="cstate">—</div></div></div>
     <dl><dt>Mind</dt><dd id="cmind">—</dd><dt>Humor</dt><dd id="chumor">—</dd><dt>Honesty</dt><dd id="chonesty">—</dd><dt>Systems</dt><dd id="csys">—</dd><dt>Today</dt><dd id="cusage">—</dd><dt>Body</dt><dd id="cbody">—</dd><dt>Voice</dt><dd id="cvoice">—</dd></dl>
+    <div class="becoming"><div class="cap">Who he's becoming</div><ul id="cbecoming"></ul></div>
     <div class="btns" style="margin-top:12px"><button data-a="robot_toggle" data-r="case" id="cbrain">Turn brain on</button><button data-a="robot_chat" data-r="case" id="cchat">Chat ↗</button>
       <button data-a="mute" data-r="case" id="cmute" style="grid-column:1/3">Mute</button></div></div>
   <div class="frame" id="power"><div class="label">Power</div>
@@ -275,6 +281,13 @@ function draw(){
   $("vleft").textContent=V.running?fmtLeft(V.left_s):V.finished?"done":"—";
   $("vdone").textContent=V.running&&V.left_s!=null?"LEFT · DONE ≈ "+new Date(Date.now()+V.left_s*1000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):"LEFT";
   $("vclips").textContent=V.clips==null?"—":V.clips;
+  [["tars","tbecoming"],["case","cbecoming"]].forEach(([k,id])=>{const ul=$(id),items=(S.robots[k]||{}).becoming||[];
+    const key=JSON.stringify(items);if(ul.dataset.k===key)return;ul.dataset.k=key;ul.innerHTML="";
+    if(!items.length){ul.append(el("li","none","Nothing yet: his base personality"));return}
+    items.forEach(t=>{const li=el("li"),x=el("button",null,"✕");x.title="Drop this one";
+      x.onclick=async()=>{if(await ask("Drop this from who "+(k==="tars"?"TARS":"CASE")+" is becoming?\n\n"+t)){
+        await fetch("/api/control/do",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"becoming_drop",robot:k,text:t.replace(/^\(\d{4}-\d\d-\d\d\)\s*/,"")})});load()}};
+      li.append(el("span",null,t),x);ul.append(li)})});
   const J=S.job&&S.job.panel==="voice"&&S.job.robot===vr?S.job:null;   // only this robot's, only here
   $("vjob").hidden=!J;
   if(J){$("vjob").className="cap job "+J.stage;$("vjob").innerHTML="";

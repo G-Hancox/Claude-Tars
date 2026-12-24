@@ -225,6 +225,8 @@ def for_prompt(path=None, limit=6000, diary_limit=2500):
         text += looks_for_prompt()
         import tars_lessons
         text += tars_lessons.for_prompt()
+        import tars_self
+        text += tars_self.for_prompt()
     return text
 
 

@@ -116,6 +116,17 @@ def _fetch_state(port):
     return st
 
 
+def _becoming_file(key):
+    import tars_robot
+    return os.path.join(tars_robot.folder_of(key), "becoming.md")
+
+
+def _becoming(key):
+    """His own list of how he's changed (tars_self), read from his folder."""
+    import tars_self
+    return tars_self.items(_becoming_file(key))
+
+
 def snapshot(state):
     import tars_robot
     import tars_start
@@ -123,7 +134,8 @@ def snapshot(state):
     for key, r in tars_robot.ROBOTS.items():
         on = state.robot_on(key)
         robots[key] = {"name": r["name"], "brain": on,
-                       "state": _robot_state(r["chat_port"]) if on else None}
+                       "state": _robot_state(r["chat_port"]) if on else None,
+                       "becoming": _becoming(key)}
     people = []
     try:
         import tars_people
@@ -302,6 +314,11 @@ def do(state, body):
                                                   lambda: tars_pc_voice.try_mood(robot, mood, speed, text), robot),
                          daemon=True).start()
         state.message = "making it..."
+    elif a == "becoming_drop":
+        import tars_self
+        text = str(body.get("text") or "")
+        out = tars_self.drop(text, _becoming_file(robot or "tars"))
+        return {"ok": out.startswith("Dropped"), "message": out}
     elif a == "voice_to_body":
         threading.Thread(target=lambda: state.put_trained_voice_on_body(robot), daemon=True).start()
         state.message = "sending the trained voice to his body (it takes a minute)..."

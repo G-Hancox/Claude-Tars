@@ -61,7 +61,8 @@ LOCAL_NOTE = ("(This moment runs on your own local mind. You can look(), note wh
 # The tools his own mind gets in an idle moment: looking and his memory, nothing that acts.
 IDLE_LOCAL_TOOLS = ("look", "sensors", "seen", "people", "remember", "recall", "forget", "diary",
                     "read_diary", "wonder", "wondering", "answered", "lesson", "lessons",
-                    "fillers", "add_filler", "drop_filler", "diagnose")
+                    "fillers", "add_filler", "drop_filler", "diagnose",
+                    "becoming", "who_i_am_becoming", "drop_becoming")
 SEES = re.compile(r"\b(i (can )?see|in front of me|the room|on (my )?camera|i'?m (looking|watching))\b", re.I)
 
 PROMPT = """\
@@ -81,7 +82,8 @@ You can't move or do more than one thing. Keep anything you say short enough to 
 breath or two, and anything you show short enough to read on a small screen.
 
 Separately, this is your memory, so if you notice or learn something worth keeping, you can
-write it in your diary or notebook, or freshen up your filler lines. That's for you, it
+write it in your diary or notebook, freshen up your filler lines, or note how
+you've changed (becoming()), if you have. That's for you, it
 doesn't count as your one thing, and it's fine not to.
 
 {recent}

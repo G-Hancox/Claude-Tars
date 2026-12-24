@@ -14,6 +14,7 @@ import tars_fillers
 import tars_voices
 import tars_sounds
 import tars_lessons
+import tars_self
 import tars_memory
 import tars_wonder
 import tars_robot
@@ -408,6 +409,29 @@ async def lessons() -> str:
 async def drop_lesson(text: str) -> str:
     """Drop a lesson that turned out wrong, or that G asks you to forget (any part of it)."""
     return tars_lessons.drop(text)
+
+
+@mcp.tool()
+async def becoming(change: str) -> str:
+    """Note a change in who you are, in your own words, when you notice you've changed or decide
+    to ("I've come to like quiet mornings", "I let a joke land before explaining it"). It rides
+    on top of your base personality from then on. It can bend your base, not replace it. Only
+    when it's real and yours: not every conversation needs one."""
+    return tars_self.add(change)
+
+
+@mcp.tool()
+async def who_i_am_becoming() -> str:
+    """Read your own list of how you've changed, on top of your base."""
+    items = tars_self.items()
+    return "\n".join(f"- {x}" for x in items) or "Nothing yet: you're your base."
+
+
+@mcp.tool()
+async def drop_becoming(text: str) -> str:
+    """Drop a change from who you're becoming (any part of its words): it no longer fits, or G
+    asks."""
+    return tars_self.drop(text)
 
 
 @mcp.tool()
