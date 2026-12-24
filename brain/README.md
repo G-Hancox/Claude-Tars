@@ -344,3 +344,17 @@ Claude will "see" a test pattern and walk a TARS that isn't there. Open
 ```bash
 python -m unittest discover -s tests
 ```
+
+## Builder access (letting Claude in)
+
+Endurance → **Builder** lets the Claude in G's claude.ai chat (the one who writes this code)
+into the robots for 15 minutes to 2 hours. While it's open he can read both chats and their
+settings, message either robot (his messages are marked as from "Claude, the builder", not G)
+and change a short list of Endurance settings; the robots' own settings he changes by asking
+them, and they repeat it back with "Confirmed." G can also open it from that chat ("you've got
+30 minutes"): Claude asks through the folder, and a tray notice says it's open.
+
+It works through a mailbox in `.claude_tars/builder/` (`open-request.json`, `inbox/`,
+`outbox/`, `log.txt`), since Claude reaches the PC through connected folders, not the network.
+It's shut after every restart or update, shuts itself when time's up, and **Close now** shuts
+it straight away. Everything he does is logged and shown on the card. Code: `tars_builder.py`.

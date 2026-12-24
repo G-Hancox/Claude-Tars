@@ -730,6 +730,16 @@ def run_tray(pystray, state, brain):
     tars_control.start(state)               # the Control Center window's server
     icon = pystray.Icon("TARS", icon_image("starting"), f"TARS {tars_start.version_name() or ''}".strip(), menu)
 
+    import tars_builder                      # builder access: shut at every start
+    def builder_notice(msg):
+        try:
+            icon.notify(msg, "Builder access")
+        except Exception:  # noqa: BLE001
+            pass
+    state.builder = tars_builder.Door(notify=builder_notice)
+    state.builder.reset()
+    state.builder.watch(tars_builder.make_runner())
+
     def poll():
         last = None
         while True:

@@ -97,7 +97,7 @@ input:focus{border-color:var(--amber)}
 <nav class="frame">
   <div class="brand">ENDURANCE</div>
   <a data-go="units" class="on">Robots</a><a data-go="power">Power</a><a data-go="training">Voice training</a>
-  <a data-go="behavior">Behavior</a><a data-go="people">People</a><a data-go="maint">Maintenance</a>
+  <a data-go="behavior">Behavior</a><a data-go="builder">Builder</a><a data-go="people">People</a><a data-go="maint">Maintenance</a>
   <a id="openchat">Open chat ↗</a>
   <div class="foot"><span id="ver">—</span><br><span id="brainline">checking…</span><br>Close this window any time:<br>TARS keeps running in the tray.</div>
 </nav>
@@ -169,6 +169,12 @@ input:focus{border-color:var(--amber)}
     <div class="row"><span>Gaming mode<small>Frees the graphics card</small></span><button class="sw" data-sw="gaming" aria-label="Gaming mode"></button></div>
     <div class="row"><span>Voices on the PC<small>When a body's off, they talk through the PC speakers</small></span><button class="sw" data-sw="voice_here" aria-label="Voices on the PC"></button></div></div>
 
+  <div class="frame" id="builder"><div class="label">Builder access <span id="bstate"></span></div>
+    <div class="row" style="border:0;padding:0 0 8px"><span>Let Claude in<small>The Claude in your claude.ai chat, who writes their code: reads both chats and settings, can message them and change settings. Shuts by itself.</small></span></div>
+    <div class="btns" style="grid-template-columns:repeat(4,1fr)" id="bopen">
+      <button data-m="15">15 min</button><button data-m="30">30 min</button><button data-m="60">1 hour</button><button data-m="120">2 hours</button></div>
+    <div class="btns" style="grid-template-columns:1fr;margin-top:8px"><button class="warn" id="bclose" hidden>Close now</button></div>
+    <ul id="blog" class="cap" style="list-style:none;margin:8px 0 0;padding:0;font-size:11px"></ul></div>
   <div class="frame" id="people"><div class="label">People <span id="pcount"></span></div>
     <div id="plist"></div>
     <div class="add"><input id="newname" placeholder="Learn someone new: their name"><button id="learnnew">Learn</button></div></div>
@@ -307,7 +313,16 @@ function draw(){
   $("tmute").textContent=T&&T.voice&&T.voice.muted?"Unmute":"Mute";$("tmute").disabled=!T;
   $("cmute").textContent=cs&&cs.voice&&cs.voice.muted?"Unmute":"Mute";$("cmute").disabled=!cs;
   people();
+  builder();
 }
+function builder(){const B=S.builder;if(!B){$("bstate").textContent="· not running";return}
+  const m=Math.ceil((B.left_s||0)/60);
+  $("bstate").textContent=B.open?"· OPEN, "+m+" min left":"· closed";$("bstate").style.color=B.open?"var(--green)":"";
+  $("bclose").hidden=!B.open;
+  const key=JSON.stringify(B.log||[]),ul=$("blog");if(ul.dataset.k!==key){ul.dataset.k=key;ul.innerHTML="";
+    (B.log||[]).slice().reverse().forEach(t=>ul.append(el("li",null,t.replace(/^\d{4}-\d\d-\d\d /,""))))}}
+document.querySelectorAll("#bopen button").forEach(b=>b.onclick=()=>act({action:"builder_open",minutes:+b.dataset.m}));
+$("bclose").onclick=()=>act({action:"builder_close"});
 async function load(){try{const r=await fetch("/api/control/state");S=await r.json();draw()}catch(e){$("brainline").textContent="tray not answering"}}
 
 // Open at the size that shows everything (no bigger than the screen), once per window.

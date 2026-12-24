@@ -156,6 +156,8 @@ def snapshot(state):
         "update_ready": isinstance(getattr(state, "update_ready", None), str),
         "job": (lambda j: j if isinstance(j, dict) else None)(getattr(state, "job", None)),   # a job's progress
         "training": {k: training(k) for k in tars_robot.ROBOTS},
+        "builder": (lambda d: d.snapshot() if callable(getattr(d, "snapshot", None)) else None)(
+            getattr(state, "builder", None)),
     }
 
 
@@ -314,6 +316,15 @@ def do(state, body):
                                                   lambda: tars_pc_voice.try_mood(robot, mood, speed, text), robot),
                          daemon=True).start()
         state.message = "making it..."
+    elif a in ("builder_open", "builder_close"):
+        door = getattr(state, "builder", None)
+        if door is None:
+            return {"ok": False, "message": "builder access isn't running (restart the tray)"}
+        if a == "builder_close":
+            door.close()
+            return {"ok": True, "message": "Claude's builder access is closed"}
+        m = door.open(body.get("minutes") or 30, "Endurance")
+        return {"ok": True, "message": f"Claude can come in for {m} minutes"}
     elif a == "becoming_drop":
         import tars_self
         text = str(body.get("text") or "")

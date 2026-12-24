@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.59.0 (2026-12-24)
+- **Builder access:** a new Builder card in Endurance lets Claude (the one in G's claude.ai chat) in for 15 min to 2 hours: he can read both chats and settings, message TARS or CASE (marked as from him, not G), and change a few Endurance settings. G can also open it from the claude.ai chat, and a tray notice says so. Shut after every restart and update, shuts itself when time's up, Close now any time, and everything he does is logged on the card.
+
 ## 0.58.3 (2026-12-23)
 - **CASE is direct, not quiet:** his character now says to give everything that matters, fully, then stop. No padding, but no clipped half-answers either. His low humor end is "just the facts" rather than bare answers.
 - **They can start talking to each other on their own:** in an idle moment, when the other robot's brain is running, a new choice is to chat with him in the group chat (G can read it there, and the other may answer). Both characters now say they can start a conversation with each other any time.
