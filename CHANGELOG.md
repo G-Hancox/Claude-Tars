@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.63.0 (2026-12-24)
+- **Leg calibration, clearer:** every saved value (each joint's two ends and its assembly position) now has its own number box. Type a new number, or press ◀ here to copy where the servo is now; changed boxes turn orange and Save says how many it will save. Dragging a slider no longer redraws the page under your finger.
+- **Hold the legs after each move:** a tick box on the same page. Off (the default) the servos go limp between moves, which on his stand lets the legs swing down after a step; on, they stay at standing. Saved in tars.json.
+
 ## 0.62.0 (2026-12-24)
 - **Voice training gets the graphics card:** while a voice is training, his own mind steps off the card (like gaming mode) and Claude answers, instead of the two fighting over it until his mind times out and training crawls. His mind comes back on its own a couple of minutes after training stops.
 

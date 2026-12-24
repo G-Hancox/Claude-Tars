@@ -369,9 +369,12 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             all four at the assembly position; {"save": {"forward_left_leg": 210, ...}} writes
             the values into tars.json and uses them now."""
             data = self._json()
-            if data.get("save"):
+            if data.get("save") or "hold_after_move" in data:
                 from . import config as config_mod
-                saved = config_mod.save_legs(getattr(cfg, "path", None), data["save"])
+                values = dict(data.get("save") or {})
+                if "hold_after_move" in data:
+                    values["release_after_move"] = not bool(data["hold_after_move"])
+                saved = config_mod.save_legs(getattr(cfg, "path", None), values)
                 legs.set_calibration(saved)
                 return self._send(200, self._cal(saved=saved))
             if data.get("preset"):
@@ -388,7 +391,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
 
         def _cal(self, **extra):
             return {"joints": legs.calibration(), "released": legs.status()["released"],
-                    "names": CAL_NAMES, "can_save": bool(getattr(cfg, "path", None)), **extra}
+                    "names": CAL_NAMES, "hold_after_move": not getattr(cfg, "release_after_move", True), "can_save": bool(getattr(cfg, "path", None)), **extra}
 
         def _release(self):
             legs.release()

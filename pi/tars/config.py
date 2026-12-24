@@ -207,6 +207,9 @@ def save_legs(path, values):
     import os
     clean = {}
     for k, v in (values or {}).items():
+        if k == "release_after_move":
+            clean[k] = bool(v)
+            continue
         if k not in LEG_KEYS:
             raise ValueError(f"{k} isn't a leg calibration setting")
         if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0 <= v <= 600:
