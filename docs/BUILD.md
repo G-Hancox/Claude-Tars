@@ -131,8 +131,13 @@ way, with hostname `case`.
   TARS first.
 - His body's address is `"case_url"` in `settings.json` (default `http://case.local:8080`).
   With no body yet, he can still chat in the window.
-- His voice: trained the same way as TARS's (voice training, personal use only); a "tin can"
-  effect is still to come.
-- On his Pi, put `"wake_reply": ["Yes?"]` in `tars.json`: CASE keeps it short.
+- His voice: trained the same way as TARS's (voice training, personal use only). It sounds
+  right as it is; no tin-can effect needed.
+- On his Pi, start from `pi/case.example.json` instead of `tars.example.json`
+  (`cp case.example.json tars.json`): his wake reply is just "Yes?" in an even voice, and his
+  screens show CASE. His screen colour is `screens_color`; it's the film's cyan to start.
+  Calibrate his legs from Endurance's Leg calibration page with CASE picked.
+- His wake word is still "Hey TARS": there's no "Hey CASE" model yet. That needs training a
+  wake word of his own before his body goes live.
 - He has almost no filler lines on purpose: nothing at first, "Still on it." and the like once
   an answer runs past 12 s.

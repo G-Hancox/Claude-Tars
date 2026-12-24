@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.66.2 (2026-12-24)
+- **CASE's Pi settings:** pi/case.example.json, his starting tars.json: wake reply "Yes?" in an even voice, his name on the screens, twin screens on. BUILD.md says to start from it, and notes that his wake word is still "Hey TARS" until a "Hey CASE" model is trained.
+
 ## 0.66.1 (2026-12-24)
 - **Left screen is a conversation thread:** each thing he says starts on a new line ("> ...") below the last and types out at his speaking pace; when the screen fills, older lines scroll off the top. Same small font as the readout.
 

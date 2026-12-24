@@ -1,0 +1,22 @@
+{
+  "mock": false,
+
+  "wake_reply": ["Yes?"],
+  "wake_reply_mood": "neutral",
+
+  "display_kind": "twin",
+  "screens_name": "CASE",
+  "screens_color": "#4CD6F0",
+
+  "left_up_height": 220,
+  "left_down_height": 460,
+  "right_up_height": 460,
+  "right_down_height": 220,
+  "forward_left_leg": 160,
+  "back_left_leg": 460,
+  "forward_right_leg": 460,
+  "back_right_leg": 160,
+
+  "audio_out_device": "auto",
+  "audio_in_device": "auto"
+}
