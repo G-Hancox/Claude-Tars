@@ -1678,6 +1678,10 @@ class HesitationTests(unittest.TestCase):
         self.assertEqual(made, ["Let me think about that."])     # the sound wasn't read out
         with wave.open(io.BytesIO(out)) as w:
             self.assertGreater(w.getnframes() / w.getframerate(), 0.7)   # sound + gap + words
+        e.hesitations = {"uh": [self.tone(16000)]}                 # no real hmm: the word is said
+        made.clear()
+        e.wav("Hmm. Okay.")
+        self.assertEqual(made, ["hmm", "Okay."])
 
 
 class SpeechDetectorTests(unittest.TestCase):

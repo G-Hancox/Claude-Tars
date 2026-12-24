@@ -214,7 +214,7 @@ class PiperVoiceEngine:
         tl = self.__dict__.setdefault("_tl", threading.local())
         return getattr(tl, "length", None) or self.length_scale
 
-    def wav(self, text, emotion=None, speed=None):
+    def wav(self, text, emotion=None, speed=None, sounds=True):
         """Speak text. Short lines are remembered, so repeats play straight away. speed (50-200 %)
         makes just this line at that speed; without it, his overall speed is used."""
         tl = self.__dict__.setdefault("_tl", threading.local())
@@ -225,12 +225,12 @@ class PiperVoiceEngine:
             outer = getattr(tl, "length", None)
             tl.length = 100.0 / max(50, min(200, float(speed)))
             try:
-                return self.wav(text, emotion)
+                return self.wav(text, emotion, sounds=sounds)
             finally:
                 tl.length = outer
         if MARK_RE.search(text):
             return self._with_beats(text, emotion)
-        if getattr(self, "hesitations", None) and HES_RE.search(text):
+        if sounds and getattr(self, "hesitations", None) and HES_RE.search(text):
             return self._with_sounds(text, emotion)
         text = self.respelled(text)
         key = (text, emotion or "neutral", round(self._length(), 3))
@@ -282,7 +282,9 @@ class PiperVoiceEngine:
                     parts.append(self.wav(words[:1].upper() + words[1:], emotion))
             else:
                 clip = self.hesitation(what)
-                parts.append(clip if clip is not None else self.wav(self.respelled(what), emotion))
+                # no real one of this kind: say the word, as before (sounds=False, or "hmm"
+                # would come straight back here)
+                parts.append(clip if clip is not None else self.wav(self.respelled(what), emotion, sounds=False))
         if not parts:
             return self.wav("Hmm.", emotion)
         with wave.open(io.BytesIO(parts[0])) as w:
