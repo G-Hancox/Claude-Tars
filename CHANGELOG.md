@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.63.1 (2026-12-24)
+- **Leg calibration, guided:** one joint at a time (tabs across the top, ✓ when both ends are set). Each has a plain instruction, a slider with −10/−1/+1/+10 buttons and a number box, and three big cards (Up/Down or Forward/Back, and Assembly) showing the saved value and any new one, with Set ... here and Go to buttons. Everything sits on a fixed grid so nothing skews.
+
 ## 0.63.0 (2026-12-24)
 - **Leg calibration, clearer:** every saved value (each joint's two ends and its assembly position) now has its own number box. Type a new number, or press ◀ here to copy where the servo is now; changed boxes turn orange and Save says how many it will save. Dragging a slider no longer redraws the page under your finger.
 - **Hold the legs after each move:** a tick box on the same page. Off (the default) the servos go limp between moves, which on his stand lets the legs swing down after a step; on, they stay at standing. Saved in tars.json.
