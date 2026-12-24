@@ -1039,8 +1039,8 @@ class Voice:
                 time.sleep(0.4)
 
     def pass_on_group(self, reply):
-        """In the group chat, a reply to the other robot (his name in it, or a question back
-        when he spoke to us) goes to him, so they can talk among themselves for as long as they
+        """In the group chat, a reply to the other robot (his name in it, or any reply when he's
+        the one who spoke to us: people don't keep saying each other's names) goes to him, so they can talk among themselves for as long as they
         like, until one of them has nothing to add or G presses Interrupt. Turns on their own
         minds are free and unlimited; only Claude's are capped (CLAUDE_ROBOT_TURNS per
         conversation), so they don't run through G's plan talking to each other."""
@@ -1058,8 +1058,8 @@ class Voice:
             if key == tars_robot.KEY or not chat_app.sibling_on(key):
                 continue
             named = re.search(rf"\b{r['name']}\b", reply, re.I)
-            if not (named or (getattr(self, "from_robot", None) == r["name"] and "?" in reply)):
-                continue
+            if not (named or getattr(self, "from_robot", None) == r["name"]):
+                continue                   # not talking with him: G's question, answered for G
             body = {"text": reply, "chat": "both", "via": "group", "who": tars_robot.NAME, "turn": turn,
                     "claude_turns": claude,
                     "note": f"{tars_robot.NAME} and you are talking in the group chat (turn {turn}); G is "

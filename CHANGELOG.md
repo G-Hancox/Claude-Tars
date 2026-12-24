@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.59.6 (2026-12-24)
+- **Robot chats don't stall:** once one robot is talking with the other in the group chat, every reply goes back to him, named or not (before, a reply only went across if it named him or asked a question, so conversations stopped as soon as one of them answered without saying the other's name). They still stop when one replies NOTHING, when G presses Interrupt, or at the cap on Claude's turns.
+
 ## 0.59.5 (2026-12-24)
 - **Claude Coder:** the builder's chat bubble reads CLAUDE CODER, and his messages introduce him to the robots as Claude Coder.
 
