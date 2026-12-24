@@ -148,7 +148,7 @@ class PiperVoiceEngine:
                                "(for the TARS voice: python3 -m tars.voice download)")
         if not os.path.isfile(model_path + ".json"):
             raise RuntimeError(f"Piper voice is missing its settings file {model_path}.json")
-        with open(model_path + ".json") as f:
+        with open(model_path + ".json", encoding="utf-8") as f:   # a trained voice's has IPA in it
             meta = json.load(f)
         self.speakers = dict(meta.get("speaker_id_map") or {})
         # Mood -> speaker number. TARS-AI's own table is used by default; it numbers them
@@ -483,7 +483,7 @@ def clean_tune(values):
 def tuned(model):
     """The tuned settings saved beside a trained voice, {} if none."""
     try:
-        with open(os.path.join(os.path.dirname(os.path.expanduser(model)), TUNE_FILE)) as f:
+        with open(os.path.join(os.path.dirname(os.path.expanduser(model)), TUNE_FILE), encoding="utf-8") as f:
             return clean_tune(json.load(f))
     except (OSError, ValueError, AttributeError):
         return {}

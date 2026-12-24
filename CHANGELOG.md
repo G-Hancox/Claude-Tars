@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.54.6 (2026-12-23)
+- **The trained voice wouldn't load on Windows:** its settings file has phonetic (IPA) letters in it, and Windows read it in its old codepage instead of UTF-8, so the tuner, Hear trained and the PC fallback voice all failed with the trained voice. It's read as UTF-8 now (on the Pi too).
+- **Voice panel status:** a spinner while a line is being made, moving bars while it plays, a tick when it's done, the reason in red if it fails. It only shows on the voice panel, for the robot picked there, and these buttons no longer pop up a toast at the corner.
+
 ## 0.54.5 (2026-12-23)
 - **Voice buttons say what happened:** Play (tuner), Hear current/trained and Hear thinking sounds show "making it...", then "played on the PC speakers" or why they couldn't, on Endurance's voice panel, and write any error to the brain log. Before, a failure was silent.
 

@@ -279,11 +279,11 @@ def tune_now(robot="tars"):
 
 
 def try_tune(robot, tune, text):
-    """Play a line in the trained voice with these settings, without saving them."""
+    """A line in the trained voice with these settings (WAV bytes), without saving them."""
     path, kind = model_for(robot)
     if kind != "trained":
         raise RuntimeError("no trained voice yet: it's made when voice training finishes")
-    play(make_engine(path, kind, robot, tune=tune).wav(text, None, None))
+    return make_engine(path, kind, robot, tune=tune).wav(text, None, None)
 
 
 def save_tune(robot, tune):
@@ -314,7 +314,7 @@ def save_tune(robot, tune):
 
 
 def compare(which, text="Humor setting, seventy five percent. Confirmed.", robot="tars"):
-    """Say one line on the PC in a chosen voice: "trained" or "community" (stock, for CASE)."""
+    """One line in a chosen voice, as WAV bytes to play: "trained" or "community" (stock, for CASE)."""
     robot = robot or tars_robot.KEY
     if which == "trained":
         path, kind = model_for(robot)
@@ -323,7 +323,7 @@ def compare(which, text="Humor setting, seventy five percent. Confirmed.", robot
     else:
         path, kind = tars_robot.shared("pc-voice", VOICES[robot][0]), "community" if robot == "tars" else "stock"
         download(path, robot)
-    play(make_engine(path, kind, robot).wav(text, None, None))
+    return make_engine(path, kind, robot).wav(text, None, None)
 
 
 def wav(text, emotion=None, speed=None):

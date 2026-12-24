@@ -358,7 +358,9 @@ class TrayState:
         self._finding_sounds = True
 
         def tell(msg):
-            self.message = self.job = f"Thinking sounds: {msg}"
+            stage = "done" if msg.startswith("done") else "error" if msg.startswith("couldn't") else "working"
+            self.message = f"Thinking sounds: {msg}"
+            self.job = {"panel": "voice", "robot": key, "stage": stage, "text": self.message}
             try:
                 self.brain.log.write(f"(thinking sounds) {msg}\n")
             except Exception:  # noqa: BLE001
@@ -384,7 +386,7 @@ class TrayState:
         """Play the same line on the PC in the trained or the community voice, to compare."""
         import tars_pc_voice
         try:
-            tars_pc_voice.compare(which, robot=key)
+            tars_pc_voice.play(tars_pc_voice.compare(which, robot=key))
             self.message = f"played the {which} voice"
         except Exception as e:  # noqa: BLE001
             self.message = f"couldn't: {e}"
