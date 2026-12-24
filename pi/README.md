@@ -178,6 +178,8 @@ and they go limp.
 
 ## Calibrating the legs
 
+The easy way: Endurance on the PC → **Leg calibration**: a slider and number box per joint, buttons to set each end and the assembly position, and Save. The terminal way below does the same.
+
 Keep TARS on its base with the legs free to move. For each joint:
 
 ```bash

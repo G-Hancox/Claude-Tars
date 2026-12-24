@@ -201,6 +201,32 @@ def refresh_audio(cfg, cards_file="/proc/asound/cards"):
     return cfg.audio_in_device
 
 
+def save_legs(path, values):
+    """Write leg calibration values into the settings file (tars.json), keeping everything else
+    in it. Only the LEG_KEYS, each a whole number 0-600."""
+    import os
+    clean = {}
+    for k, v in (values or {}).items():
+        if k not in LEG_KEYS:
+            raise ValueError(f"{k} isn't a leg calibration setting")
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0 <= v <= 600:
+            raise ValueError(f"{k} must be a number from 0 to 600 (got {v!r})")
+        clean[k] = int(round(v))
+    if not path:
+        raise ValueError("TARS was started without a settings file (--config tars.json), so "
+                         "there's nowhere to save calibration")
+    data = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            data = json.load(f)
+    data.update(clean)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, path)
+    return clean
+
+
 def load(path=None):
     cfg = Config()
     if path:
@@ -211,6 +237,7 @@ def load(path=None):
             if key not in known:
                 raise ValueError(f"Unknown setting in {path}: {key}")
             setattr(cfg, key, value)
+    cfg.path = path                   # where it came from, so calibration can be saved back
     for key in LEG_KEYS:
         value = getattr(cfg, key)
         if not isinstance(value, (int, float)) or not 0 <= value <= 600:

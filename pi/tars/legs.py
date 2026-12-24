@@ -107,6 +107,42 @@ class Legs:
             self._released = False
         self._save_positions()
 
+    def hold(self, joint, value):
+        """Hold one joint at a raw servo value (0-600), for calibration. Not during a move."""
+        if joint not in self._channels:
+            raise KeyError(joint)
+        value = int(value)
+        if not 0 <= value <= 600:
+            raise ValueError("keep it between 0 and 600")
+        with self._state:
+            if self._thread and self._thread.is_alive():
+                raise Busy(f"already doing {self._move}")
+        with self._io:
+            self._pwm.set_pulse_us(self._channels[joint], value_to_us(value))
+            self._pos[joint] = float(value)
+            self._released = False
+        return value
+
+    def calibration(self):
+        """Each joint's ends and assembly position as they stand."""
+        return {j: {"ends": list(self._ranges[j]), "preset": self._preset[j],
+                    "now": round(self._pos.get(j, self._preset[j])), "channel": self._channels[j]}
+                for j in self._channels}
+
+    def set_calibration(self, values):
+        """Use new ends/presets straight away (values keyed like tars.json's LEG_KEYS)."""
+        for k, v in values.items():
+            setattr(self._cfg, k, v)
+        c = self._cfg
+        self._ranges = {
+            "left_height": (c.left_up_height, c.left_down_height),
+            "right_height": (c.right_up_height, c.right_down_height),
+            "left_leg": (c.forward_left_leg, c.back_left_leg),
+            "right_leg": (c.forward_right_leg, c.back_right_leg),
+        }
+        self._preset = {"left_height": c.preset_left_height, "right_height": c.preset_right_height,
+                        "left_leg": c.preset_left_leg, "right_leg": c.preset_right_leg}
+
     def wait(self, timeout=None):
         t = self._thread
         if t:

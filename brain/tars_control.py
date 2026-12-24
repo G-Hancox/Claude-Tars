@@ -200,6 +200,7 @@ def _safe(fn, default):
 
 def do(state, body):
     """Run one button. Returns {ok, message}."""
+    import tars_robot
     a = str(body.get("action") or "")
     robot = body.get("robot") if body.get("robot") in ("tars", "case") else "case"
     name = str(body.get("name") or "").strip()
@@ -316,6 +317,28 @@ def do(state, body):
                                                   lambda: tars_pc_voice.try_mood(robot, mood, speed, text), robot),
                          daemon=True).start()
         state.message = "making it..."
+    elif a in ("legs_get", "legs_hold", "legs_preset", "legs_release", "legs_save"):
+        key = body.get("robot") or "tars"
+        if key not in tars_robot.ROBOTS:
+            return {"ok": False, "message": "no such robot"}
+        b = state.body(key)
+        try:
+            if a == "legs_release":
+                b.release()
+                out = b.calibration()
+            elif a == "legs_get":
+                out = b.calibration()
+            elif a == "legs_preset":
+                out = b.calibrate_legs(preset=True)
+            elif a == "legs_hold":
+                out = b.calibrate_legs(joint=body.get("joint"), value=int(body.get("value")))
+            else:
+                out = b.calibrate_legs(save={k: int(v) for k, v in (body.get("save") or {}).items()})
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "message": f"{tars_robot.ROBOTS[key]['name']}'s body: {e}"}
+        msg = {"legs_save": "calibration saved on his Pi", "legs_preset": "holding the assembly position",
+               "legs_release": "servos released (limp)"}.get(a, "")
+        return {"ok": True, "message": msg, "legs": out}
     elif a in ("builder_open", "builder_close"):
         door = getattr(state, "builder", None)
         if door is None:

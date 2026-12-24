@@ -1815,3 +1815,31 @@ class ToneTests(unittest.TestCase):
         F, f = np.abs(np.fft.rfft(y)), np.fft.rfftfreq(len(y), 1 / sr)
         self.assertGreater(F[np.argmin(abs(f - 120))] / F[np.argmin(abs(f - 1700))], 2.5)
         self.assertEqual(audio.clean_tune({"bass": 40, "tin": -3}), {"bass": 12.0, "tin": 0.0})
+
+
+class LegCalibrationTests(unittest.TestCase):
+    def test_hold_and_live_calibration(self):
+        legs, pwm, cfg = make_legs()
+        self.assertEqual(legs.hold("left_leg", 320), 320)
+        self.assertEqual(legs.calibration()["left_leg"]["now"], 320)
+        self.assertFalse(legs.status()["released"])
+        with self.assertRaises(ValueError):
+            legs.hold("left_leg", 700)
+        legs.set_calibration({"forward_left_leg": 210})
+        self.assertEqual(legs.calibration()["left_leg"]["ends"][0], 210)
+
+    def test_save_keeps_other_settings(self):
+        import json, tempfile
+        from tars import config as config_mod
+        path = tempfile.mktemp(suffix=".json")
+        with open(path, "w") as f:
+            json.dump({"mock": True}, f)
+        config_mod.save_legs(path, {"back_left_leg": 455.0})
+        with open(path) as f:
+            data = json.load(f)
+        self.assertEqual(data, {"mock": True, "back_left_leg": 455})
+        self.assertEqual(config_mod.load(path).back_left_leg, 455)
+        with self.assertRaises(ValueError):
+            config_mod.save_legs(path, {"mock": False})
+        with self.assertRaises(ValueError):
+            config_mod.save_legs(None, {"back_left_leg": 400})

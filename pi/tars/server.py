@@ -68,6 +68,14 @@ def _number(data, key, default=0.0):
     return value
 
 
+CAL_NAMES = {   # joint -> (its two ends' setting names, the assembly-position setting)
+    "left_height": ["left_up_height", "left_down_height", "preset_left_height"],
+    "right_height": ["right_up_height", "right_down_height", "preset_right_height"],
+    "left_leg": ["forward_left_leg", "back_left_leg", "preset_left_leg"],
+    "right_leg": ["forward_right_leg", "back_right_leg", "preset_right_leg"],
+}
+
+
 def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=None, display=None,
                 heard=None, persona=None, listener=None, power_off=None, sleeper=None,
                 restart=None, sensors=None, transcript=None, watcher=None, vitals=None,
@@ -240,6 +248,9 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                     self._send(200, {"mood": wake_voice.get(), "speed": wake_voice.speed()})
                 else:
                     self._send(503, {"error": "no wake word"})
+            elif path == "/calibration":
+                self._send(200, {"joints": legs.calibration(), "released": legs.status()["released"],
+                                 "names": CAL_NAMES, "can_save": bool(getattr(cfg, "path", None))})
             elif path == "/levels":
                 if levels:
                     self._send(200, levels.get())
@@ -331,6 +342,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/sleep": self._sleep, "/wake": self._wake, "/restart": self._restart,
                 "/transcript": self._post_transcript,
                 "/calibrate_sensors": self._calibrate_sensors,
+                "/calibrate_legs": self._calibrate_legs,
                 "/voice_upload": self._voice_upload, "/voice_use": self._voice_use,
             }.get(path)
             if not route:
@@ -352,6 +364,28 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
         def _stop(self):
             legs.stop()
             self._send(200, full_status())
+
+        def _calibrate_legs(self):
+            """{"joint": "left_leg", "value": 320} holds one servo there; {"preset": true} holds
+            all four at the assembly position; {"save": {"forward_left_leg": 210, ...}} writes
+            the values into tars.json and uses them now."""
+            data = self._json()
+            if data.get("save"):
+                from . import config as config_mod
+                saved = config_mod.save_legs(getattr(cfg, "path", None), data["save"])
+                legs.set_calibration(saved)
+                return self._send(200, {"saved": saved, "joints": legs.calibration()})
+            if data.get("preset"):
+                legs.preset()
+                return self._send(200, {"joints": legs.calibration()})
+            joint = data.get("joint")
+            if joint not in CAL_NAMES:
+                raise BadRequest(f"joint must be one of {', '.join(CAL_NAMES)}")
+            try:
+                legs.hold(joint, data.get("value"))
+            except (TypeError, ValueError) as e:
+                raise BadRequest(str(e))
+            self._send(200, {"joints": legs.calibration()})
 
         def _release(self):
             legs.release()

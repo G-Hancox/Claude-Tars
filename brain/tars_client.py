@@ -120,6 +120,15 @@ class Tars:
         on a flat floor). Takes effect at once."""
         return self._request("POST", "/calibrate_sensors", {}, timeout=15.0)
 
+    def calibration(self):
+        """Each leg joint's ends, assembly position and where it's held now."""
+        return self._request("GET", "/calibration")
+
+    def calibrate_legs(self, **change):
+        """joint=..., value=... holds one servo; preset=True holds all four at the assembly
+        position; save={setting: value} writes the leg calibration into tars.json."""
+        return self._request("POST", "/calibrate_legs", change, timeout=10.0)
+
     def reboot(self):
         """Reboot the whole Pi (stuck camera, sound card dropped off). Back in about a minute."""
         return self._request("POST", "/reboot", {"confirm": True})
