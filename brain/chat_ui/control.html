@@ -200,7 +200,12 @@ input:focus{border-color:var(--amber)}
     <div class="btns" style="grid-template-columns:1fr;margin-top:8px"><button class="warn" id="bclose" hidden>Close now</button></div>
     <ul id="blog" class="cap" style="list-style:none;margin:8px 0 0;padding:0;font-size:11px;max-height:84px;overflow:auto"></ul></div>
   <div class="frame span3" id="legs" data-page="legs"><div class="label">Leg calibration <span id="lstate"></span></div>
-    <div class="lhead"><span>Keep him on his stand with both legs free. Move a servo with its slider, ±10 or a typed number (Enter), and stop the moment anything binds or strains. When it's at a spot you want, press ◀ here in that column, or type the number in. Neutral is where he stands and where every move ends. Changed boxes go orange; Save writes them to his Pi.</span>
+    <div class="lhead"><span>Move a servo with its slider, ±10 or a typed number (Enter); press ◀ here in a column to use where it is now, or type the number in. Changed boxes go orange; Save writes them to his Pi.
+      <small style="display:block;color:var(--dim);font-size:11px;margin-top:6px;line-height:1.5">
+      1. <b>Ends on the stand</b>, legs hanging free, one servo at a time. Stop the moment it binds or strains, then <b>back off about 10</b> and set that: a servo held against a stop overheats and strips. Height needs fully up <i>and</i> fully down.<br>
+      2. <b>Neutral on the floor</b>: stand him on a flat floor, tick Hold the legs, press Go to neutral, and nudge the two heights until he stands level. Neutral is where every move starts and ends.<br>
+      3. Left and right numbers run opposite ways (mirrored servos). That's right; don't make them match.<br>
+      4. Press Release when you're done. First test: one Step forward, standing close.</small></span>
       <span class="seg"><button data-lr="tars" class="on">TARS</button><button data-lr="case" class="c">CASE</button></span></div>
     <div class="ltable" id="ltable"></div>
     <div class="lhold"><input type="checkbox" id="lhold"><span onclick="$('lhold').click()">Hold the legs after each move <small>(off: they go limp between moves; on: they stay at standing)</small></span></div>
