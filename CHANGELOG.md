@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.57.0 (2026-12-23)
+- **Fillers that get worse the longer you wait:** two more steps after the first two: at 25 s ("longer") and 45 s ("longest"), drier and darker each time ("If I had fingers, I'd be drumming them."). TARS starts with many more lines in each kind (G's file got them added, kept as fillers.json.before-more-lines).
+- **CASE gets his own, and hardly any:** straight to the point. Nothing while he just thinks, "Working on it." only if it runs past 25 s, and one plain word when he looks, searches or moves. His character now says his tone stays level whatever's happening.
+
 ## 0.56.0 (2026-12-23)
 - **Mood speeds in Endurance:** under the voice tuner, each of his eight moods has a tick box, a speed slider (60-150 %) and ▶ to try it with the tuner's line. Unticked, a mood just follows his tuned pace; ticked, it gets its own speed on top of it. Changes save at once on the PC and go to his body (now if he's on, or when he next connects: Endurance's settings win). Works for CASE too.
 

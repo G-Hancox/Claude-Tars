@@ -54,6 +54,27 @@ class FillerTests(unittest.TestCase):
         self.said, self.clock = [], Clock()
         self.f = Fillers(self.said.append, timer=FakeTimer, now=self.clock, rand=random.Random(1))
 
+    def test_a_long_wait_gets_worse(self):
+        self.f.start({"mode": "tars", "humor": 30})
+        kinds = [t.args[0] for t in sorted(FakeTimer.made, key=lambda t: t.delay)]
+        self.assertEqual(kinds, ["wait", "long", "longer", "longest"])
+        for t in sorted(FakeTimer.made, key=lambda t: t.delay):
+            self.clock.t += 10
+            t.fire()
+        self.assertEqual(len(self.said), 4)
+        self.assertIn(self.said[-1], tars_fillers.ROBOT_LINES["tars"]["longest"])
+
+    def test_case_is_straight_to_the_point(self):
+        real = tars_fillers.LINES
+        tars_fillers.LINES = {"tars": tars_fillers.ROBOT_LINES["case"], "claude": tars_fillers.CLAUDE_LINES}
+        try:
+            f = Fillers(self.said.append, timer=FakeTimer, now=self.clock, rand=random.Random(1))
+            f.persona = {"mode": "tars", "humor": 75}
+            self.assertIsNone(f.pick("wait"))                 # nothing while he just thinks
+            self.assertEqual(f.pick("longer"), "Working on it.")
+        finally:
+            tars_fillers.LINES = real
+
     def test_quick_answers_get_no_filler(self):
         self.f.start({"mode": "tars", "humor": 75})
         self.f.stop()                                   # the answer came back fast

@@ -19,30 +19,56 @@ import time
 
 FIRST_AFTER_S = 4.0       # no answer yet after this long: say a filler (quick replies get none)
 SECOND_AFTER_S = 12.0     # still nothing: say a second one
+LATER = ((25.0, "longer"), (45.0, "longest"))   # and if it drags on, they get worse
 GAP_S = 3.0               # never two fillers closer together than this
 
-LINES = {
+CLAUDE_LINES = {
+    "wait": ["Hmm, let me think.", "Good question, one sec.", "Give me a second.",
+             "Let me think about that.", "Okay, one moment."],
+    "wait_dry": [],
+    "long": ["Still thinking.", "Almost there.", "Bear with me, still working on it."],
+    "longer": ["This one's taking a bit.", "Still on it, sorry."],
+    "longest": ["Taking longer than it should. Still here."],
+    "look": ["Let me take a look.", "Let me see."],
+    "web": ["Let me check.", "Let me look that up."],
+    "move": ["On my way."],
+}
+
+# Where each robot starts (in character). TARS: plenty of them, getting drier and darker the
+# longer the wait. CASE: straight to the point: nothing while he thinks, a plain word if it
+# runs long or when he's doing something.
+ROBOT_LINES = {
     "tars": {
-        "wait": ["Working on it.", "Stand by.", "Processing.", "Give me a second.",
-                 "Running the numbers.", "One moment."],
-        "wait_dry": ["Calculating. Mostly for effect.", "One moment. Considering my options.",
-                     "Thinking. Quietly, for once.", "Hold on. This one deserves a real answer."],
-        "long": ["Still on it.", "Bear with me.", "Still working. It's a good question, or a hard one."],
-        "look": ["Taking a look.", "Looking."],
+        "wait": ["Stand by.", "One moment.", "Give me a second.", "Working on it.", "Processing.",
+                 "Affirmative.", "Copy that.", "Hold on.", "Checking my files.", "Running it now."],
+        "wait_dry": ["Calculating. Mostly for effect.", "Thinking. Quietly, for once.",
+                     "Consulting my vast intellect.", "One moment. Pretending this is hard.",
+                     "Hold on. Warming up the sarcasm."],
+        "long": ["Still on it.", "Bear with me.", "Almost.", "This one's taking a minute.",
+                 "Don't go anywhere.", "Still working. It's a good question, or a hard one."],
+        "longer": ["This is taking longer than I'd like.", "Still here. Still thinking.",
+                   "Patience is a virtue. I'm told.", "I'm being thorough. Annoyingly thorough.",
+                   "Rerouting power to the thinking parts."],
+        "longest": ["At this rate, I'll answer before the sun burns out.",
+                    "If I had fingers, I'd be drumming them.",
+                    "Still going. Feel free to age gracefully.",
+                    "I considered giving up. I decided against it. For now.",
+                    "Somewhere, a calculator is laughing at me."],
+        "look": ["Taking a look.", "Looking.", "Eye open."],
         "web": ["Checking.", "Looking it up."],
+        "move": ["Moving.", "Walking."],
+    },
+    "case": {
+        "wait": [], "wait_dry": [], "long": [],
+        "longer": ["Working on it."],
+        "longest": ["Still working."],
+        "look": ["Looking."],
+        "web": ["Checking."],
         "move": ["Moving."],
     },
-    "claude": {
-        "wait": ["Hmm, let me think.", "Good question, one sec.", "Give me a second.",
-                 "Let me think about that.", "Okay, one moment."],
-        "wait_dry": [],
-        "long": ["Still thinking.", "Almost there.", "Bear with me, still working on it."],
-        "look": ["Let me take a look.", "Let me see."],
-        "web": ["Let me check.", "Let me look that up."],
-        "move": ["On my way."],
-    },
 }
-KINDS = ("wait", "wait_dry", "long", "look", "web", "move")
+LINES = {"tars": ROBOT_LINES.get(tars_robot.KEY, ROBOT_LINES["tars"]), "claude": CLAUDE_LINES}
+KINDS = ("wait", "wait_dry", "long", "longer", "longest", "look", "web", "move")
 MAX_LINE = 60
 FILE = os.environ.get("TARS_FILLERS_FILE", os.path.join(
     tars_robot.DATA, "fillers.json"))
@@ -99,7 +125,7 @@ def drop(line):
         for mode, kinds in data.items():
             for kind, pool in kinds.items():
                 if line in pool:
-                    if kind != "wait_dry" and len(pool) == 1:
+                    if kind in ("wait", "look", "web", "move") and tars_robot.KEY == "tars" and len(pool) == 1:
                         raise ValueError(f"that's your only {mode}-mode {kind} line; add another first")
                     pool.remove(line)
                     found.append(f"{mode} {kind}")
@@ -147,7 +173,10 @@ class Fillers:
         first = FIRST_AFTER_S if wait_after is None else wait_after
         if not first:
             return
-        for delay, kind in ((first, "wait"), (max(SECOND_AFTER_S, first + 8), "long")):
+        second = max(SECOND_AFTER_S, first + 8)
+        steps = [(first, "wait"), (second, "long")] + [(max(d, second + 8 * (i + 1)), k)
+                                                       for i, (d, k) in enumerate(LATER)]
+        for delay, kind in steps:
             t = self.timer(delay, self._fire, args=(kind,))
             t.daemon = True
             self.timers.append(t)
@@ -171,17 +200,19 @@ class Fillers:
     def pick(self, kind):
         mode = "tars" if self.persona.get("mode") == "tars" else "claude"
         mine = lines()[mode]
-        pool = list(mine.get(kind) or LINES[mode][kind])
+        pool = list(mine[kind] if kind in mine else LINES[mode].get(kind, []))
         if kind == "wait" and self.persona.get("humor", 0) >= 60:
             pool += mine.get("wait_dry") or []
         choices = [line for line in pool if line != self.last_line] or pool
-        return self.rand.choice(choices)
+        return self.rand.choice(choices) if choices else None    # none of this kind: quiet
 
     def _fire(self, kind):
         with self.lock:
             if not self.active or self.now() - self.last_said_at < GAP_S:
                 return None
             line = self.pick(kind)
+            if not line:
+                return None
             self.last_line, self.last_said_at = line, self.now()
         try:
             self.say(line)
