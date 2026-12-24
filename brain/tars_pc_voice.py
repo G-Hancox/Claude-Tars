@@ -132,6 +132,55 @@ def mood_speeds(robot=None):
         return {}
 
 
+MOODS = ("neutral", "joy", "curiosity", "surprise", "love", "sadness", "fear", "anger")
+
+
+def set_mood_speed(robot, mood, speed, body=None):
+    """One mood's own speed (50-200 %), or None to follow his tuned pace. Kept on the PC and,
+    if his body answers, set there too. Returns (all speeds, whether the body took it)."""
+    if mood not in MOODS:
+        raise ValueError(f"mood must be one of: {', '.join(MOODS)}")
+    if speed is not None:
+        speed = max(50, min(200, int(round(float(speed)))))
+    data = mood_speeds(robot)
+    if speed is None:
+        data.pop(mood, None)
+    else:
+        data[mood] = speed
+    keep_mood_speeds(data, robot)
+    sent = False
+    if body is not None:
+        try:
+            body.mood_speeds(mood, speed)
+            sent = True
+        except Exception:  # noqa: BLE001 - body off: it gets them at the next connect
+            pass
+    return data, sent
+
+
+def sync_mood_speeds(body, robot=None):
+    """At connect: Endurance is where they're set, so the PC's copy goes to his body. With no
+    copy yet, the body's become the PC's."""
+    if not os.path.isfile(_mood_file(robot)):
+        keep_mood_speeds(body.mood_speeds(), robot)
+        return
+    mine = mood_speeds(robot)
+    theirs = body.mood_speeds() or {}
+    for m in MOODS:
+        if mine.get(m) != theirs.get(m):
+            body.mood_speeds(m, mine.get(m))
+
+
+def try_mood(robot, mood, speed, text):
+    """A line in one mood at a speed (None: his tuned pace), as WAV bytes, nothing saved."""
+    path, kind = model_for(robot)
+    if kind != "trained":
+        download(path, robot)
+    eng = make_engine(path, kind, robot)
+    eng.mood_speeds = {mood: speed} if speed else {}
+    return eng.wav(text, mood, None)
+
+
 def note_body(on, client=None):
     """The brain knows his body is off (or back): lines go to the right place from the first."""
     _state["off_until"] = 0.0 if on else time.monotonic() + 3600
@@ -314,8 +363,10 @@ def engine(robot=None):
     if kind != "trained":
         download(path, robot)
     sounds = os.path.join(os.path.dirname(path), "hesitations")
+    moods = _mood_file(robot)
     key = (path, os.path.getmtime(path), json.dumps(settings(robot).get("trained_voice"), sort_keys=True),
-           os.path.getmtime(sounds) if os.path.isdir(sounds) else 0)
+           os.path.getmtime(sounds) if os.path.isdir(sounds) else 0,
+           os.path.getmtime(moods) if os.path.isfile(moods) else 0)
     if _state["engine_key"] != key:
         _state["engine"], _state["engine_key"] = make_engine(path, kind, robot), key
         _state["engine"].mood_speeds = mood_speeds(robot)     # as his body has them

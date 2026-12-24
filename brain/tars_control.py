@@ -276,6 +276,32 @@ def do(state, body):
                 return {"ok": False, "message": f"couldn't save: {e}"}
             state.message = ("saved: the PC uses it now. 'Use trained on body' takes it to his body")
             return {"ok": True, "message": state.message, "tune": kept}
+    elif a in ("mood_get", "mood_set", "mood_play"):
+        import tars_pc_voice
+        mood = str(body.get("mood") or "")
+        if a == "mood_get":
+            return {"ok": True, "moods": list(tars_pc_voice.MOODS),
+                    "speeds": tars_pc_voice.mood_speeds(robot)}
+        if mood not in tars_pc_voice.MOODS:
+            return {"ok": False, "message": "Which mood?"}
+        speed = body.get("speed")
+        speed = None if speed in (None, "", False) else speed
+        if a == "mood_set":
+            data, _ = tars_pc_voice.set_mood_speed(robot, mood, speed)
+
+            def to_body():                         # in the background: a body that's off
+                try:                               # mustn't hold up the page
+                    state.body(robot).mood_speeds(mood, data.get(mood))
+                except Exception:  # noqa: BLE001 - it gets them at the next connect
+                    pass
+            threading.Thread(target=to_body, daemon=True).start()
+            return {"ok": True, "speeds": data,
+                    "message": f"{mood}: " + (f"{data[mood]} %" if mood in data else "his tuned pace")}
+        text = str(body.get("text") or "").strip()[:300] or "Hmm. That is a very interesting idea, Cooper."
+        threading.Thread(target=lambda: _play_job(state, f"{mood.capitalize()} mood",
+                                                  lambda: tars_pc_voice.try_mood(robot, mood, speed, text), robot),
+                         daemon=True).start()
+        state.message = "making it..."
     elif a == "voice_to_body":
         threading.Thread(target=lambda: state.put_trained_voice_on_body(robot), daemon=True).start()
         state.message = "sending the trained voice to his body (it takes a minute)..."

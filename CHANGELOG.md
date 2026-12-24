@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.56.0 (2026-12-23)
+- **Mood speeds in Endurance:** under the voice tuner, each of his eight moods has a tick box, a speed slider (60-150 %) and ▶ to try it with the tuner's line. Unticked, a mood just follows his tuned pace; ticked, it gets its own speed on top of it. Changes save at once on the PC and go to his body (now if he's on, or when he next connects: Endurance's settings win). Works for CASE too.
+
 ## 0.55.4 (2026-12-23)
 - **Mood speeds work with the tuned pace:** with the trained voice, a mood's speed (and a line type's, like replies) now goes on top of the pace you tuned: 100 % is his tuned pace, 120 % a fifth quicker than that. Before, any mood or line speed replaced the tuned pace with the raw speed of the recordings. The community voice works as before.
 - **The PC voice uses his mood speeds too:** each time his body connects, the brain keeps a copy of its mood speeds, so his voice on the PC speakers keeps them while the body's off.

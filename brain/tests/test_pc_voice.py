@@ -116,3 +116,21 @@ class PaddingTests(unittest.TestCase):
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050); w.writeframes(b"\x01\x00" * 22050)
         with wave.open(io.BytesIO(pcv.padded(buf.getvalue()))) as w:
             self.assertAlmostEqual(w.getnframes() / 22050, 1 + pcv.LEAD_S + pcv.TAIL_S, places=2)
+
+
+class MoodSpeedTests(unittest.TestCase):
+    def test_set_and_clear_a_mood_speed_on_the_pc(self):
+        import tempfile, tars_pc_voice as pcv, tars_robot
+        d = tempfile.mkdtemp()
+        real = tars_robot.folder_of
+        tars_robot.folder_of = lambda key: d
+        try:
+            data, sent = pcv.set_mood_speed("tars", "joy", 300)
+            self.assertEqual(data, {"joy": 200.0} if isinstance(data.get("joy"), float) else {"joy": 200})
+            self.assertFalse(sent)
+            data, _ = pcv.set_mood_speed("tars", "joy", None)
+            self.assertEqual(data, {})
+            with self.assertRaises(ValueError):
+                pcv.set_mood_speed("tars", "grumpy", 100)
+        finally:
+            tars_robot.folder_of = real

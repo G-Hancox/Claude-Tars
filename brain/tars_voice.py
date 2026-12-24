@@ -1297,7 +1297,7 @@ def main(argv=None):
         try:
             import tars_pc_voice
             tars_pc_voice.note_body(True)        # he's on: lines go to his body again
-            tars_pc_voice.keep_mood_speeds(tars.mood_speeds())   # so the PC voice matches him
+            tars_pc_voice.sync_mood_speeds(tars)  # Endurance's mood speeds, on him and the PC
         except Exception:  # noqa: BLE001
             pass
         fresh = just_switched_on(tars)           # a real power-on, or only the PC brain restarting?
