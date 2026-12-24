@@ -133,7 +133,7 @@ class Tars:
             return SAY_HOOK(self, text, emotion, speed, filler)
         return self.say_on_body(text, emotion, speed, filler)
 
-    def say_on_body(self, text, emotion=None, speed=None, filler=False, silent=False):
+    def say_on_body(self, text, emotion=None, speed=None, filler=False, silent=False, timeout=5.0):
         """Speak through his body. silent: muted, so only his screen and transcript get it."""
         body = {"text": text}
         if silent:
@@ -144,7 +144,7 @@ class Tars:
             body["emotion"] = emotion
         if speed:
             body["speed"] = speed
-        return self._request("POST", "/say", body)
+        return self._request("POST", "/say", body, timeout=timeout)
 
     def upload_voice(self, name, data):
         """Send a trained voice file to his body (TARS-trained.onnx, then its .onnx.json)."""

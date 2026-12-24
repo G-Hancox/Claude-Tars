@@ -16,7 +16,7 @@ class FakeBody:
     def __init__(self, off=False):
         self.off, self.sent = off, []
 
-    def say_on_body(self, text, emotion=None, speed=None, filler=False, silent=False):
+    def say_on_body(self, text, emotion=None, speed=None, filler=False, silent=False, timeout=5.0):
         if self.off:
             raise TarsError("can't reach TARS")
         self.sent.append((text, silent))

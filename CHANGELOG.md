@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.55.2 (2026-12-23)
+- **Fillers come before the answer again (body off):** every line used to try the switched-off body first, and every 20 s that try waited seconds for no answer, so a filler meant to cover the wait came out after the reply. Now, once the body misses, lines go straight to the PC speakers, and a quick background check (every 10 s) notices when he's back on.
+
 ## 0.55.1 (2026-12-23)
 - **One Endurance, one chat window each:** opening Endurance (or a robot's chat window) when it's already open brings that window to the front instead of opening another. The chat windows are titled "TARS chat" / "CASE chat".
 - The PC voice notes in the log what it says (how long each line took to make), when it's hushed and when it's muted, to track down replies that weren't heard.

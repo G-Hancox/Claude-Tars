@@ -86,9 +86,34 @@ def muted(robot=None):
 
 # ---- the say() hook --------------------------------------------------------------------------
 
+PROBE_S = 10.0               # with the body off, look for it in the background this often
+
+
 def body_off():
     """Did the body miss recently? Then lines go straight to the PC."""
     return time.monotonic() < _state["off_until"]
+
+
+def _watch_body(client, sleep=time.sleep):
+    """While the body is off, check for it in the background (a quick status call), so a line
+    never waits seconds on a body that isn't there: that wait is what made a filler come out
+    after the reply it was meant to cover."""
+    while True:
+        sleep(PROBE_S)
+        if not body_off():
+            continue
+        try:
+            client._request("GET", "/status", timeout=2.0)
+            _state["off_until"] = 0.0                # he's back: lines go to him again
+        except Exception:  # noqa: BLE001
+            _state["off_until"] = time.monotonic() + 3600
+
+
+def _start_watch(client):
+    if _state.get("watching"):
+        return
+    _state["watching"] = True
+    threading.Thread(target=_watch_body, args=(client,), daemon=True).start()
 
 
 def say_hook(client, text, emotion=None, speed=None, filler=False, wait=False):
@@ -97,13 +122,15 @@ def say_hook(client, text, emotion=None, speed=None, filler=False, wait=False):
     said anywhere (muted, or speaking here is off), so callers still note it as not said."""
     from tars_client import TarsError
     s = settings()
+    _start_watch(client)
     if not body_off():
         try:
-            out = client.say_on_body(text, emotion, speed, filler, silent=s["voice_muted"])
+            out = client.say_on_body(text, emotion, speed, filler, silent=s["voice_muted"], timeout=3.0)
             _state["off_until"] = 0.0
             return out
         except TarsError:
-            _state["off_until"] = time.monotonic() + OFF_HOLD_S
+            # off until the background check finds him again (not tried on every line)
+            _state["off_until"] = time.monotonic() + 3600
             if s["voice_muted"] or not s["voice_here"]:
                 raise
     if s["voice_muted"] or not s["voice_here"]:
