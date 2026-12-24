@@ -26,6 +26,7 @@ nav a{font:12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:v
 nav a:hover{color:var(--amber2)}nav a.on{color:var(--amber2);background:rgba(255,154,60,.08);border-left-color:var(--amber)}
 nav .foot{margin-top:auto;font:11px var(--mono);color:var(--faint);padding:8px;line-height:1.6}
 .main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:min-content;gap:14px;overflow:auto;padding-right:2px}
+.main [data-page]:not(.shown){display:none}
 .span2{grid-column:span 2}.span3{grid-column:span 3}
 @media (max-width:1150px){.main{grid-template-columns:repeat(2,minmax(0,1fr))}.span3{grid-column:span 2}}
 .bot{display:flex;gap:16px;align-items:center}
@@ -73,7 +74,7 @@ button.warn{border-color:#5a2f26;color:var(--red)}button.warn:hover{border-color
 .mrow input[type=range]{width:100%;accent-color:var(--amber)}.mrow input[type=range]:disabled{opacity:.3}
 .mrow b{color:var(--amber2);font-weight:600;text-align:right}.mrow button{padding:2px 0;font-size:11px}
 .becoming{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
-.becoming ul{list-style:none;margin:6px 0 0;padding:0;font-size:12px;color:var(--dim)}
+.becoming ul{list-style:none;margin:6px 0 0;padding:0;font-size:12px;color:var(--dim);max-height:96px;overflow:auto}
 .becoming li{display:flex;gap:8px;align-items:flex-start;padding:2px 0}.becoming li span{flex:1}
 .becoming li button{padding:0 6px;font-size:10px;line-height:16px}.becoming li.none{font-style:italic;color:var(--faint)}
 button.hot{border-color:var(--amber);color:#1a1006;background:var(--amber)}
@@ -96,25 +97,24 @@ input:focus{border-color:var(--amber)}
 <div class="app">
 <nav class="frame">
   <div class="brand">ENDURANCE</div>
-  <a data-go="units" class="on">Robots</a><a data-go="power">Power</a><a data-go="training">Voice training</a>
-  <a data-go="behavior">Behavior</a><a data-go="builder">Builder</a><a data-go="people">People</a><a data-go="maint">Maintenance</a>
+  <a data-go="home" class="on">Robots &amp; settings</a><a data-go="voice">Voice training</a><a data-go="people">People</a>
   <a id="openchat">Open chat ↗</a>
   <div class="foot"><span id="ver">—</span><br><span id="brainline">checking…</span><br>Close this window any time:<br>TARS keeps running in the tray.</div>
 </nav>
 <div class="main">
-  <div class="frame" id="units"><div class="label">Unit 01 <span id="tmode"></span></div>
+  <div class="frame" id="units" data-page="home"><div class="label">Unit 01 <span id="tmode"></span></div>
     <div class="bot"><div class="ring off" id="tring"><i></i></div><div><div class="name" style="color:var(--amber2)">TARS</div><div class="state" id="tstate">—</div></div></div>
     <dl><dt>Mind</dt><dd id="tmind">—</dd><dt>Humor</dt><dd id="thumor">—</dd><dt>Honesty</dt><dd id="thonesty">—</dd>
     <dt>Systems</dt><dd id="tsys">—</dd><dt>Today</dt><dd id="tusage">—</dd><dt>Body</dt><dd id="tbody">—</dd><dt>Voice</dt><dd id="tvoice">—</dd></dl>
     <div class="becoming"><div class="cap">Who he's becoming</div><ul id="tbecoming"></ul></div>
     <div class="btns" style="margin-top:12px"><button data-a="chat">Chat ↗</button><button data-a="mute" data-r="tars" id="tmute">Mute</button></div></div>
-  <div class="frame case"><div class="label">Unit 02 <span id="cmode"></span></div>
+  <div class="frame case" data-page="home"><div class="label">Unit 02 <span id="cmode"></span></div>
     <div class="bot"><div class="ring off" id="cring"><i></i></div><div><div class="name" style="color:var(--case2)">CASE</div><div class="state" id="cstate">—</div></div></div>
     <dl><dt>Mind</dt><dd id="cmind">—</dd><dt>Humor</dt><dd id="chumor">—</dd><dt>Honesty</dt><dd id="chonesty">—</dd><dt>Systems</dt><dd id="csys">—</dd><dt>Today</dt><dd id="cusage">—</dd><dt>Body</dt><dd id="cbody">—</dd><dt>Voice</dt><dd id="cvoice">—</dd></dl>
     <div class="becoming"><div class="cap">Who he's becoming</div><ul id="cbecoming"></ul></div>
     <div class="btns" style="margin-top:12px"><button data-a="robot_toggle" data-r="case" id="cbrain">Turn brain on</button><button data-a="robot_chat" data-r="case" id="cchat">Chat ↗</button>
       <button data-a="mute" data-r="case" id="cmute" style="grid-column:1/3">Mute</button></div></div>
-  <div class="frame" id="power"><div class="label">Power</div>
+  <div class="frame" id="power" data-page="home"><div class="label">Power</div>
     <div class="pw">
       <div><h4 style="color:var(--amber)">TARS</h4><div class="btns" style="grid-template-columns:1fr">
         <button data-a="sleep" id="tsleep">Sleep</button><button data-a="update_body" data-needs="tars">Update body</button>
@@ -129,7 +129,7 @@ input:focus{border-color:var(--amber)}
         <button data-a="robot_toggle" data-r="case" id="cbrain2">Brain on</button></div></div>
     </div></div>
 
-  <div class="frame span2" id="training"><div class="label"><span>Voice training · <span id="vname">CASE</span></span>
+  <div class="frame span3" id="training" data-page="voice"><div class="label"><span>Voice training · <span id="vname">CASE</span></span>
       <span class="seg"><button class="on" data-v="tars">TARS</button><button class="c" data-v="case">CASE</button></span></div>
     <div class="stats">
       <div><div class="big" id="vepoch">—</div><div class="cap">ROUNDS</div></div>
@@ -163,23 +163,23 @@ input:focus{border-color:var(--amber)}
       <div class="row" style="border:0;padding:0 0 8px"><span>Mood speeds<small>Tick a mood to give it its own speed; unticked follows his tuned pace. ▶ tries it with the line above</small></span></div>
       <div class="mgrid" id="mgrid"></div></div>
     <div style="margin-top:8px;text-align:right"><a id="vsetup" class="cap" style="cursor:pointer;text-decoration:underline">Set up voice training (one time)</a></div></div>
-  <div class="frame" id="behavior"><div class="label">Behavior</div>
+  <div class="frame" id="behavior" data-page="home"><div class="label">Behavior</div>
     <div class="row"><span>Idle moments<small>He talks when it's quiet</small></span><button class="sw" data-sw="idle" aria-label="Idle moments"></button></div>
     <div class="row"><span>Open chat on power-on<small>When his body switches on</small></span><button class="sw" data-sw="chat_on_power_on" aria-label="Open chat on power-on"></button></div>
     <div class="row"><span>Gaming mode<small>Frees the graphics card</small></span><button class="sw" data-sw="gaming" aria-label="Gaming mode"></button></div>
     <div class="row"><span>Voices on the PC<small>When a body's off, they talk through the PC speakers</small></span><button class="sw" data-sw="voice_here" aria-label="Voices on the PC"></button></div></div>
 
-  <div class="frame" id="builder"><div class="label">Builder access <span id="bstate"></span></div>
+  <div class="frame" id="builder" data-page="home"><div class="label">Builder access <span id="bstate"></span></div>
     <div class="row" style="border:0;padding:0 0 8px"><span>Let Claude in<small>The Claude in your claude.ai chat, who writes their code: reads both chats and settings, can message them and change settings. Shuts by itself.</small></span></div>
     <div class="btns" style="grid-template-columns:repeat(4,1fr)" id="bopen">
-      <button data-m="15">15 min</button><button data-m="30">30 min</button><button data-m="60">1 hour</button><button data-m="120">2 hours</button></div>
+      <button data-m="15">15 min</button><button data-m="30">30 min</button><button data-m="60">1 hr</button><button data-m="120">2 hr</button></div>
     <div class="btns" style="grid-template-columns:1fr;margin-top:8px"><button class="warn" id="bclose" hidden>Close now</button></div>
-    <ul id="blog" class="cap" style="list-style:none;margin:8px 0 0;padding:0;font-size:11px"></ul></div>
-  <div class="frame" id="people"><div class="label">People <span id="pcount"></span></div>
+    <ul id="blog" class="cap" style="list-style:none;margin:8px 0 0;padding:0;font-size:11px;max-height:84px;overflow:auto"></ul></div>
+  <div class="frame span3" id="people" data-page="people"><div class="label">People <span id="pcount"></span></div>
     <div id="plist"></div>
     <div class="add"><input id="newname" placeholder="Learn someone new: their name"><button id="learnnew">Learn</button></div></div>
-  <div class="frame span2" id="maint"><div class="label">Maintenance</div>
-    <div class="btns" style="grid-template-columns:repeat(3,1fr)">
+  <div class="frame" id="maint" data-page="home"><div class="label">Maintenance</div>
+    <div class="btns">
       <button data-a="update_all" id="updbtn">Update everything</button><button data-a="restart_brain" data-ask="Restart the PC brain?\n\nHe'll be back in a few seconds.">Restart PC brain</button>
       <button data-a="tidy">Tidy memory</button><button data-a="log">Open log</button><button data-a="memory">Memory folder</button>
       <button data-a="transcript">Transcript ↗</button><button data-a="phone">Phone page ↗</button></div></div>
@@ -229,8 +229,11 @@ $("tplay").onclick=async()=>{await tuneCall("tune_play",{tune:tune(),text:$("tte
 $("tsave").onclick=async()=>{if(await ask("Keep these settings for his trained voice?\n\nThe PC uses them now; 'Use trained on body' takes them to his body."))tuneCall("tune_save",{tune:tune()})};
 document.querySelectorAll("[data-sw]").forEach(b=>b.onclick=()=>act({action:b.dataset.sw}));
 document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{vr=b.dataset.v;document.querySelectorAll("[data-v]").forEach(x=>x.classList.toggle("on",x===b));draw();tuneCall("tune_get",{},true);loadMoods()});
-document.querySelectorAll("nav a[data-go]").forEach(a=>a.onclick=()=>{$(a.dataset.go).scrollIntoView({behavior:"smooth",block:"start"});
-  document.querySelectorAll("nav a").forEach(x=>x.classList.toggle("on",x===a))});
+function showPage(pg){document.querySelectorAll(".main [data-page]").forEach(f=>f.classList.toggle("shown",f.dataset.page===pg));
+  document.querySelectorAll("nav a[data-go]").forEach(a=>a.classList.toggle("on",a.dataset.go===pg));
+  try{localStorage.setItem("endurance-page",pg)}catch(e){}}
+document.querySelectorAll("nav a[data-go]").forEach(a=>a.onclick=()=>showPage(a.dataset.go));
+showPage((()=>{try{return location.hash.slice(1)||localStorage.getItem("endurance-page")||"home"}catch(e){return "home"}})());
 $("openchat").onclick=()=>act({action:"chat"});
 $("vsetup").onclick=async()=>{if(await ask("Set up voice training?\n\nIt installs the trainer in WSL (Ubuntu) and asks for your Ubuntu password. About 20 minutes, one time."))act({action:"voice_setup"})};
 $("learnnew").onclick=async()=>{const n=$("newname").value.trim();if(!n){toast("Type their name first.",true);return}

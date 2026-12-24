@@ -21,6 +21,9 @@ window and his self-check.
 
 
 
+## 0.59.2 (2026-12-24)
+- **Endurance fits the screen:** three pages instead of one long scroll. Robots & settings (both units, power, behavior, Builder access, maintenance), Voice training, and People. It remembers the page you were on. Long "who he's becoming" lists and the builder log scroll inside their own cards.
+
 ## 0.59.1 (2026-12-24)
 - **Builder access:** Claude can talk in the group chat with both robots, not just one at a time.
 
