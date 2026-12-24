@@ -9,7 +9,8 @@ voice-training\\model\\hesitations\\ (hmm_1.wav, um_1.wav, uh_1.wav ...), and fr
 "hmm", "um" or "uh" in what he says plays one of them, on the PC and, once sent over, on his
 body. Personal use only, like the voice itself: they never go in the repo.
 
-Run it after training (it uses the graphics card): Endurance's voice panel → Find thinking
+Don't like one? Rename it (rejected-hmm_1.wav, say): it's no longer used, and finding them
+again leaves it out. Run it after training (it uses the graphics card): Endurance's voice panel → Find thinking
 sounds, or  python tars_hesitations.py tars
 """
 import json
@@ -113,6 +114,8 @@ def harvest(robot="tars", progress=print, transcribe=None, decode=None):
         progress(f"  {len(here)} found")
         found += [(k, s, e, p, name) for k, s, e, p in here]
         audio_of[name] = audio
+    no = rejected(robot)                           # ones G turned down before stay out
+    found = [f for f in found if (f[4], round(f[1], 2)) not in no]
     picked = best([(k, s, e, p) for k, s, e, p, _n in found])
     where = {(k, s, e): n for k, s, e, _p, n in found}
     out = out_dir(robot)
@@ -135,6 +138,33 @@ def harvest(robot="tars", progress=print, transcribe=None, decode=None):
     kinds = ", ".join(f"{len(v)} {k}" for k, v in picked.items()) or "none"
     progress(f"Done: {saved} thinking sounds ({kinds}), in {out}")
     return saved
+
+
+def rejected(robot="tars"):
+    """(source, start) of every sound G turned down: a file he renamed to rejected-hmm_1.wav
+    (anything not named hmm_/um_/uh_N.wav) is looked up in the last listing and remembered in
+    rejected.json, so finding sounds again never brings it back."""
+    out = out_dir(robot)
+    keep = os.path.join(out, "rejected.json")
+    no = set()
+    try:
+        with open(keep, encoding="utf-8") as f:
+            no = {(a, b) for a, b in json.load(f)}
+    except (OSError, ValueError):
+        pass
+    try:
+        with open(os.path.join(out, "hesitations.json"), encoding="utf-8") as f:
+            listing = json.load(f)
+        here = set(os.listdir(out))
+    except (OSError, ValueError):
+        listing, here = [], set()
+    for row in listing:
+        if row["file"] not in here:                # renamed or moved away: turned down
+            no.add((row["source"], round(row["start"], 2)))
+    if no:
+        with open(keep, "w", encoding="utf-8") as f:
+            json.dump(sorted(no), f, indent=1)
+    return no
 
 
 def files(robot="tars"):

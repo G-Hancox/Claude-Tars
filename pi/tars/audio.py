@@ -250,7 +250,10 @@ class PiperVoiceEngine:
     def hesitation(self, kind):
         """One of his real thinking sounds of that kind (the next one each time), sounding the
         way his voice does through the speaker: same grit and room. None if there's none."""
-        clips = self.hesitations.get(kind) or self.hesitations.get("hmm") or next(iter(self.hesitations.values()), [])
+        # an "um" can borrow an "uh" (or the other way); a "hmm" only ever uses a real hmm,
+        # since an "uh" in place of a thoughtful "hmm" sounds wrong: without one, it's said
+        clips = self.hesitations.get(kind) or (self.hesitations.get({"um": "uh", "uh": "um"}.get(kind, ""))
+                                               if kind != "hmm" else None)
         if not clips:
             return None
         i = self._hes_turn.get(kind, 0)

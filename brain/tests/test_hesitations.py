@@ -42,6 +42,26 @@ class HarvestTests(unittest.TestCase):
         finally:
             prep.folder = real
 
+    def test_a_renamed_sound_stays_out_next_time(self):
+        d = tempfile.mkdtemp()
+        real = prep.folder
+        prep.folder = lambda robot="case": os.path.join(d, "voice-training")
+        try:
+            raw = prep.paths("tars")["raw"]
+            os.makedirs(raw)
+            open(os.path.join(raw, "talk.wav"), "w").close()
+            with open(prep.paths("tars")["list"], "w") as f:
+                json.dump({"done": ["talk.wav"], "clips": [{"source": "talk.wav", "start": 0, "end": 9}]}, f)
+            audio = (np.sin(np.arange(prep.RATE * 10) / 4) * 0.3).astype(np.float32)
+            words = lambda a: [(1.0, 1.5, " Hmm", 0.9), (3.0, 3.4, " uh", 0.8)]   # noqa: E731
+            th.harvest("tars", progress=lambda m: None, decode=lambda p: audio, transcribe=words)
+            out = th.out_dir("tars")
+            os.rename(os.path.join(out, "hmm_1.wav"), os.path.join(out, "rejected-hmm_1.wav"))  # a song
+            th.harvest("tars", progress=lambda m: None, decode=lambda p: audio, transcribe=words)
+            self.assertEqual(th.files("tars"), ["uh_1.wav"])
+        finally:
+            prep.folder = real
+
 
 if __name__ == "__main__":
     unittest.main()

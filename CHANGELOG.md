@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.54.4 (2026-12-23)
+- **Turning down a thinking sound:** rename it (`rejected-hmm_1.wav`) and it's no longer played, and Find thinking sounds leaves it out from then on (remembered in `rejected.json`). The first harvest's only "hmm" turned out to be him singing.
+- A "hmm" with no real hmm to play is said as before, instead of borrowing an "uh"; "um" and "uh" can still stand in for each other.
+
 ## 0.54.3 (2026-12-23)
 - **Thinking sounds show their progress:** Endurance's voice panel shows a live line (which recording it's on, how many it found, done), and each step goes in the brain log too.
 
