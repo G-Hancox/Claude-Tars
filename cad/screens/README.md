@@ -56,6 +56,13 @@ Face down, as it comes, like the original lid. PETG, no supports.
 4. Drill 2.0 mm through each board's 4 corner holes into the plate (there are small guide
    dimples behind each hole; don't go deeper than 3 mm), then screw them in with M2.5 x 5.
 
+## Test caps (no glue)
+`make_sensor_caps.py` makes three press-fit caps that hold the sensor boards in their cradles
+while you test, so nothing has to be glued yet: `cap_ahead_laser.stl`, `cap_floor_laser.stl`
+(a plug for the back of the 60° hood) and `cap_tilt_mpu.stl`. Each has a channel at the pin
+edge for the wires and only presses on the board's ends or edges. They're laid flat, no
+supports. If one is too tight, scale it to 99% across (X/Y) in the slicer.
+
 ## Credit
 A remix of the TARS-AI V3 upper lid by the TARS-AI community, under the same licence as the
 original (CC BY-NC-SA: credit, non-commercial, share alike). Regenerate with

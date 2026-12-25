@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.68.4 (2026-12-25)
+
+- Three press-fit test caps for the sensor cradles on the twin-screen lid (ahead laser, floor
+  laser, tilt sensor), with wire channels at the pin edge: hold the boards in without glue.
+
 ## 0.68.3 (2026-12-25)
 
 - Twin-screen lid: each screen is now centred in its own half of the face (boards 11.5 mm apart,
