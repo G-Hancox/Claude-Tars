@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.68.5 (2026-12-25)
+
+- Voice training page: each clip now has three choices instead of one keep box: Good, Not him,
+  and Others talking. Only Good clips are trained on; the other two are saved as labels.
+
 ## 0.68.4 (2026-12-25)
 
 - Three press-fit test caps for the sensor cradles on the twin-screen lid (ahead laser, floor

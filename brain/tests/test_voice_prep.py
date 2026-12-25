@@ -117,3 +117,25 @@ class RedoTests(PrepareTests):
         self.assertEqual(vp.prepare(progress=lambda m: None), 2)   # a.wav cut again
         names = [c["clip"] for c in vp.load()["clips"]]
         self.assertEqual(len(names), len(set(names)))                # the exported one kept its file
+
+
+class VerdictTests(unittest.TestCase):
+    def test_only_good_clips_are_kept(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            real = vp.folder
+            vp.folder = lambda robot="case": os.path.join(d, "voice-training")
+            try:
+                vp.ensure("tars")
+                data = vp.load("tars")
+                data["clips"] = [{"clip": "a.wav", "source": "x.mp3", "start": 0, "end": 1,
+                                  "text": "hi", "keep": True}]
+                vp.save(data, "tars")
+                self.assertFalse(vp.update("a.wav", verdict="others", robot="tars")["keep"])
+                self.assertEqual(vp.load("tars")["clips"][0]["verdict"], "others")
+                self.assertTrue(vp.update("a.wav", verdict="good", robot="tars")["keep"])
+                self.assertFalse(vp.update("a.wav", verdict="not_him", robot="tars")["keep"])
+                with self.assertRaises(KeyError):
+                    vp.update("a.wav", verdict="maybe", robot="tars")
+            finally:
+                vp.folder = real

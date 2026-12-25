@@ -26,9 +26,13 @@ button:disabled{opacity:.4;cursor:default}
 .stats b{color:var(--text);font-weight:500}
 #log{font:12px var(--mono);color:var(--dim);white-space:pre-wrap;margin-top:8px}
 main{padding:14px 20px;display:flex;flex-direction:column;gap:8px;max-width:1100px}
-.clip{display:grid;grid-template-columns:28px 260px 1fr;gap:10px;align-items:center;background:var(--panel);
+.clip{display:grid;grid-template-columns:auto 260px 1fr;gap:10px;align-items:center;background:var(--panel);
 border:1px solid var(--line);border-radius:5px;padding:8px 10px}
 .clip.off{opacity:.45}
+.verdict{display:flex;flex-direction:column;gap:3px}
+.verdict button{padding:3px 7px;font-size:10px;text-align:left}
+.verdict button.good.on{background:var(--green);border-color:var(--green);color:#071013}
+.verdict button.bad.on{background:var(--red);border-color:var(--red);color:#071013}
 .clip.flag{border-color:#7a3d38}
 .clip audio{width:260px;height:32px}
 .clip textarea{width:100%;min-height:38px;resize:vertical;background:#0d0f13;border:1px solid var(--line2);border-radius:4px;
@@ -88,14 +92,21 @@ function render(){
     d.textContent=filter==="done"?"Nothing exported yet.":data.exported_clips?"All caught up: everything's exported. Drop more recordings in the folder, then press Prepare.":"No clips yet. Drop recordings in the drop folder, then press Prepare.";box.append(d);return}
   for(const c of items){
     const d=document.createElement("div"); d.className="clip"+(c.keep?"":" off")+(c.other_voice&&!c.checked?" flag":"");
-    const k=document.createElement("input"); k.type="checkbox"; k.checked=!!c.keep; k.title="Keep this clip for training";
+    // three choices instead of one keep box: only "good" is trained on; the others are kept as
+    // labels (not him / others talking) so the voice match can learn from them
+    const k=document.createElement("div"); k.className="verdict";
+    const V=[["good","Good","good"],["not_him","Not him","bad"],["others","Others talking","bad"]];
+    const cur=c.verdict||(c.checked?(c.keep?"good":"not_him"):(c.keep?"":"not_him"));
+    const btns=V.map(([v,label,cls])=>{const b=document.createElement("button");b.className=cls+(cur===v?" on":"");
+      b.textContent=label;b.title=v==="good"?"Train on this clip":v==="not_him"?"Someone else is talking":"He's talking, but someone else is too";
+      b.onclick=()=>{btns.forEach(x=>x.classList.toggle("on",x===b));save({verdict:v});
+        d.classList.toggle("off",v!=="good");d.classList.remove("flag")};k.append(b);return b});
     const a=document.createElement("audio"); a.controls=true; a.preload="none"; a.src="/api/voice/clip?robot="+ROBOT+"&name="+encodeURIComponent(c.clip);
     const t=document.createElement("textarea"); t.value=c.text||""; t.spellcheck=true;
     const m=document.createElement("div"); m.className="meta";
     const like=c.likeness==null?"":(c.other_voice?` · <span class="bad">sounds unlike the rest (${c.likeness}): someone else?</span>`:` · voice match ${c.likeness}`);
     m.innerHTML=`${c.clip} · ${c.source} at ${Math.floor(c.start/60)}:${String(Math.floor(c.start%60)).padStart(2,"0")} · ${(c.end-c.start).toFixed(1)} s${like}`+(c.checked?' · <span class="ok">checked</span>':"");
     const save=async(extra)=>{const j=await post("/api/voice/item",{clip:c.clip,...extra});if(j.ok){Object.assign(c,j.item);await get();stats()}};
-    k.onchange=()=>{save({keep:k.checked});d.classList.toggle("off",!k.checked);d.classList.remove("flag")};
     t.onchange=()=>save({text:t.value});
     const r=document.createElement("button");r.className="redo";r.textContent="Redo this recording";
     r.title="Cut "+c.source+" again, leaving out anyone who isn't him (its clips here are replaced; exported ones stay)";

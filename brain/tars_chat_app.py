@@ -679,7 +679,8 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                         return self._send(200, {"ok": vp.prepare_in_background(robot)})
                     if what == "item":
                         return self._send(200, {"ok": True, "item": vp.update(
-                            str(body.get("clip")), body.get("text"), body.get("keep"), robot=robot)})
+                            str(body.get("clip")), body.get("text"), body.get("keep"), robot=robot,
+                            verdict=body.get("verdict"))})
                     if what == "export":
                         return self._send(200, {"ok": True, **vp.export(robot)})
                     if what == "redo":

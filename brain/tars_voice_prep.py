@@ -525,7 +525,10 @@ def redo(source, robot="case"):
     return len(gone)
 
 
-def update(clip, text=None, keep=None, robot="case"):
+VERDICTS = ("good", "not_him", "others")   # others: he's talking, but so is someone else
+
+
+def update(clip, text=None, keep=None, robot="case", verdict=None):
     data = load(robot)
     for c in data["clips"]:
         if c["clip"] == clip:
@@ -533,6 +536,11 @@ def update(clip, text=None, keep=None, robot="case"):
                 c["text"] = " ".join(str(text).split())
             if keep is not None:
                 c["keep"] = bool(keep)
+            if verdict is not None:
+                if verdict not in VERDICTS:
+                    raise KeyError(f"unknown choice {verdict}")
+                c["verdict"] = verdict
+                c["keep"] = verdict == "good"   # only good clips are trained on
             c["checked"] = True
             save(data, robot)
             return c
