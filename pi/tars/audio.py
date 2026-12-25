@@ -15,6 +15,7 @@ import shutil
 import struct
 import subprocess
 import threading
+import time
 import wave
 
 MIC_RATE = 16000
@@ -776,7 +777,6 @@ class MockSpeaker(Speaker):
         self.said.append(text)
         self.emotions.append(emotion)
         if self._talk_s:
-            import time
             time.sleep(min(15.0, self._talk_s * len(text.split())))
         return True
 

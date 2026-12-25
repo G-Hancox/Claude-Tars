@@ -1856,6 +1856,28 @@ class MoveSpeedTests(unittest.TestCase):
             config_mod.save_legs(path, {"move_time_scale": 0.1})
 
 
+class SpeakWithPiperTests(unittest.TestCase):
+    def test_piper_speech_reaches_the_speaker(self):
+        # 0.66.0 left audio.py using time without importing it, so every Piper line failed
+        # before it played (nothing out of the speaker, self-check NameError)
+        import io as _io, wave as _wave
+        from tars import audio
+        buf = _io.BytesIO()
+        with _wave.open(buf, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050)
+            w.writeframes(b"\0\0" * 2205)
+        class FakePiper:
+            def wav(self, text, emotion=None, speed=None):
+                return buf.getvalue()
+        sp = audio.Speaker.__new__(audio.Speaker)
+        sp._piper = FakePiper()
+        played = []
+        sp._play = lambda b: played.append(b) or True
+        self.assertTrue(sp._speak("Stand by."))
+        self.assertEqual(len(played), 1)
+        self.assertAlmostEqual(sp.speech_timing[1], 0.1, places=2)
+
+
 class TwinScreenTests(unittest.TestCase):
     def test_left_types_at_speaking_pace_right_reads_out(self):
         import time

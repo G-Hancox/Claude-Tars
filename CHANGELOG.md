@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.68.2 (2026-12-25)
+
+- Fixed TARS going silent: since 0.66.0 the speaker code used the clock without loading it, so
+  every line in his trained voice failed just before it played (self-check: "speaker: NameError").
+  A new test runs a line through the real speaking path so this can't slip by again.
+
 ## 0.68.1 (2026-12-24)
 
 - Twin-screen lid: the two 2.4" screens are spread to the ends of TARS's face (3 mm in from each
