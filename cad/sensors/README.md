@@ -38,7 +38,8 @@ windows are short bridges and the 45° cradle prints without supports. Keep supp
    to the Pi: 3.3 V, GND, SCL, SDA, XSHUT.
 2. **Black out the board front** with a marker or a dab of paint, all except the chip's two
    little lenses: through each opening you'd otherwise see a thin rim of board around the
-   black chip. Then drop each laser board into its cradle **chip side toward the window**. It sits on small
+   black chip. Then drop each laser board into its cradle **chip side toward the window, pins
+   up**: the chip sits 1.8 mm below the board's middle, and the windows are placed for that. It sits on small
    ribs at its ends, so nothing on the board touches the plastic. The 45° one slides in from
    above and behind. Across its short side it's a sliding fit (0.6 mm clearance) so the chip lines up with its
    window; along its length there's room to spare. A **dab of hot glue** at each end holds it.

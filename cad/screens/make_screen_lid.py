@@ -3,8 +3,8 @@
 Remake of the TARS-AI V3 upper_lid_5inch.stl (same licence and credit as the original:
 CC BY-NC-SA, non-commercial). The 5" portrait window is filled in, and a wide opening near
 the top takes the glass of two Waveshare 2.4inch LCD Modules (240x320, ILI9341, SPI)
-standing side by side and spread to the ends of the face (EDGE below), with a 17 mm
-bezel between them. Their glass sits flush with the front face. The boards drop in from behind and
+standing side by side, each centred in its half of the face, with an 11.5 mm
+bezel between the boards. Their glass sits flush with the front face. The boards drop in from behind and
 are held with 4 x M2.5 x 5 screws each, drilled through their own corner holes into the
 plate (guide dimples are marked).
 
@@ -44,9 +44,10 @@ GLASS = (61.0, 42.72)        # panel outline, measured off Waveshare's drawing
 GLASS_FROM_TOP = 5.0          # board top (far end) to the panel; 4.5 mm at the pin end
 GLASS_T = 3.75                # glass + panel thickness: the plate in front of the boards
 FIT = 0.3                     # clearance around glass and boards, each side
-EDGE = 3.0                    # lid left outside each board, so the glass reaches the ends of the face
 LID_W = 109.6                 # the face across
-BOARD_GAP = LID_W - 2 * EDGE - 2 * 43.3   # between the two boards (17 mm): a black bezel, like the film
+# each screen centred in its own half of the face (Gabe, Dec 25), so the boards sit 11.5 mm
+# apart (a black bezel) and 5.75 mm in from each end
+BOARD_GAP = LID_W / 2 - 43.3
 TOP = 59.0                    # lid top edge to the top of the glass: the film puts its screens
                               # 0.54 slab-widths below the top (measured from a film still)
 FACE_Y = 54.8                 # middle of the face across (the centre panel line)
@@ -57,15 +58,16 @@ HOLE_IN = (2.5, 3.0)          # board corner holes: from the ends, from the long
 DIMPLE = (1.8, 0.8)           # drill guide: diameter, depth
 
 SENSORS = True                # build the sensor cradles in (False: screens only)
-WIN_X = 118.0                 # height of the two sensor windows on the lid (between the glass
-                              # top, ~102, and the panel line at 129.5)
+WIN_X = 119.8                 # height of the two sensor boards on the lid; their windows sit 1.8 mm
+                              # lower, in front of the chips (between the glass top, ~102, and 129.5)
 FLOOR_Y = FACE_Y - 16.0       # the two windows as a pair, centred across the body
 AHEAD_Y = FACE_Y + 16.0
 MPU_Y = FACE_Y + 25.0         # tilt sensor off to the side, above the ahead sensor
 MPU_X = 138.0
 SENSOR_TP = 1.2               # plate left in front of the two distance sensors
 FLOOR_DOWN_DEG = 60.0         # floor sensor: degrees below straight ahead
-FLOOR_LIFT = 6.0              # lines the floor window up with the ahead one
+FLOOR_LIFT = 4.4              # lines the floor window up with the ahead one, its top just clear
+                              # of the panel line at 129.5
 
 
 def lid_in_frame():
@@ -151,7 +153,10 @@ def add_sensors(lid):
     # a solid hood from the plate back to the board, so through the window you only ever see
     # the sensor and dark plastic, never the inside of the body
     hw = s.VL53[0] / 2 + 0.8 + s.WALL
-    hood = s.box((-hw, -20.0, tp - 0.2), (hw, 4.0, oz + 2.0)) - f_void
+    # it runs down to just above the screen pocket (x 108.5), so the lip below the window is
+    # backed by solid plastic: ending higher left a sliver under the window that broke through
+    hood_lo = 108.5 - (WIN_X + drop + FLOOR_LIFT)
+    hood = s.box((-hw, hood_lo, tp - 0.2), (hw, 4.0, oz + 2.0)) - f_void
     f_solid = f_solid + hood
     # its window comes out lower on the face than the board: lift it so both windows line up
     lift = FLOOR_LIFT

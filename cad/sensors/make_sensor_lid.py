@@ -35,6 +35,8 @@ WALL = 1.6
 STANDOFF = 1.8             # board sits this far behind its window wall, on ribs at its ends
 WIN = (7.0, 4.4)           # window in front of each laser chip: just what its 25-degree view
                            # needs, so only the black chip shows through, not the board
+CHIP_OFF = 1.8             # the laser chip isn't in the middle of the board: it sits this far
+                           # toward the bottom edge (the one away from the pins), off Gabe's photo
 FIT = 0.3                  # clearance each side across the board's short side (0.6 mm in all:
                            # a sliding fit in PETG), so the chip lines up with its window
 
@@ -67,7 +69,8 @@ def ahead_cradle(cy=72.0, tp=None):
     walls -= box((CX - ix, cy - iy, TP_), (CX + ix, cy + iy, top + 1))
     ribs = (box((CX - ix, cy - iy, TP_ - 0.2), (CX - 11.8, cy + iy, TP_ + STANDOFF))
             + box((CX + 11.8, cy - iy, TP_ - 0.2), (CX + ix, cy + iy, TP_ + STANDOFF)))
-    window = box((CX - WIN[0] / 2, cy - WIN[1] / 2, -1), (CX + WIN[0] / 2, cy + WIN[1] / 2, TP_ + 0.5))
+    wy = cy - CHIP_OFF                                          # pins up, chip low on the board
+    window = box((CX - WIN[0] / 2, wy - WIN[1] / 2, -1), (CX + WIN[0] / 2, wy + WIN[1] / 2, TP_ + 0.5))
     return walls + ribs, window
 
 
@@ -86,7 +89,8 @@ def floor_cradle(oy=54.0, oz=None, tp=None, down_deg=45.0, depth=14.5, start=WIN
     # line of sight: flared to follow the sensor's 25-degree view (it widens as it goes out)
     import math
     g = math.tan(math.radians(flare_deg)) * 30
-    corners = [(sx * (start[0] / 2 + d), sy * (start[1] / 2 + d), w)
+    # v + CHIP_OFF: the chip sits toward the board's lower edge (pins up)
+    corners = [(sx * (start[0] / 2 + d), CHIP_OFF + sy * (start[1] / 2 + d), w)
                for w, d in ((0.0, 0.0), (30.0, g)) for sx in (-1, 1) for sy in (-1, 1)]
     chan = mf.Manifold.hull_points(corners)                 # a smooth taper
     # turn about the across axis by 180 - down_deg: w (out of the board's face) -> out of the

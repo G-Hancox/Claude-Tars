@@ -2,11 +2,11 @@
 
 `upper_lid_twin_screens.stl` replaces `upper_lid_5inch.stl`. The 5" window that stood on its
 end is gone. In its place, two openings take the glass of **two Waveshare 2.4inch LCD
-Modules** (240x320, ILI9341, SPI), standing upright and **spread to the ends of the face**: each
-board sits 3 mm in from its edge, so the glass runs 104 mm across the 109.6 mm face. The 17 mm
-of plate between them is a bezel: print or paint it black and the band reads as one wide
-screen, like the film's. The glass sits **flush with the face**. The lid's middle panel line runs
-down the centre of that bezel, like the seam in the film.
+Modules** (240x320, ILI9341, SPI), standing upright, **each centred in its own half of the
+face**: split the 109.6 mm face down the middle and each screen sits in the middle of its half.
+The boards are 11.5 mm apart and 5.75 mm in from each end. The plate between them is a bezel:
+print or paint it black and the band reads as one wide screen, like the film's. The glass sits
+**flush with the face**. The lid's middle panel line runs down the centre of that bezel.
 
 Placement follows the film: measured from a film still against the width of the centre slab,
 the screens start 0.54 widths below the top and are 0.53 widths tall, so on this 109.6 mm lid
@@ -43,6 +43,8 @@ Run **Recalibrate sensors** in the tray once it's all in place.
 Face down, as it comes, like the original lid. PETG, no supports.
 
 ## Fit
+0. **Laser boards go in pins up.** The chip sits 1.8 mm below the middle of the board (toward
+   the edge away from the pins), and both windows are placed for that.
 1. Before you print, measure the screen's glass thickness (glass + panel, from the glass face
    to the board) with calipers. The lid is made for 3.75 mm, which sets how flush the glass
    sits. If yours is different, tell Claude and the lid gets regenerated (`GLASS_T` in

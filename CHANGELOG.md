@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.68.3 (2026-12-25)
+
+- Twin-screen lid: each screen is now centred in its own half of the face (boards 11.5 mm apart,
+  5.75 mm in from the ends), same height as before.
+- Floor sensor hood runs down to just above the screen pocket, so the lip under its window is
+  backed by solid plastic. Before, the angled window left a sliver there that broke through.
+- Laser windows (both lids) moved to where the chip really is: 1.8 mm below the board's middle,
+  away from the pins (from Gabe's photo). Boards go in pins up.
+
 ## 0.68.2 (2026-12-25)
 
 - Fixed TARS going silent: since 0.66.0 the speaker code used the clock without loading it, so
