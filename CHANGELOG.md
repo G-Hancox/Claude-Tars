@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.68.1 (2026-12-24)
+
+- Twin-screen lid: the two 2.4" screens are spread to the ends of TARS's face (3 mm in from each
+  edge) with a 17 mm bezel between them, so the glass runs 104 mm across like the film's screens.
+  Each glass has its own opening now. Still built for 3.75 mm glass: measure and regenerate.
+
 ## 0.68.0 (2026-12-24)
 
 - Voice prep can tone-match recordings: each interview's sound (bass, mids, treble) is measured

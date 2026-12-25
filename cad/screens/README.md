@@ -1,11 +1,12 @@
 # Upper lid with two 2.4" screens
 
 `upper_lid_twin_screens.stl` replaces `upper_lid_5inch.stl`. The 5" window that stood on its
-end is gone. In its place, a wide opening takes the glass of **two Waveshare
-2.4inch LCD Modules** (240x320, ILI9341, SPI) side by side. Their glass sits **flush with the
-face** and less than a millimetre apart, so with the body painted and this area left black it
-reads as one dark panel across the front. The lid's panel lines carry on through where the old
-window was, and the middle one lines up with the seam between the two screens.
+end is gone. In its place, two openings take the glass of **two Waveshare 2.4inch LCD
+Modules** (240x320, ILI9341, SPI), standing upright and **spread to the ends of the face**: each
+board sits 3 mm in from its edge, so the glass runs 104 mm across the 109.6 mm face. The 17 mm
+of plate between them is a bezel: print or paint it black and the band reads as one wide
+screen, like the film's. The glass sits **flush with the face**. The lid's middle panel line runs
+down the centre of that bezel, like the seam in the film.
 
 Placement follows the film: measured from a film still against the width of the centre slab,
 the screens start 0.54 widths below the top and are 0.53 widths tall, so on this 109.6 mm lid

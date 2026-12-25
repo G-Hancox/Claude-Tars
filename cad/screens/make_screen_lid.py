@@ -3,8 +3,8 @@
 Remake of the TARS-AI V3 upper_lid_5inch.stl (same licence and credit as the original:
 CC BY-NC-SA, non-commercial). The 5" portrait window is filled in, and a wide opening near
 the top takes the glass of two Waveshare 2.4inch LCD Modules (240x320, ILI9341, SPI)
-standing side by side. Their glass sits flush with the front face, less than a millimetre
-apart, so it reads as one dark panel across the body. The boards drop in from behind and
+standing side by side and spread to the ends of the face (EDGE below), with a 17 mm
+bezel between them. Their glass sits flush with the front face. The boards drop in from behind and
 are held with 4 x M2.5 x 5 screws each, drilled through their own corner holes into the
 plate (guide dimples are marked).
 
@@ -44,7 +44,9 @@ GLASS = (61.0, 42.72)        # panel outline, measured off Waveshare's drawing
 GLASS_FROM_TOP = 5.0          # board top (far end) to the panel; 4.5 mm at the pin end
 GLASS_T = 3.75                # glass + panel thickness: the plate in front of the boards
 FIT = 0.3                     # clearance around glass and boards, each side
-BOARD_GAP = 0.3               # between the two boards
+EDGE = 3.0                    # lid left outside each board, so the glass reaches the ends of the face
+LID_W = 109.6                 # the face across
+BOARD_GAP = LID_W - 2 * EDGE - 2 * 43.3   # between the two boards (17 mm): a black bezel, like the film
 TOP = 59.0                    # lid top edge to the top of the glass: the film puts its screens
                               # 0.54 slab-widths below the top (measured from a film still)
 FACE_Y = 54.8                 # middle of the face across (the centre panel line)
@@ -96,9 +98,13 @@ def build():
     # pocket for the two boards from behind: plate left GLASS_T thick in front of them
     span = (boards[0] - BOARD[1] / 2 - FIT, boards[1] + BOARD[1] / 2 + FIT)
     lid = lid - s.box((b_bot - FIT, span[0], GLASS_T), (b_top + FIT, span[1], 40))
-    # one opening for both glasses (the boards butt together, so the glass nearly touches)
-    g_span = (boards[0] - GLASS[1] / 2 - FIT, boards[1] + GLASS[1] / 2 + FIT)
-    opening = s.box((g_bot - FIT, g_span[0], -1), (g_top + FIT, g_span[1], GLASS_T + 0.5))
+    # an opening for each glass; the plate between them stays, printed or painted black
+    g_spans = [(yc - GLASS[1] / 2 - FIT, yc + GLASS[1] / 2 + FIT) for yc in boards]
+    opening = None
+    for g0, g1 in g_spans:
+        o = s.box((g_bot - FIT, g0, -1), (g_top + FIT, g1, GLASS_T + 0.5))
+        opening = o if opening is None else opening + o
+    g_span = (g_spans[0][0], g_spans[1][1])
     # panel lines carried through the filled area, stopping at the opening
     grooves = None
     for y in GROOVES_Y:
