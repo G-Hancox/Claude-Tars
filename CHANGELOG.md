@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.68.0 (2026-12-24)
+
+- Voice prep can tone-match recordings: each interview's sound (bass, mids, treble) is measured
+  and EQ'd towards the reference recordings (`tone_match` in clips.json), up to 9 dB a band.
+  TARS's new training set uses all 7 interviews matched to the two bold ones: 267 whole-sentence
+  clips, about 30 minutes, up from 64 clips and 8 minutes.
+- Training's automatic length aims for 150 passes on sets of 15 minutes or more (200 below that).
+
 ## 0.67.6 (2026-12-24)
 - **Training length from the clips:** Train now works out how many rounds the clips need for the vocoder to go over the sound about 200 times (Piper warns that under ~150 the word timing underfits), at least 3000. Longer, whole-sentence clips get more rounds (TARS's 64 clips: 4100).
 

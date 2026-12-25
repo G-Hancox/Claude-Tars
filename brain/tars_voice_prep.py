@@ -207,6 +207,57 @@ def chains(clips):
     return out
 
 
+# ---- matching the tone of different recordings ---------------------------------------------
+# Interviews recorded on different mics in different rooms each teach the voice a slightly
+# different sound, and the trained voice then switches between them word to word. Before
+# training, each recording is EQ'd towards the ones chosen as the reference ("tone_match").
+
+BANDS = [80 * 2 ** (i / 3) for i in range(22)]          # 1/3-octave centres, 80 Hz to ~10 kHz
+MATCH_LIMIT_DB = 9.0
+
+
+def tone_profile(pieces, rate=RATE):
+    """Average level per 1/3-octave band (dB) over some stretches of speech."""
+    import numpy as np
+    n = 2048
+    f = np.fft.rfftfreq(n, 1 / rate)
+    acc, frames = np.zeros(len(f)), 0
+    win = np.hanning(n)
+    for a in pieces:
+        for i in range(0, len(a) - n, n // 2):
+            fr = a[i:i + n]
+            if np.sqrt(np.mean(fr ** 2)) < 0.01:              # skip pauses
+                continue
+            acc += np.abs(np.fft.rfft(fr * win)) ** 2
+            frames += 1
+    if not frames:
+        return None
+    spec = acc / frames
+    out = []
+    for c in BANDS:
+        sel = (f >= c / 2 ** (1 / 6)) & (f < c * 2 ** (1 / 6))
+        out.append(10 * np.log10(spec[sel].mean() + 1e-12))
+    out = np.array(out)
+    return out - out.mean()                                 # shape only, not loudness
+
+
+def match_curve(src, ref):
+    """The EQ (dB per band) that moves `src`'s tone towards `ref`'s, smoothed and limited."""
+    import numpy as np
+    d = np.clip(ref - src, -MATCH_LIMIT_DB, MATCH_LIMIT_DB)
+    return np.convolve(np.pad(d, 1, mode="edge"), [0.25, 0.5, 0.25], mode="valid")
+
+
+def apply_curve(a, curve, rate=RATE):
+    import numpy as np
+    if curve is None or not len(a):
+        return a
+    size = 1 << int(np.ceil(np.log2(len(a) + 1)))
+    f = np.fft.rfftfreq(size, 1 / rate)
+    g = np.interp(np.log2(np.maximum(f, 20)), np.log2(BANDS), curve, left=curve[0], right=curve[-1])
+    return np.fft.irfft(np.fft.rfft(a, size) * 10 ** (g / 20), size)[:len(a)].astype(a.dtype)
+
+
 def recut(robot="case", sources=None, progress=print):
     """Cut the kept clips again from the original recordings, with endings that let the last
     sound finish (the first cut often chopped it). Same start, same words, same file names.
@@ -218,12 +269,35 @@ def recut(robot="case", sources=None, progress=print):
         if c.get("keep") and (not sources or c["source"] in sources):
             by_src.setdefault(c["source"], []).append(c)
     n = 0
+    refs = set(data.get("tone_match") or [])
+    audios, curves = {}, {}
+    if refs:
+        progress("  measuring each recording's tone...")
+        profiles = {}
+        for src, clips in by_src.items():
+            try:
+                audios[src] = decode(os.path.join(p["raw"], src))
+            except Exception as e:  # noqa: BLE001
+                progress(f"  couldn't read {src}: {e}")
+                continue
+            profiles[src] = tone_profile([audios[src][int(c["start"] * RATE):int(c["end"] * RATE)] for c in clips])
+        ref_list = [profiles[r] for r in refs if profiles.get(r) is not None]
+        if ref_list:
+            import numpy as np
+            ref = np.mean(ref_list, axis=0)
+            curves = {s: match_curve(pr, ref) for s, pr in profiles.items() if pr is not None and s not in refs}
     for src, clips in by_src.items():
         try:
-            audio = decode(os.path.join(p["raw"], src))
+            audio = audios.get(src)
+            if audio is None:
+                audio = decode(os.path.join(p["raw"], src))
         except Exception as e:  # noqa: BLE001
             progress(f"  couldn't read {src}: {e}")
             continue
+        if src in curves:
+            audio = apply_curve(audio, curves[src])
+            progress(f"  {src}: tone matched (bass {curves[src][:4].mean():+.1f} dB, "
+                     f"mids {curves[src][10:14].mean():+.1f} dB)")
         clips.sort(key=lambda c: c["start"])
         for i, c in enumerate(clips):
             nxt = clips[i + 1]["start"] if i + 1 < len(clips) else None

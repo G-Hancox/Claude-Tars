@@ -109,3 +109,18 @@ class ChainTests(unittest.TestCase):
               {"clip": "d", "start": 13.1, "end": 15, "text": "on."},
               {"clip": "e", "start": 16, "end": 18, "text": "Done."}]
         self.assertEqual([[c["clip"] for c in ch] for ch in vp.chains(cs)], [["b", "c", "d"]])
+
+
+class ToneMatchTests(unittest.TestCase):
+    def test_thin_recording_gets_more_bass(self):
+        import numpy as np
+        import tars_voice_prep as vp
+        r = vp.RATE
+        t = np.arange(3 * r) / r
+        rng = np.random.default_rng(0)
+        full = 0.2 * (np.sin(2 * np.pi * 120 * t) + np.sin(2 * np.pi * 2000 * t)) + 0.01 * rng.standard_normal(len(t))
+        thin = 0.2 * (0.25 * np.sin(2 * np.pi * 120 * t) + np.sin(2 * np.pi * 2000 * t)) + 0.01 * rng.standard_normal(len(t))
+        curve = vp.match_curve(vp.tone_profile([thin]), vp.tone_profile([full]))
+        self.assertGreater(curve[:4].mean(), curve[10:14].mean())          # bass up relative to mids
+        out = vp.apply_curve(thin.astype(np.float32), curve)
+        self.assertEqual(len(out), len(thin))

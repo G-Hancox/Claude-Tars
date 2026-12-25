@@ -20,7 +20,8 @@ NEW=$( { cat "$RUN/data/metadata.csv" 2>/dev/null; find "$RUN/data/wavs" -type f
 cp "$ROOT/base/config.json" "$RUN/config.json"
 cd "$PIPER"; . .venv/bin/activate
 if [ "$EPOCHS" = auto ]; then
-  # Enough rounds for the vocoder to go over the sound about 200 times (Piper warns below ~150):
+  # Enough rounds for the vocoder to go over the sound about 200 times (150 for a set over 15
+  # minutes; Piper warns below ~150):
   # longer clips need more rounds. At least 3000.
   EPOCHS=$(python3 - "$RUN/data" <<'PY'
 import os, sys, wave
@@ -34,7 +35,9 @@ for x in names:
     except Exception:
         pass
 mean = sum(n) / max(1, len(n))
-print(max(3000, int(200 * mean / 8192 + 0.5) // 100 * 100))
+minutes = sum(n) / 22050 / 60
+passes = 200 if minutes < 15 else 150      # a big set gets plenty of steps per round already
+print(max(3000, int(passes * mean / 8192 + 0.5) // 100 * 100))
 PY
 ) || EPOCHS=3000
   echo "== $EPOCHS rounds for these clips =="
