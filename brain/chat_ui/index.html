@@ -10,6 +10,10 @@
 --amber:#ff9a3c;--amber2:#ffb56b;--amberbg:rgba(255,154,60,.10);--blue:#6cc4ff;--bluebg:rgba(108,196,255,.10);--green:#5fd38a;
 --mono:"Cascadia Mono","Consolas",ui-monospace,monospace;--sans:"Segoe UI Variable","Segoe UI",system-ui,sans-serif}
 [hidden]{display:none!important}
+#space{position:fixed;inset:0;width:100%;height:100%;z-index:-1;display:none}
+#bgpick,#ctrl{white-space:nowrap;flex:none}
+body.space{background:#000}body.space #space{display:block}
+body.space .frame{background:rgba(12,15,20,.55);border-color:rgba(70,78,92,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:14px/1.5 var(--sans);
 background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
@@ -98,7 +102,9 @@ button:disabled{opacity:.4;cursor:default}
 .app.two{grid-template-columns:300px 1fr 300px}
 .side.case{--amber:#5fb3c9;--amber2:#8fd0e0;--green:#5fd3c0}
 .side.case .name{color:#8fd0e0}
-@media (max-width:1100px){.app.two{grid-template-columns:300px 1fr}.side.case{display:none}}
+@media (max-width:1100px){.app.two{grid-template-columns:300px 1fr}.side.case{display:none}
+/* a narrow window (snapped to half the screen): CASE's panel takes TARS's place on his tab */
+.app.two.oncase>.side:not(.case){display:none}.app.two.oncase>.side.case{display:flex;grid-column:1;grid-row:1}.app.two.oncase>.main{grid-column:2;grid-row:1}}
 .tabs{display:flex;gap:6px;margin-left:auto;margin-right:12px}
 .tabs button{padding:4px 12px;font-size:11px;position:relative}
 .tabs button.on{border-color:var(--amber);color:#1a1006;background:var(--amber)}
@@ -124,6 +130,7 @@ button:disabled{opacity:.4;cursor:default}
 </style>
 </head>
 <body>
+<canvas id="space" aria-hidden="true"></canvas>
 <div class="app">
   <aside class="side">
     <div class="frame id">
@@ -172,7 +179,7 @@ button:disabled{opacity:.4;cursor:default}
     <div class="head"><div class="label">Comms · <span id="day">today</span></div>
       <div class="tabs" id="tabs" role="tablist">
         <button data-t="tars" class="on" title="Just you and TARS">TARS<i></i></button><button data-t="case" class="c" hidden title="Just you and CASE">CASE<i></i></button><button data-t="both" class="b" hidden title="You and both of them">Both<i></i></button><button data-t="live" class="l" title="What's said out loud, and their answers">Live<i></i></button>
-      </div><button type="button" id="ctrl" title="Endurance: everything in the tray, as a window" style="padding:4px 10px;font-size:11px;margin-right:10px">⚙ Endurance</button><div class="thinking" id="thinking" hidden><span id="thinkword">PROCESSING</span><i></i><i></i><i></i></div></div>
+      </div><button type="button" id="bgpick" title="Background: the stock grid, or the black hole like Endurance" style="padding:4px 10px;font-size:11px;margin-right:8px">BG: Stock</button><button type="button" id="ctrl" title="Endurance: everything in the tray, as a window" style="padding:4px 10px;font-size:11px;margin-right:10px">⚙ Endurance</button><div class="thinking" id="thinking" hidden><span id="thinkword">PROCESSING</span><i></i><i></i><i></i></div></div>
     <div class="log" id="log"></div>
     <div class="err" id="err" hidden></div>
     <div class="hushrow" id="hushrow" hidden><button type="button" class="danger" id="hush" title="Stop them talking to each other">Interrupt</button></div>
@@ -404,6 +411,7 @@ let tab="tars"; try{tab=localStorage.getItem("chatTab")||"tars"}catch(e){}
 const unread={};
 const PH={tars:"Talk to TARS",case:"Talk to CASE",both:"Talk to both"};
 function pickTab(t,save=true){tab=t;if(save)try{localStorage.setItem("chatTab",t)}catch(e){}
+  document.querySelector(".app").classList.toggle("oncase",t==="case");
   log.dataset.tab=t; unread[t]=0;
   document.querySelectorAll("#tabs button").forEach(b=>{b.classList.toggle("on",b.dataset.t===t);
     const n=unread[b.dataset.t]||0, i=b.querySelector("i"); i.textContent=n>9?"9+":n||""; i.classList.toggle("n",n>0)});
@@ -495,6 +503,63 @@ function fitWindow(contentH,contentW){
     moveTo(x,y);
   }catch(e){}
 }
+</script>
+<script>
+// Background: the stock grid, or the black hole like Endurance (G's own picture, backdrop.jpg in
+// .claude_tars, when there is one; otherwise drawn here). Picked with the BG button, remembered.
+(function(){
+  const cv=document.getElementById("space"),g=cv.getContext("2d"),btn=document.getElementById("bgpick");
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;let drawn=false,pic=null;
+  function draw(){
+    const d=Math.min(window.devicePixelRatio||1,2),W=cv.width=innerWidth*d,H=cv.height=innerHeight*d;
+    seed=7;g.fillStyle="#020306";g.fillRect(0,0,W,H);
+    for(let i=0;i<W*H/2600;i++){const x=rnd()*W,y=rnd()*H,r=rnd()<.97?rnd()*.9*d:(1+rnd()*1.3)*d,a=.25+rnd()*.7;
+      g.fillStyle=`rgba(${200+rnd()*55|0},${205+rnd()*50|0},255,${a})`;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+    const cx=W*.66,cy=H*.46,R=Math.min(W,H)*.13;
+    g.globalCompositeOperation="lighter";
+    let h=g.createRadialGradient(cx,cy,R*.95,cx,cy,R*3.2);
+    h.addColorStop(0,"rgba(255,214,160,.55)");h.addColorStop(.08,"rgba(255,160,70,.34)");
+    h.addColorStop(.3,"rgba(200,90,30,.11)");h.addColorStop(1,"rgba(0,0,0,0)");
+    g.fillStyle=h;g.beginPath();g.arc(cx,cy,R*3.2,0,7);g.fill();
+    g.save();g.translate(cx,cy);g.scale(1,.92);
+    for(let k=0;k<2;k++){g.beginPath();g.ellipse(0,0,R*1.32,R*1.32,0,k?0:Math.PI,k?Math.PI:Math.PI*2);
+      g.lineWidth=R*.22;g.strokeStyle=k?"rgba(255,150,60,.16)":"rgba(255,190,110,.3)";g.stroke()}
+    g.restore();
+    const disk=(half)=>{g.save();g.translate(cx,cy);g.rotate(-.05);g.beginPath();
+      g.rect(-R*6,half<0?-R*2:0,R*12,R*2);g.clip();
+      for(let i=0;i<26;i++){const t=i/25,rx=R*(1.45+t*3.6),ry=rx*.13;
+        g.beginPath();g.ellipse(0,0,rx,ry,0,0,7);g.lineWidth=R*.16;
+        g.strokeStyle=`rgba(255,${170-t*90|0},${80-t*60|0},${.24*(1-t)**1.6})`;g.stroke()}
+      g.restore()};
+    disk(-1);
+    g.globalCompositeOperation="source-over";
+    const sh=g.createRadialGradient(cx,cy,0,cx,cy,R*1.06);sh.addColorStop(0,"#000");sh.addColorStop(.92,"#000");sh.addColorStop(1,"rgba(0,0,0,0)");
+    g.fillStyle=sh;g.beginPath();g.arc(cx,cy,R*1.06,0,7);g.fill();
+    g.globalCompositeOperation="lighter";
+    g.beginPath();g.arc(cx,cy,R*1.07,0,7);g.lineWidth=R*.035;g.strokeStyle="rgba(255,225,180,.55)";g.stroke();
+    disk(1);
+    g.globalCompositeOperation="source-over";
+    const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);
+    v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(0,0,0,.55)");g.fillStyle=v;g.fillRect(0,0,W,H);
+  }
+  let t;addEventListener("resize",()=>{if(drawn){clearTimeout(t);t=setTimeout(draw,150)}});
+  function set(mode){
+    const b=document.body,st=b.style,on=mode==="hole";
+    b.classList.toggle("space",on);btn.textContent=on?"BG: Black hole":"BG: Stock";
+    try{localStorage.setItem("chatBg",mode)}catch(e){}
+    if(!on){st.backgroundImage=st.backgroundSize=st.backgroundPosition=st.backgroundAttachment="";return}
+    if(pic===null){pic=new Image();
+      pic.onload=()=>{if(b.classList.contains("space"))set("hole")};
+      pic.onerror=()=>{pic=false;if(b.classList.contains("space"))set("hole")};pic.src="/backdrop";return}
+    if(pic&&pic.complete&&pic.naturalWidth){cv.style.display="none";
+      st.backgroundImage="radial-gradient(ellipse at center,rgba(0,0,0,.15),rgba(0,0,0,.6)),url(/backdrop)";
+      st.backgroundSize="cover";st.backgroundPosition="center";st.backgroundAttachment="fixed"}
+    else{cv.style.display="";if(!drawn){drawn=true;draw()}}
+  }
+  btn.onclick=()=>set(document.body.classList.contains("space")?"stock":"hole");
+  let m="stock";try{m=localStorage.getItem("chatBg")||"stock"}catch(e){}
+  set(m);
+})();
 </script>
 </body>
 </html>

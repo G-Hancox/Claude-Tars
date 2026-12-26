@@ -619,6 +619,13 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                     return self._send(200, body, ctype)
                 except OSError:
                     return self._send(404, {"error": "missing"})
+            if url.path == "/backdrop":                 # the black hole picture, as in Endurance
+                import tars_control
+                found = tars_control.backdrop()
+                if not found:
+                    return self._send(404, {"error": "no backdrop picture"})
+                with open(found[0], "rb") as f:
+                    return self._send(200, f.read(), found[1])
             if url.path == "/api/state":
                 app.seen()
                 return self._send(200, app.status())

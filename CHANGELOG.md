@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.68.7 (2026-12-25)
+
+- Chat window: snapped to half the screen, CASE's panel now takes TARS's place when his tab is
+  picked (it used to just disappear).
+- Chat window: a BG button picks the background, the stock grid or the black hole like Endurance
+  (your backdrop picture, or the drawn one). It remembers your pick.
+
 ## 0.68.6 (2026-12-25)
 
 - Voice training starts fresh by itself when the clip list has changed: the last run's rounds
