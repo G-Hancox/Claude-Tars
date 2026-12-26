@@ -29,6 +29,26 @@ def value_to_us(value):
     return 500 + value / 600 * 2000
 
 
+FORWARD = ("step_forward", "walk_forward")
+
+
+def reach(steps, scale):
+    """A forward move with its forward leg swings scaled: every leg position in front of
+    standing (below 50) goes scale times as far from 50, kept within 1 (the calibrated forward
+    end). Heights and back swings are left alone."""
+    if not scale or abs(scale - 1.0) < 1e-6:
+        return steps
+    out = []
+    for st in steps:
+        if st[0] == "pause":
+            out.append(st)
+            continue
+        lh, rh, ll, rl, speed = st
+        f = lambda p: p if p is None or p >= 50 else max(1.0, 50 - (50 - p) * scale)  # noqa: E731
+        out.append((lh, rh, f(ll), f(rl), speed))
+    return out
+
+
 class Legs:
     def __init__(self, pwm, cfg, sleep=time.sleep):
         self._pwm = pwm
@@ -179,7 +199,8 @@ class Legs:
     # ---- worker -------------------------------------------------------------
 
     def _run(self, name, times):
-        steps = MOVES[name]["steps"]
+        steps = reach(MOVES[name]["steps"], getattr(self._cfg, "step_reach", 1.0)) \
+            if name in FORWARD else MOVES[name]["steps"]
         try:
             for _ in range(times):
                 for step in steps:

@@ -1910,3 +1910,26 @@ class WakeModelTests(unittest.TestCase):
         self.assertEqual(wake.model_path(cfg), wake.MODEL)          # not sent yet: Hey TARS
         open(cfg.wake_model, "wb").write(b"x")
         self.assertEqual(wake.model_path(cfg), cfg.wake_model)
+
+
+class StepReachTests(unittest.TestCase):
+    def test_reach_scales_only_the_forward_swing(self):
+        from tars.legs import reach
+        from tars.moves import MOVES
+        steps = MOVES["step_forward"]["steps"]
+        self.assertIs(reach(steps, 1.0), steps)
+        far = reach(steps, 1.5)
+        self.assertEqual(far[2], (70, 70, 50 - 27 * 1.5, 50 - 27 * 1.5, 0.9))   # 23 -> 9.5
+        self.assertEqual([s[:2] for s in far], [s[:2] for s in steps])          # heights untouched
+        self.assertEqual(reach([(50, 50, 10, 60, 0.9)], 2.0), [(50, 50, 1.0, 60, 0.9)])  # kept in range
+
+    def test_reach_is_a_saved_setting(self):
+        import json
+        import tempfile
+        from tars import config as config_mod
+        path = tempfile.mktemp(suffix=".json")
+        with open(path, "w") as f:
+            json.dump({}, f)
+        self.assertEqual(config_mod.save_legs(path, {"step_reach": 1.4})["step_reach"], 1.4)
+        with self.assertRaises(ValueError):
+            config_mod.save_legs(path, {"step_reach": 3})

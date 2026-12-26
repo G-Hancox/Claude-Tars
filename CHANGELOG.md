@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.73.0 (2026-12-26)
+
+- Forward reach: a new setting (`step_reach`, and a slider in Endurance → Legs) for how far the
+  legs swing out front on step_forward and walk_forward, for more forward lean. 1 is TARS-AI's
+  keyframes; heights and back swings are untouched, and nothing goes past the calibrated
+  forward end. Applies straight away, no restart.
+
 ## 0.72.0 (2026-12-26)
 
 - His own mind can move him now (G's call): move, stop and list_moves are local tools, so a

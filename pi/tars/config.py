@@ -43,6 +43,8 @@ class Config:
 
     # Movement feel
     move_time_scale: float = 1.0    # bigger = slower moves
+    step_reach: float = 1.0         # forward moves: how far the legs swing out front (1 = TARS-AI's;
+                                    # 1.5 = half again as far, for more forward lean). 0.5-2.0
     easing: float = 0.6             # 0 = constant speed, 1 = soft start and stop
     swap_turns: bool = False        # set true if "turn left" turns right on your build
     release_after_move: bool = True  # let the servos go limp between moves (cooler, quieter)
@@ -229,6 +231,11 @@ def save_legs(path, values):
             if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0.3 <= v <= 2.0:
                 raise ValueError("move_time_scale must be between 0.3 (fast) and 2.0 (slow)")
             clean[k] = round(float(v), 3)
+            continue
+        if k == "step_reach":                      # 1 = normal; 1.5 = legs swing further forward
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0.5 <= v <= 2.0:
+                raise ValueError("step_reach must be between 0.5 and 2.0")
+            clean[k] = round(float(v), 2)
             continue
         if k not in LEG_KEYS:
             raise ValueError(f"{k} isn't a leg calibration setting")

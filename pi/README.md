@@ -241,7 +241,9 @@ Listen button. Keys on a PC: arrows to walk, Space to stop, L to go limp.
 
 First moves: start with `stand` and `tilt_left` on the base, then `step_forward` on the
 floor. If "turn left" turns right, set `"swap_turns": true`. If moves look too fast or too
-slow, change `move_time_scale` (bigger is slower).
+slow, change `move_time_scale` (bigger is slower). If his steps don't lean far enough forward, raise `step_reach`
+(1 is TARS-AI's, 1.5 swings the legs half again as far out front; 0.5-2.0), or use the Forward
+reach slider in Endurance → Legs. It only changes forward moves' front swing, never heights.
 
 To try the page with no hardware: `python3 -m tars --mock`
 
