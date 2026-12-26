@@ -280,6 +280,39 @@ class GroupStartTests(unittest.TestCase):
         self.assertEqual(wrote, [("TARS", "group")])
         self.assertEqual((sent[0]["who"], sent[0]["chat"]), ("TARS", "both"))
 
+    def test_he_can_send_a_picture_with_it(self):
+        import tempfile
+        import tars_chat_app as app
+        import tars_robot
+        import tars_shared
+        sent, wrote = [], []
+        real = (app.sibling_on, app._local_json, tars_threads.tars_transcript.write, tars_robot.SHARED)
+        app.sibling_on = lambda key: True
+        app._local_json = lambda port, path, body=None, timeout=2.0: sent.append(body) or {"ok": True}
+        tars_threads.tars_transcript.write = lambda who, text, kind="said": wrote.append(text)
+        tars_robot.SHARED = tempfile.mkdtemp()
+        try:
+            tars_threads.post_group("CASE, look at this: G's on the ladder.", picture=b"\xff\xd8jpeg")
+            jpeg, meta = tars_shared.latest_for("case")
+        finally:
+            app.sibling_on, app._local_json, tars_threads.tars_transcript.write, tars_robot.SHARED = real
+        self.assertEqual(jpeg, b"\xff\xd8jpeg")
+        self.assertEqual(meta["from"], "TARS")
+        self.assertIn("ladder", meta["text"])
+        self.assertIn("shared_picture()", sent[0]["note"])
+        self.assertIn("[sent a picture]", wrote[0])
+
+    def test_no_picture_yet(self):
+        import tempfile
+        import tars_robot
+        import tars_shared
+        real = tars_robot.SHARED
+        tars_robot.SHARED = tempfile.mkdtemp()
+        try:
+            self.assertIsNone(tars_shared.latest_for("case"))
+        finally:
+            tars_robot.SHARED = real
+
     def test_his_own_group_line_is_in_the_group_chat(self):
         rows = [("tars", "19:20:00  TARS (group): CASE, the legs ship Thursday."),
                 ("case", "19:20:01  TARS (group): CASE, the legs ship Thursday."),

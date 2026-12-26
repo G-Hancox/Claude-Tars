@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.71.0 (2026-12-26)
+
+- TARS and CASE can show each other things: group_message can send a camera picture and the
+  sender's sensor readings with the message, and the other robot sees the picture with the new
+  shared_picture() tool (Claude and the local mind both have it). Only the latest picture per
+  robot is kept, in the PC's shared folder.
+
 ## 0.70.2 (2026-12-26)
 
 - TARS and CASE take turns out loud: each leaves a note on the PC saying how long his line will

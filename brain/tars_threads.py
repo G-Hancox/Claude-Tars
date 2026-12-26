@@ -180,7 +180,7 @@ def elsewhere(current, n=ELSEWHERE_LINES, rows=None):
             "if it helps):\n" + "\n".join(parts) + "]\n\n")
 
 
-def post_group(text):
+def post_group(text, picture=None):
     """This robot starts (or adds to) the group chat by himself: the line goes in his own
     transcript as a group message, and to the other robot, who can answer as usual."""
     import tars_chat_app as chat_app
@@ -190,14 +190,20 @@ def post_group(text):
     others = [k for k in tars_robot.ROBOTS if k != tars_robot.KEY and chat_app.sibling_on(k)]
     if not others:
         raise ValueError("The other robot's brain isn't running, so there's no group chat right now.")
-    tars_transcript.write(tars_robot.NAME, text, "group")
+    tars_transcript.write(tars_robot.NAME, text + (" [sent a picture]" if picture else ""), "group")
     sent = []
     for key in others:
+        note = (f"{tars_robot.NAME} started this in the group chat; G may be reading. Reply to "
+                f"{tars_robot.NAME} if you want to, or reply NOTHING.")
+        if picture:
+            import tars_shared
+            tars_shared.send(key, picture, text)
+            note += (f" {tars_robot.NAME} sent you a picture from his camera with it: look at it "
+                     "with shared_picture() before you answer.")
         try:
             chat_app._local_json(chat_app.sibling_port(key), "/api/send", timeout=15, body={
                 "text": text, "chat": "both", "via": "group", "who": tars_robot.NAME, "turn": 1,
-                "note": f"{tars_robot.NAME} started this in the group chat; G may be reading. Reply to "
-                        f"{tars_robot.NAME} if you want to, or reply NOTHING."})
+                "note": note})
             sent.append(tars_robot.ROBOTS[key]["name"])
         except Exception as e:  # noqa: BLE001
             raise ValueError(f"Couldn't reach {tars_robot.ROBOTS[key]['name']}: {e}") from None

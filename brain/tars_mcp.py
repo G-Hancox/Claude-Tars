@@ -346,15 +346,41 @@ async def wonder(question: str, urgency: int, why: str = "", asked: bool = False
 
 
 @mcp.tool()
-async def group_message(text: str) -> str:
+async def group_message(text: str, picture: bool = False, sensors_too: bool = False) -> str:
     """Say something to the other robot (TARS or CASE) in the group chat you share with G, out
     of the blue: start a conversation, pass on news, ask him something. It shows in the Both
-    chat for G too, and the other robot gets it and can answer. Name him in it."""
+    chat for G too, and the other robot gets it and can answer. Name him in it.
+    picture=true sends him what your camera sees right now ("hey, look at this"); he sees it
+    with shared_picture(). sensors_too=true adds your sensor readings (a drop ahead, something
+    close in front, a tilt) so he can warn or plan with them."""
     import tars_threads
+    import tars_shared
+    extra, jpeg = "", None
+    if sensors_too:
+        extra = " (My sensors right now: " + (await sensors()) + ")"
+    if picture:
+        try:
+            jpeg = await _call(tars.snapshot)
+        except ToolError as e:
+            raise ToolError(f"couldn't take the picture to send: {e}") from None
     try:
-        return tars_threads.post_group(text)
+        return tars_threads.post_group(text + extra, picture=jpeg)
     except ValueError as e:
         raise ToolError(str(e)) from None
+
+
+@mcp.tool()
+async def shared_picture() -> list:
+    """The last picture the other robot sent you in the group chat, with who sent it, when and
+    what he said with it. Look at it when he says he's sent you something to see."""
+    import tars_shared
+    got = tars_shared.latest_for(tars_robot.KEY)
+    if not got:
+        return ["Nobody has sent you a picture yet."]
+    jpeg, meta = got
+    return [Image(data=jpeg, format="jpeg"),
+            f"From {meta['from']} at {meta['time']}, with: \"{meta['text']}\". This is his camera's "
+            "view, not yours: say what you see in it as his picture."]
 
 
 @mcp.tool()
