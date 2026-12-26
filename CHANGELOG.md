@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.68.6 (2026-12-25)
+
+- Voice training starts fresh by itself when the clip list has changed: the last run's rounds
+  are kept in ~/voice-train/old-runs instead of being carried on from. No more moving the
+  folder aside by hand in Ubuntu.
+
 ## 0.68.5 (2026-12-25)
 
 - Voice training page: each clip now has three choices instead of one keep box: Good, Not him,

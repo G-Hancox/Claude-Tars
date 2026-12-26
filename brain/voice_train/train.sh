@@ -16,7 +16,15 @@ OLD=$( { cat "$RUN/data/metadata.csv" 2>/dev/null; find "$RUN/data/wavs" -type f
 rsync -a --delete --checksum "$SRC/" "$RUN/data/" 2>/dev/null || { rm -rf "$RUN/data"; cp -r "$SRC" "$RUN/data"; }
 NEW=$( { cat "$RUN/data/metadata.csv" 2>/dev/null; find "$RUN/data/wavs" -type f -printf '%s\n' 2>/dev/null; } | md5sum || true)
 # The trainer caches each clip by name: re-cut clips keep their names, so start the cache over.
-[ "$OLD" = "$NEW" ] || { rm -rf "$RUN/cache"; mkdir -p "$RUN/cache"; echo "== Clips changed: cache cleared =="; }
+# A new clip list is a new voice: put the old run's rounds aside (kept, not deleted) and start
+# fresh from the starting voice, instead of carrying on from a voice trained on other clips.
+if [ "$OLD" != "$NEW" ]; then
+  rm -rf "$RUN/cache"; mkdir -p "$RUN/cache"; echo "== Clips changed: cache cleared =="
+  if [ -d "$RUN/lightning_logs" ]; then
+    KEEP="$ROOT/old-runs/$ROBOT-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$ROOT/old-runs"
+    mv "$RUN/lightning_logs" "$KEEP" && echo "== New clips: the last run is kept in $KEEP, starting fresh =="
+  fi
+fi
 cp "$ROOT/base/config.json" "$RUN/config.json"
 cd "$PIPER"; . .venv/bin/activate
 if [ "$EPOCHS" = auto ]; then
