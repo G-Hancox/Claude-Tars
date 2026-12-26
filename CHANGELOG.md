@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.69.6 (2026-12-26)
+
+- Chat window: "WEAK SIGNAL" is now "NOT ANSWERING". It shows when the PC misses a check of the
+  body (Wi-Fi drop, a restart), which isn't the radio signal itself.
+
 ## 0.69.5 (2026-12-26)
 
 - His hello when he's switched on now carries the day itself, so the local mind stops guessing

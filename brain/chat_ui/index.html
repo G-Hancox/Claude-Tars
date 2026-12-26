@@ -331,7 +331,7 @@ function mm(v){return v==null?"—":(v/10).toFixed(1)+" cm"}
 async function state(){
   try{st=await (await fetch("/api/state")).json()}catch(e){st={online:false,brain:false}}
   const ring=$("ring"); ring.className="ring"+(!st.online?" off":st.asleep?" sleep":"")+(busyFor("tars")?" think":"");
-  $("state").textContent=st.brain===false?"● PC BRAIN NOT RUNNING":!st.online?"○ BODY OFF · PC ONLY":st.shaky?"● ONLINE · WEAK SIGNAL":st.asleep?"● ONLINE · ASLEEP":st.busy?"● ONLINE · BUSY":"● ONLINE · AWAKE";
+  $("state").textContent=st.brain===false?"● PC BRAIN NOT RUNNING":!st.online?"○ BODY OFF · PC ONLY":st.shaky?"● ONLINE · NOT ANSWERING":st.asleep?"● ONLINE · ASLEEP":st.busy?"● ONLINE · BUSY":"● ONLINE · AWAKE";
   $("state").style.color=!st.online?"var(--dim)":st.asleep?"var(--blue)":"var(--green)";
   if(st.thinking)sawThinking=true;
   if(pending&&sawThinking&&!st.thinking){pending=0;sawThinking=false;landed=false;}
@@ -428,7 +428,7 @@ pickTab(tab,false);
 let shownPhoto=null, caseShown=null; const caseFlag={all:false};
 function caseSide(c){   // CASE's column: the same panels as TARS's, from his own brain
   $("c_ring").className="ring"+(!c.online?" off":c.asleep?" sleep":"")+(c.thinking?" think":"");
-  $("c_state").textContent=c.brain===false?"● PC BRAIN NOT RUNNING":!c.online?"○ BODY OFF · PC ONLY":c.shaky?"● ONLINE · WEAK SIGNAL":c.thinking?"● ONLINE · THINKING":c.asleep?"● ONLINE · ASLEEP":c.busy?"● ONLINE · BUSY":"● ONLINE · AWAKE";
+  $("c_state").textContent=c.brain===false?"● PC BRAIN NOT RUNNING":!c.online?"○ BODY OFF · PC ONLY":c.shaky?"● ONLINE · NOT ANSWERING":c.thinking?"● ONLINE · THINKING":c.asleep?"● ONLINE · ASLEEP":c.busy?"● ONLINE · BUSY":"● ONLINE · AWAKE";
   $("c_state").style.color=!c.online?"var(--dim)":c.asleep?"var(--blue)":"var(--green)";
   $("c_mode").textContent=c.mode?(c.mode==="tars"?"CASE":c.mode.toUpperCase()):"—"; pct("c_humor",c.humor); pct("c_honesty",c.honesty);
   const m=c.mind||{}, who=m.who==="local"?"OWN MIND":m.who==="claude"?"CLAUDE":"";
