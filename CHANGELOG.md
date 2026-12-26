@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.68.8 (2026-12-26)
+
+- CASE's widened body: the upper and lower chassis 34 mm wider from the centre (124 -> 158 mm)
+  in cad/case-body, with the script that makes them.
+
 ## 0.68.7 (2026-12-25)
 
 - Chat window: snapped to half the screen, CASE's panel now takes TARS's place when his tab is
