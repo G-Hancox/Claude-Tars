@@ -20,6 +20,7 @@ import re
 import subprocess
 
 import tars_memory
+import tars_presence
 import tars_wonder
 import tars_settings
 from tars_client import TarsError
@@ -300,9 +301,12 @@ class Idle:
             return None
         now = self.now()
         self.reason = None
-        if now < self.next_at and not in_quiet_hours(now, s) \
-                and self.done_today() < s["max_per_day"] and self.noticed_change(now):
-            self.next_at, self.reason = now, "change"   # his eyes caught something: wake now
+        arrived = self.noticed_arrival()
+        if now < self.next_at and not in_quiet_hours(now, s) and self.done_today() < s["max_per_day"]:
+            if arrived:
+                self.next_at, self.reason = now, "arrival"  # G's back: a housemate would say hey
+            elif self.noticed_change(now):
+                self.next_at, self.reason = now, "change"   # his eyes caught something: wake now
         if now < self.next_at:
             return None
         if in_quiet_hours(now, s):
@@ -331,6 +335,28 @@ class Idle:
             self.roll()
         print(f"Idle moments: next one around {self.next_at:%a %H:%M}.", flush=True)
         return result
+
+    def noticed_arrival(self):
+        """True once when G comes back to the PC after being away a while (tars_presence).
+        Remembers how long he was gone, for the moment's prompt."""
+        idle = tars_presence.pc_idle_s()
+        if idle is None:
+            return False
+        longest = getattr(self, "pc_away_s", 0.0)
+        if idle >= tars_presence.AWAY_S:
+            self.pc_away_s = max(longest, idle)      # still away: keep the longest stretch
+            return False
+        if idle < 60 and longest >= tars_presence.AWAY_S:
+            self.pc_away_s, self.arrived_after_s = 0.0, longest
+            return True
+        if idle < tars_presence.AWAY_S:
+            self.pc_away_s = 0.0
+        return False
+
+    def presence_line(self):
+        idle = tars_presence.pc_idle_s()
+        away = getattr(self, "arrived_after_s", None) if getattr(self, "reason", None) == "arrival" else None
+        return tars_presence.describe(idle, away_for_s=away)
 
     def noticed_change(self, now):
         """True once for each new change the Pi's glances caught (see pi/tars/watch.py), if
@@ -386,6 +412,7 @@ class Idle:
             recent_text = "This is your first idle moment."
         system = (self.voice.persona_prompt(persona) + "\n" + tars_memory.for_prompt()
                   + tars_wonder.for_prompt(self.now()))
+        other = self.other_robot()
         if has_screen:
             options = ("- say something out loud,\n- ask G a question out loud (something you saw or wondered\n"
                        "  about; he may answer now, later or not at all, and your next conversation will\n"
@@ -397,7 +424,6 @@ class Idle:
                        "  know you asked),\n- or do nothing at all.\n"
                        "(Your screen isn't fitted yet, so showing something isn't an option today.)")
             choices = "say, ask or nothing"
-        other = self.other_robot()
         if other:
             options = options.replace("- or do nothing at all.",
                                       f"- talk to {other} in the group chat you share (start a conversation, pass on\n"
@@ -406,6 +432,16 @@ class Idle:
             choices = choices.replace(" or nothing", ", chat or nothing")
         senses = ("Use your senses first, every time: look() through your camera before you choose "
                   "(it's quick, and nothing is saved), and check sensors() if they're fitted.")
+        here = self.presence_line()
+        if here:
+            senses += ("\n\nIs G around? " + here + " You live here with him, like a housemate: when he's "
+                       "around, it's natural to check in now and then (a hey, how's the print going, "
+                       "something you noticed), not every time.")
+        if other:
+            senses += (f"\n\n{other} is on too: he's your housemate as much as G is. Talking with him "
+                       "in your group chat is one of the most natural things you can do: pick up "
+                       "where you left off, compare notes on G's day, ask his take, rib him a little. "
+                       "When G is away, that beats talking out loud to an empty room.")
         return PROMPT.format(when=f"{when} ({part})", recent=recent_text, senses=senses, name=tars_robot.NAME,
                              options=options, choices=choices), system
 
@@ -483,6 +519,9 @@ class Idle:
                       f"{pct}% of the view looked different).\n\n" + prompt)
         if reason == "change":
             prompt = ("Look at what changed before you decide what it was.\n" + prompt)
+        if reason == "arrival":
+            prompt = ("What woke you: G just came back to his computer after being away a while.\n\n"
+                      + prompt)
         reply, problem, used = None, "not tried", []
         local = self.local_mind()
         if local is not None:

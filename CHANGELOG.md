@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.69.4 (2026-12-26)
+
+- Housemates: idle moments now know whether G is at his computer (when the keyboard or mouse
+  was last used, read on the PC, nothing saved) or away. When he comes back after 30+ minutes
+  away, the robot gets a moment right then to say hey. When the other robot is on, chatting
+  with him is pushed as a natural thing to do, especially while G's away.
+- Be good company (both robots): match G's energy, follow up on what he's working on, say when
+  unsure, read the moment, one question at most.
+
 ## 0.69.3 (2026-12-26)
 
 - TARS and CASE talk more like people: contractions always, everyday words instead of
