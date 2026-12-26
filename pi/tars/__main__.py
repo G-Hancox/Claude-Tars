@@ -232,7 +232,7 @@ def main():
     if getattr(cfg, "wifi_watchdog", True) and not mock:
         def start_netwatch():
             from .netwatch import NetWatch
-            w = NetWatch(down_s=cfg.wifi_down_s)
+            w = NetWatch(down_s=cfg.wifi_down_s, debug_file="~/.claude_tars_debug.json")
             w.start()
             return w
         netwatch = optional("Wi-Fi watchdog", start_netwatch)

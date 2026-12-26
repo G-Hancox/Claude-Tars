@@ -269,6 +269,11 @@ def stream_lines(cmd, cwd, env, timeout, input=None):
         raise subprocess.TimeoutExpired(cmd, timeout)
 
 
+def tars_client_turns():
+    import tars_client
+    return tars_client.TURNS
+
+
 class Voice:
     def __init__(self, tars, claude_cmd=None, run=subprocess.run, clock=time.monotonic,
                  stream=None, fillers=None):
@@ -675,6 +680,9 @@ class Voice:
             import tars_pc_voice
             s = tars_pc_voice.settings()
             if s["voice_here"] and not s["voice_muted"]:
+                if tars_client_turns():               # leave a note, so the other robot's
+                    import tars_turns                 # fillers don't land on this reply
+                    tars_turns.before_speaking(spoken(reply))
                 tars_pc_voice.speak(spoken(reply), emotion, tars_voices.speed("replies"))
         except Exception as e:  # noqa: BLE001 - no voice is no reason to lose the reply
             print(f"(Couldn't speak on the PC: {e})", flush=True)
@@ -1313,6 +1321,7 @@ def main(argv=None):
     tars_pc_voice.install()          # body off: he talks through the PC's speakers instead
     import tars_client as _tc
     _tc.TURNS = True                 # take turns out loud with the other robot (tars_turns)
+    os.environ["TARS_TURNS"] = "1"   # and so do the tools Claude runs (tars_mcp, a child process)
     import tars_health
     voice.health = tars_health.Watch(voice, Tars(tars.url, tars.token, idle=True))
     import tars_chat_app

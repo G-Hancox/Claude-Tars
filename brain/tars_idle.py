@@ -309,6 +309,8 @@ class Idle:
                 self.next_at, self.reason = now, "change"   # his eyes caught something: wake now
         if now < self.next_at:
             return None
+        if arrived:
+            self.reason = "arrival"                         # due anyway, and G's just back
         if in_quiet_hours(now, s):
             self.next_at = quiet_ends_after(now, s) + dt.timedelta(
                 minutes=self.rand(s["min_minutes"], s["max_minutes"]))

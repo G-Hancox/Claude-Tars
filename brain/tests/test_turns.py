@@ -52,3 +52,17 @@ class TurnTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PcVoiceLeavesANoteTests(TurnTests):
+    def test_a_reply_on_the_pc_speakers_leaves_a_note_too(self):
+        import tars_client
+        import tars_pc_voice
+        import tars_voice
+        spoke = []
+        with mock.patch.object(tars_client, "TURNS", True), \
+                mock.patch.object(tars_pc_voice, "settings", lambda: {"voice_here": True, "voice_muted": False}), \
+                mock.patch.object(tars_pc_voice, "speak", lambda *a, **k: spoke.append(a[0])):
+            tars_voice.Voice.speak_here(object(), "Hey Gabe, welcome back.")
+        self.assertEqual(spoke, ["Hey Gabe, welcome back."])
+        self.assertTrue(os.path.exists(os.path.join(self.dir, f"speaking-{tars_robot.KEY}.json")))

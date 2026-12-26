@@ -21,6 +21,17 @@ window and his self-check.
 
 
 
+## 0.71.1 (2026-12-26)
+
+Bug sweep fixes:
+- A reply spoken on the PC's speakers (a robot with his body off, like CASE for now) now leaves
+  the turn-taking note too, so the other robot's thinking lines stop landing on top of it.
+- Claude's own say() tool takes turns as well (it runs in its own process, where turn-taking
+  was off), and no longer errors if a line is skipped.
+- Debug mode on the Pi survives a restart or reboot (it's saved in ~/.claude_tars_debug.json),
+  and logs that it's still on, so a reboot can't quietly end the logging meant to catch it.
+- An idle moment that was already due when G came back now knows he's just back.
+
 ## 0.71.0 (2026-12-26)
 
 - TARS and CASE can show each other things: group_message can send a camera picture and the

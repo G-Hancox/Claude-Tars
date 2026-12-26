@@ -122,3 +122,21 @@ class DebugTests(WatchTests):
         n = len(self.logged)
         self.tick()
         self.assertEqual(len(self.logged), n)
+
+
+class DebugSurvivesRestartTests(unittest.TestCase):
+    def test_debug_mode_is_still_on_after_a_restart(self):
+        import os
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(), "debug.json")
+        clock, logged = Clock(), []
+        make = lambda: NetWatch(gateway=lambda: "gw", reach=lambda gw: True, restart=lambda: None,
+                                clock=clock, wall=clock, log=logged.append, ping=lambda gw: 1.0,
+                                describe=lambda gw, ping: "ok", debug_file=path)
+        make().set_debug(True, hours=1)
+        clock.t += 600
+        again = make()
+        self.assertTrue(again.debug_status()["on"])
+        self.assertIn("still on after a restart (50 min left)", logged[-1])
+        again.set_debug(False)
+        self.assertFalse(make().debug_status()["on"])

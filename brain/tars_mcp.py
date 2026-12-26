@@ -20,6 +20,8 @@ import tars_wonder
 import tars_robot
 import tars_settings
 from tars_client import Tars, TarsError
+import tars_client as _tars_client
+_tars_client.TURNS = os.environ.get("TARS_TURNS") == "1"   # the brain turns it on for Claude's tools
 
 try:  # mcp 2.x
     from mcp.server.mcpserver import Image, MCPServer as Server
@@ -168,7 +170,7 @@ async def say(text: str, emotion: str = "neutral") -> str:
     emotion: neutral, joy, curiosity, surprise, sadness, anger, fear or love. With the TARS
     voice this picks how it sounds; with the basic voice it's ignored. Mostly use neutral.
     """
-    said = (await _call(tars.say, text, None if emotion == "neutral" else emotion))["saying"]
+    said = (await _call(tars.say, text, None if emotion == "neutral" else emotion)).get("saying", text)
     for _ in range(600):  # up to 60 s
         await asyncio.sleep(0.1)
         speaker = (await _call(tars.status)).get("speaker") or {}
@@ -354,7 +356,6 @@ async def group_message(text: str, picture: bool = False, sensors_too: bool = Fa
     with shared_picture(). sensors_too=true adds your sensor readings (a drop ahead, something
     close in front, a tilt) so he can warn or plan with them."""
     import tars_threads
-    import tars_shared
     extra, jpeg = "", None
     if sensors_too:
         extra = " (My sensors right now: " + (await sensors()) + ")"

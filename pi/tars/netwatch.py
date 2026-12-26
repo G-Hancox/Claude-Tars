@@ -14,6 +14,8 @@ Every drop is logged with what the Wi-Fi looked like when it went (signal, power
 so a drop can be told apart from a weak signal or a sagging supply. Debug mode (POST /debug,
 "debug mode on" to the PC) also logs a reading every check, for a few hours, then turns itself off.
 """
+import json
+import os
 import re
 import subprocess
 import threading
@@ -92,7 +94,7 @@ def restart_wifi(run=subprocess.run, sleep=time.sleep):
 class NetWatch:
     def __init__(self, every_s=15.0, down_s=60.0, settle_s=90.0, max_gap_s=300.0,
                  gateway=default_gateway, reach=can_reach, restart=restart_wifi,
-                 clock=time.monotonic, log=print, describe=reading, wall=time.time, ping=ping_ms):
+                 clock=time.monotonic, log=print, describe=reading, wall=time.time, ping=ping_ms, debug_file=None):
         self.every_s, self.down_s, self.settle_s = every_s, down_s, settle_s
         self.max_gap_s = max_gap_s
         self.gap_s = down_s           # how long down before the next restart; grows while it fails
@@ -100,6 +102,8 @@ class NetWatch:
         self.clock, self.log = clock, log
         self.describe, self.wall, self.ping = describe, wall, ping
         self.debug_until = None       # wall-clock time debug mode ends
+        self.debug_file = os.path.expanduser(debug_file) if debug_file else None
+        self._load_debug()            # still on after a restart: that's what it's there to catch
         self.down_since = None
         self.quiet_until = 0.0
         self.restarts = []            # times of restarts (clock), for the hourly limit
@@ -151,6 +155,7 @@ class NetWatch:
             return False
         if self.wall() >= self.debug_until:
             self.debug_until = None
+            self._save_debug()
             self.log("Debug mode off (time's up).")
             return False
         return True
@@ -159,9 +164,31 @@ class NetWatch:
         """Debug mode: a line every check (every 15 s) for `hours`, then off by itself."""
         hours = max(0.1, min(float(hours or 3.0), 24.0))
         self.debug_until = self.wall() + hours * 3600 if on else None
+        self._save_debug()
         self.log(f"Debug mode {'on for ' + format(hours, 'g') + ' h' if on else 'off'}: "
                  + ("logging Wi-Fi, power and temperature every check." if on else "back to normal."))
         return self.debug_status()
+
+    def _load_debug(self):
+        if not self.debug_file:
+            return
+        try:
+            with open(self.debug_file) as f:
+                until = float(json.load(f).get("until") or 0)
+        except (OSError, ValueError, TypeError, AttributeError):
+            return
+        if until > self.wall():
+            self.debug_until = until
+            self.log(f"Debug mode still on after a restart ({round((until - self.wall()) / 60)} min left).")
+
+    def _save_debug(self):
+        if not self.debug_file:
+            return
+        try:
+            with open(self.debug_file, "w") as f:
+                json.dump({"until": self.debug_until}, f)
+        except OSError:
+            pass
 
     def debug_status(self):
         left = None if self.debug_until is None else max(0, round((self.debug_until - self.wall()) / 60))
