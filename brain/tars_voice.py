@@ -787,13 +787,6 @@ class Voice:
             m = tars_local.NEEDS_CLAUDE.search(said)
             print(f"(needs Claude: \"{m.group(0) if m else '?'}\")", flush=True)
             self.local_outcome = ("routed", None)
-            self.claude_moving_at = time.monotonic()      # a "go ahead" next goes to Claude too
-            return None
-        if tars_local.go_ahead(said) and \
-                time.monotonic() - getattr(self, "claude_moving_at", -1e9) < tars_local.MOVE_FOLLOW_S:
-            print(f"(needs Claude: a go-ahead for the move just asked about: \"{said[:40]}\")", flush=True)
-            self.local_outcome = ("routed", None)
-            self.claude_moving_at = time.monotonic()
             return None
         system = (now_line() + tars_local.LOCAL_RULES + self.persona_prompt(persona) + "\n"
                   + tars_settings.humor_examples(persona.get("humor", 75)) + "\n"

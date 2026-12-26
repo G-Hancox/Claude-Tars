@@ -1,5 +1,6 @@
 """The tools his own (local) mind may use: the same ones Claude has, minus the ones that need
-care or the web. Moving, shutting down and web search stay with Claude.
+care or the web. Shutting down and web search stay with Claude; moving is his own (G's call),
+only when G asks, never in an idle moment.
 
 Each tool is the very same function Claude calls through tars_mcp, so they behave identically.
 """
@@ -8,12 +9,14 @@ import base64
 import inspect
 import os
 
-LOCAL_TOOLS = ("look", "watch", "sensors", "diagnose", "levels", "voice", "personality", "sounds",
+LOCAL_TOOLS = ("look", "watch", "move", "stop", "list_moves", "sensors", "diagnose", "levels", "voice", "personality", "sounds",
                "play_sound", "show", "remember", "recall", "forget", "diary", "read_diary", "search_memory",
                "seen", "wonder", "wondering", "answered", "group_message", "shared_picture", "lesson", "lessons", "drop_lesson",
                "becoming", "who_i_am_becoming", "drop_becoming",
                "fillers", "add_filler", "drop_filler", "filler_timing", "heard_wrong", "pronounce", "people", "learn_voice",
                "learn_face", "forget_person", "rename_person")
+
+MOVES = ("move",)                       # never in an idle moment, only when G asks
 
 _TYPES = {int: "integer", float: "number", bool: "boolean", str: "string"}
 _mcp = None
@@ -54,6 +57,8 @@ def run(name, args, url=None, idle=False):
     m = _module(url)
     if name not in LOCAL_TOOLS or not hasattr(m, name):
         return f"error: {name} isn't one of your tools here (ask Claude for that).", []
+    if idle and name in MOVES:
+        return "error: no moving in an idle moment: only when G asks you to.", []
     fn = getattr(m, name)
     allowed = inspect.signature(fn).parameters
     args = {k: v for k, v in (args or {}).items() if k in allowed}

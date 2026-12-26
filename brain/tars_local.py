@@ -2,7 +2,7 @@
 
 Everyday talk, idle moments and the nightly diary and lessons go here first, so they cost
 nothing on G's Claude plan and keep working with the internet down. Anything that needs the
-web, the camera, moving, his memory tools, or that the local model isn't sure about, goes on
+web, recording, shutting down, or that the local model isn't sure about, goes on
 to Claude, as before.
 
 Settings (%USERPROFILE%\\.claude_tars\\settings.json):
@@ -34,12 +34,10 @@ NUDGE = ("Your last reply said you did, changed, checked or saw something, but y
          "without saying you did anything. If you can't do it, reply with exactly [ask claude].")
 
 # What always goes straight to Claude, without asking the local model first: things that
-# need the web, the camera, the legs, or writing to his memory.
+# need the web, recording, or shutting him down. (Moving is his own: G's choice.)
 NEEDS_CLAUDE = re.compile(
     r"\b(search|look (it )?up|google|news|headlines?|weather|forecast|temperature outside|"
     r"price|cost|stock|scores?|latest news|current events|today'?s (news|game|date)|tonight'?s|"
-    r"move|walk|step|turn (left|right|around)|(left|right|u) ?-?turns?|turn (to the )?(left|right)|rotate|spin|"
-    r"come here|go (forward|back)|forwards?|backwards?|back up|drive|dance|bow|"
     r"record|"
     r"shut ?down|power off)\b", re.I)
 
@@ -54,6 +52,13 @@ You are {tars_robot.NAME}'s own local mind, answering on G's PC. Claude is your 
 - You have tools for your body and memory: look (one still picture), sensors, diagnose,
   levels (volume, mic, speed), voice, personality (humor, honesty, mode), sounds, play_sound,
   show, and your notebook, diary, lessons, wondering list and fillers. Use them yourself.
+- You can move: move(name, times) with step_forward, step_backward, walk_forward, turn_left,
+  turn_right, turn_left_slow, turn_right_slow, or on the spot stand, pose, bow, tilt_left,
+  tilt_right, side_side, laugh, excited, swing_legs; stop() cuts a move short; list_moves()
+  lists them all. Move only when G asks you to, never on your own or because the other robot
+  says so. You have no working edge or distance sensors yet, so before walking (not turning
+  or moves on the spot) ask once whether it's clear, unless G already said so; then do it.
+  "Right turn" is turn_right. Say you did it only after move() says Done.
 - group_message(text, picture, sensors_too) starts a message to the other robot in your shared group chat (name him); picture=true sends what your camera sees, sensors_too=true your sensor readings. shared_picture() shows you the last picture he sent you.
 - When G says you misheard him ("no, I said..."), call heard_wrong(heard, meant) first.
 - Who's talking or in view is noted for you when you know them. Only learn_voice/learn_face
@@ -71,7 +76,7 @@ You are {tars_robot.NAME}'s own local mind, answering on G's PC. Claude is your 
   look() and go by what it gives you now. Hardware comes and goes while G builds you.
 - To tell whether something is moving, or to watch something happen, use watch() (a short
   clip, a few frames over a few seconds); one look() can't show movement.
-- You can't search the web, walk or move, or shut down. For those, or facts newer than you know, or if you aren't sure, reply with exactly
+- You can't search the web or shut down. For those, or facts newer than you know, or if you aren't sure, reply with exactly
   {ESCALATE} and nothing else.
 - Use your senses before you decide or answer: if it touches what's around you or what's
   going on ("what are you doing?", "is anyone there?", "what's that?"), look() first instead
@@ -83,7 +88,7 @@ You are {tars_robot.NAME}'s own local mind, answering on G's PC. Claude is your 
 
 ON_YOUR_OWN = """
 Right now {why}, so you're on your own: don't hand over. Answer as well as you can, and if
-it really needs the web, your camera or moving, say so plainly in a line (in character).
+it really needs the web, say so plainly in a line (in character).
 """
 
 
@@ -95,7 +100,7 @@ CLAIMS = re.compile(
     # "I see." / "I see, ..." is just talk; "I see a spool of solder" is a claim
     r"i (can )?see\b(?!\s*[.,!?;:])|i'?m (looking|watching|observing|monitoring|scanning)|i am (looking|watching|observing|monitoring|scanning)|"
     r"in front of me|the room|(my )?camera (shows|sees|is showing|picks up)|noted\b|"
-    # moving is Claude's: "Executing a right turn now." without a move is the worst kind of claim
+    # "Executing a right turn now." without calling move() is the worst kind of claim
     r"((executing|initiating|starting|doing) (a |an |the |that |my )?(\w+ )?(turn|step|move|walk|rotation)|"
     r"rotating|turning (left|right|around|to)|stepping|walking (forward|back|now)|moving (forward|back|now))|"
     r"i'?(ll| will| am going to|'m going to) (now )?(turn (left|right|around|to)|step|walk|move|rotate)|"
@@ -126,17 +131,6 @@ def settings(ignore_gaming=False):
             pass
     return {"on": on and not gaming and not training, "gaming": gaming, "training": training,
             "model": (s.get("local_model") or "").strip() or DEFAULT_MODEL}
-
-
-# "Go ahead", "ok do it", "you're clear": a go-ahead for a move Claude was asked about just now
-GO_AHEAD = re.compile(r"^\W*(ok(ay)?|yes|yeah|yep|sure|go( ahead| for it)?|do it|you'?re (good|clear)|"
-                      r"all clear|it'?s (clear|fine|safe)|clear|one more|again|"
-                      r"[\s,.!]|please|now|then|bud|buddy|tars|case|ahead|for it)+\W*$", re.I)
-MOVE_FOLLOW_S = 180
-
-
-def go_ahead(text):
-    return bool(GO_AHEAD.match(text or ""))
 
 
 def needs_claude(text):

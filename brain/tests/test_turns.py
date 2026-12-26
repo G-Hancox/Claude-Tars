@@ -79,15 +79,18 @@ class ConsoleTests(unittest.TestCase):
         self.assertIn(b"You:    ?????", raw.getvalue())
 
 
-class MovesGoToClaudeTests(unittest.TestCase):
-    def test_moves_and_their_go_aheads_go_to_claude(self):
+class HisOwnMindMovesTests(unittest.TestCase):
+    def test_moves_are_his_own_minds_now(self):
         import tars_local
-        for said in ("Okay, will you take a right turn now?", "ok one right turn please", "take a left turn"):
-            self.assertTrue(tars_local.needs_claude(said), said)
-        self.assertFalse(tars_local.needs_claude("turn the volume down"))
-        for said in ("You're clear, go ahead", "ok do it", "yes please", "go for it bud"):
-            self.assertTrue(tars_local.go_ahead(said), said)
-        self.assertFalse(tars_local.go_ahead("ok what's the weather like"))
+        import tars_local_tools
+        for said in ("Okay, will you take a right turn now?", "take a step forward"):
+            self.assertFalse(tars_local.needs_claude(said), said)
+        self.assertIn("move", tars_local_tools.LOCAL_TOOLS)
+
+    def test_never_moves_in_an_idle_moment(self):
+        import tars_local_tools
+        text, _ = tars_local_tools.run("move", {"name": "turn_right"}, idle=True)
+        self.assertIn("no moving in an idle moment", text)
 
     def test_saying_he_moved_without_moving_is_a_claim(self):
         import tars_local

@@ -76,8 +76,8 @@ class LocalMindTests(unittest.TestCase):
             v = self.voice([made_up, made_up], [ok("Real answer.")])
             self.assertEqual(v.ask_claude("tell me something")[0], "Real answer.", made_up)
 
-    def test_the_web_legs_and_clips_go_to_claude(self):
-        for text in ("what's the weather tomorrow", "walk forward", "search for servo prices"):
+    def test_the_web_goes_to_claude(self):
+        for text in ("what's the weather tomorrow", "search for servo prices", "shut down"):
             v = self.voice([], [ok("Done.")])
             v.ask_claude(text)
             self.assertEqual(self.ollama.bodies, [], text)
@@ -116,7 +116,8 @@ class LocalMindTests(unittest.TestCase):
         self.assertEqual(self.claude.calls, [])
         tools = {t["function"]["name"] for t in self.ollama.bodies[0]["tools"]}
         self.assertIn("look", tools)
-        self.assertNotIn("move", tools)
+        self.assertIn("move", tools)                                  # his own legs (G's call)
+        self.assertNotIn("shut_down", tools)
         self.assertEqual(self.ollama.bodies[1]["messages"][-1]["role"], "tool")
 
     def test_a_look_sends_the_picture_to_his_own_mind(self):

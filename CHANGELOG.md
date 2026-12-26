@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.72.0 (2026-12-26)
+
+- His own mind can move him now (G's call): move, stop and list_moves are local tools, so a
+  "right turn" or "step forward" no longer has to go to Claude. He moves only when G asks,
+  never in an idle moment (the tool refuses there) or because the other robot says so, and
+  with no edge sensors working yet he checks it's clear before walking. Saying he moved without
+  calling move() still counts as a made-up claim.
+
 ## 0.71.4 (2026-12-26)
 
 - The Pi's startup line says which voice he's on: "voice: piper (trained)" or "(community)".
