@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.68.9 (2026-12-26)
+
+- CASE's widened chassis, fixed: the first cut went through the upper chassis's centre servo
+  mount and pulled it 34 mm wider. Now the upper is cut at +-45 mm and the lower at +-40 mm,
+  where only the outside walls cross, so every mount, block and hole keeps its exact size.
+
 ## 0.68.8 (2026-12-26)
 
 - CASE's widened body: the upper and lower chassis 34 mm wider from the centre (124 -> 158 mm)
