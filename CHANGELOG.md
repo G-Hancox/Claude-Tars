@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.69.3 (2026-12-26)
+
+- TARS and CASE talk more like people: contractions always, everyday words instead of
+  status-report phrases ("all good", not "my primary systems are functioning correctly"), a
+  reaction before the facts, varied openings, and no reciting every system unless asked.
+
 ## 0.69.2 (2026-12-26)
 
 - CASE's lower chassis redone Gabe's way: the pocket, the opening, the boss, the blind hole,
