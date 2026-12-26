@@ -66,3 +66,14 @@ class PcVoiceLeavesANoteTests(TurnTests):
             tars_voice.Voice.speak_here(object(), "Hey Gabe, welcome back.")
         self.assertEqual(spoke, ["Hey Gabe, welcome back."])
         self.assertTrue(os.path.exists(os.path.join(self.dir, f"speaking-{tars_robot.KEY}.json")))
+
+
+class ConsoleTests(unittest.TestCase):
+    def test_a_word_the_log_cant_hold_doesnt_crash_him(self):
+        import io
+        raw = io.BytesIO()
+        out = io.TextIOWrapper(raw, encoding="cp1252")
+        with mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", out):
+            tars_robot._safe_console()
+            print("You:    \u3053\u3093\u306b\u3061\u306f", flush=True)
+        self.assertIn(b"You:    ?????", raw.getvalue())

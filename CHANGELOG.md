@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.71.2 (2026-12-26)
+
+- Fixed a crash: when speech-to-text misheard G as another language (Japanese characters), the
+  voice program crashed printing it to the Windows log and restarted 30 s later. Characters the
+  log can't hold now print as ? instead.
+
 ## 0.71.1 (2026-12-26)
 
 Bug sweep fixes:

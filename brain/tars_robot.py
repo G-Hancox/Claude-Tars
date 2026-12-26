@@ -13,6 +13,20 @@ sound effects, Claude's usage status and the PC settings.
 For TARS both folders are %USERPROFILE%\\.claude_tars, exactly as before.
 """
 import os
+import sys
+
+
+def _safe_console():
+    """Windows logs in cp1252, which can't hold a misheard Japanese word or an emoji: printing
+    one crashed the voice program. Unprintable characters become ? instead."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass                                  # None under pythonw, or not a text stream
+
+
+_safe_console()
 
 ROBOTS = {
     "tars": {"name": "TARS", "folder": ".claude_tars", "lock_port": 47811, "chat_port": 47812},
