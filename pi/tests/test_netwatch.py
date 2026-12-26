@@ -17,10 +17,11 @@ class Clock:
 
 class WatchTests(unittest.TestCase):
     def setUp(self):
-        self.clock, self.up, self.restarted = Clock(), [True], []
+        self.clock, self.up, self.restarted, self.logged = Clock(), [True], [], []
         self.w = NetWatch(down_s=60, settle_s=90, max_gap_s=300, gateway=lambda: "192.168.50.1",
                           reach=lambda gw: self.up[0], restart=lambda: self.restarted.append(1),
-                          clock=self.clock, log=lambda m: None)
+                          clock=self.clock, log=self.logged.append, ping=lambda gw: 3.0,
+                          describe=lambda gw, ping: f"signal -40 dBm · ping {ping}", wall=self.clock)
 
     def tick(self, s=15):
         self.clock.t += s
@@ -95,3 +96,29 @@ class CommandTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DebugTests(WatchTests):
+    def test_a_drop_is_logged_with_its_reading(self):
+        self.w.step()
+        self.up[0] = False
+        self.tick()
+        self.assertIn("Lost the router (signal -40 dBm · ping None)", self.logged[-1])
+        self.up[0] = True
+        self.tick()
+        self.assertTrue(self.logged[-1].startswith("Wi-Fi is back after 15 s (signal -40 dBm · ping 3.0)"))
+
+    def test_debug_logs_every_check_then_turns_itself_off(self):
+        self.w.step()
+        self.assertEqual(self.logged, [])                       # normal: quiet while all's well
+        self.w.set_debug(True, hours=0.1)                       # 6 minutes
+        self.assertTrue(self.w.debug_status()["on"])
+        self.tick()
+        self.assertIn("debug: ok · signal -40 dBm", self.logged[-1])
+        self.clock.t += 7 * 60
+        self.w.step()
+        self.assertIn("Debug mode off", self.logged[-1])
+        self.assertFalse(self.w.debug_status()["on"])
+        n = len(self.logged)
+        self.tick()
+        self.assertEqual(len(self.logged), n)

@@ -14,6 +14,7 @@ Handled here without asking Claude (fast, and free):
   "set humor to 60" (or honesty)    change TARS's settings
   "new conversation" / "start over" forget the conversation so far (notes are kept)
   "idle moments on" / "off"         let TARS do one thing on his own now and then (tars_idle.py)
+  "debug mode on" / "off"           log Wi-Fi, power and temperature every 15 s on the body (3 h)
 
 Try one idle moment right now:   python tars_voice.py --idle-now
 
@@ -461,6 +462,17 @@ class Voice:
         m = re.fullmatch(r"(?:turn |switch )?(?:(on|off) )?(?:your )?(?:idle|idol|idle time|idol) moments?(?: mode)?(?: (on|off))?", t)
         if m and (m.group(1) or m.group(2)) and self.idle is not None:
             return self.idle.set_enabled((m.group(1) or m.group(2)) == "on"), None
+        m = re.fullmatch(r"(?:turn |switch )?(?:(on|off) )?(?:the )?debug(?:ging)? mode(?: (on|off))?"
+                         r"(?: for (\d+) hours?)?", t)
+        if m and (m.group(1) or m.group(2)):
+            on = (m.group(1) or m.group(2)) == "on"
+            hours = int(m.group(3)) if m.group(3) else 3
+            try:
+                self.tars.debug(on, hours)
+            except TarsError as e:
+                return f"Couldn't reach my body to change debug mode: {e}", None
+            return ((f"Debug mode, on for {hours} hours. I'm logging my Wi-Fi, power and temperature "
+                     "every 15 seconds. Confirmed.") if on else "Debug mode, off. Confirmed."), None
         if t in ("new conversation", "start over", "forget that", "forget everything", "reset"):
             self.session = None
             return "Starting fresh.", None

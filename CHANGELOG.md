@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.70.0 (2026-12-26)
+
+- Every Wi-Fi drop on the body is now logged with what things looked like: signal strength,
+  router ping, power and temperature, when it went and when it came back.
+- Debug mode: "debug mode on" (or "debug mode on for 6 hours") logs that reading every 15 s
+  into his log on the PC (pi.log), and turns itself off after 3 hours. "Debug mode off" stops it.
+
 ## 0.69.6 (2026-12-26)
 
 - Chat window: "WEAK SIGNAL" is now "NOT ANSWERING". It shows when the PC misses a check of the

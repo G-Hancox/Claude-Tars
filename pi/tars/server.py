@@ -344,7 +344,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/calibrate_sensors": self._calibrate_sensors,
                 "/calibrate_legs": self._calibrate_legs,
                 "/voice_upload": self._voice_upload, "/voice_use": self._voice_use,
-                "/wake_model": self._wake_model,
+                "/wake_model": self._wake_model, "/debug": self._debug,
             }.get(path)
             if not route:
                 return self._send(404, {"error": "not found"})
@@ -491,6 +491,13 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 raise Busy("he's moving; wait until he's standing still")
             cal = sensors.calibrate()
             self._send(200, {"calibrated": cal})
+
+        def _debug(self):
+            """Debug mode on or off: {"on": true, "hours": 3}."""
+            if not netwatch:
+                return self._send(503, {"error": "the Wi-Fi watchdog isn't running here"})
+            body = self._json()
+            self._send(200, netwatch.set_debug(bool(body.get("on", True)), body.get("hours", 3)))
 
         def _sleep(self):
             if not sleeper:

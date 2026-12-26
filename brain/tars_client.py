@@ -115,6 +115,10 @@ class Tars:
     def wake(self):
         return self._request("POST", "/wake", {})
 
+    def debug(self, on=True, hours=3):
+        """Debug mode on the body: a Wi-Fi/power/temperature line every 15 s in his log."""
+        return self._request("POST", "/debug", {"on": bool(on), "hours": hours})
+
     def calibrate_sensors(self):
         """Re-record "upright" and the normal floor distance (he must be standing upright, still,
         on a flat floor). Takes effect at once."""

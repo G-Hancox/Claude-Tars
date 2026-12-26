@@ -519,3 +519,16 @@ class ConversationSurvivesRestartTests(unittest.TestCase):
         v3 = Voice(FakeTars(), claude_cmd="claude", run=FakeClaude([]), clock=Clock())
         v3.restore_conversation()
         self.assertIsNone(v3.session)                # written up once, then gone
+
+
+class DebugModeCommandTests(unittest.TestCase):
+    def test_debug_mode_on_and_off(self):
+        calls = []
+        tars = FakeTars()
+        tars.debug = lambda on, hours: calls.append((on, hours))
+        v = Voice(tars, claude_cmd="claude", run=lambda *a, **k: None)
+        line, _ = v.local_command("Debug mode on for 2 hours.")
+        self.assertIn("on for 2 hours", line)
+        line, _ = v.local_command("turn off debug mode")
+        self.assertIn("off", line)
+        self.assertEqual(calls, [(True, 2), (False, 3)])
