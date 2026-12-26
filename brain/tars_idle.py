@@ -49,7 +49,7 @@ CLAUDE_TIMEOUT_S = 180
 # A look if he wants one, plus his own memory. Saying or showing is done by this program, once.
 ALLOWED = ("mcp__tars__look,mcp__tars__watch,mcp__tars__sensors,mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose")
+           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,mcp__tars__shared_picture,mcp__tars__group_message")
 DENIED = ("Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,WebSearch,WebFetch,Task,"
           "mcp__tars__move,mcp__tars__stop,mcp__tars__say,mcp__tars__show,mcp__tars__listen,"
           "mcp__tars__personality,mcp__tars__list_moves,mcp__tars__shut_down")
@@ -427,7 +427,9 @@ class Idle:
         if other:
             options = options.replace("- or do nothing at all.",
                                       f"- talk to {other} in the group chat you share (start a conversation, pass on\n"
-                                      f"  something you noticed, ask him something; G can read it, and {other} may answer),\n"
+                                      f"  something you noticed, ask him something; G can read it, and {other} may answer;\n"
+                                      f"  to show him what your camera sees or your sensor readings, call group_message\n"
+                                      f"  yourself with picture=true or sensors_too=true, then choose nothing),\n"
                                       "- or do nothing at all.")
             choices = choices.replace(" or nothing", ", chat or nothing")
         senses = ("Use your senses first, every time: look() through your camera before you choose "
