@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.69.1 (2026-12-26)
+
+- CASE's chassis: the middle chassis connector's screw holes (E in the upper, and the pair in
+  the lower) now stay in the centre too, so the stock connector fits. Both parts checked at
+  3,000 points against the originals.
+
 ## 0.69.0 (2026-12-26)
 
 - CASE's widened chassis, redone Gabe's way: only the upper chassis's centre plate (4 screw
