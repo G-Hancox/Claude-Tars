@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.69.2 (2026-12-26)
+
+- CASE's lower chassis redone Gabe's way: the pocket, the opening, the boss, the blind hole,
+  the connector holes and the 4 corner screw holes all stay where they are; only the side
+  walls move out 17 mm. Checked at 3,000 points against the original.
+
 ## 0.69.1 (2026-12-26)
 
 - CASE's chassis: the middle chassis connector's screw holes (E in the upper, and the pair in
