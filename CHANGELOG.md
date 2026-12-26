@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.70.2 (2026-12-26)
+
+- TARS and CASE take turns out loud: each leaves a note on the PC saying how long his line will
+  take. A thinking line ("Stand by.") is dropped if the other is mid-sentence, and anything
+  else waits until he's done (up to 25 s).
+
 ## 0.70.1 (2026-12-26)
 
 - Chat window: the MIND line shows which mind will answer right from the start, instead of a

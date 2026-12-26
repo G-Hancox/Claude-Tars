@@ -1311,6 +1311,8 @@ def main(argv=None):
     voice.restore_conversation()     # a conversation the brain was in when it last stopped
     import tars_pc_voice
     tars_pc_voice.install()          # body off: he talks through the PC's speakers instead
+    import tars_client as _tc
+    _tc.TURNS = True                 # take turns out loud with the other robot (tars_turns)
     import tars_health
     voice.health = tars_health.Watch(voice, Tars(tars.url, tars.token, idle=True))
     import tars_chat_app
