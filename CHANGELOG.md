@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.69.0 (2026-12-26)
+
+- CASE's widened chassis, redone Gabe's way: only the upper chassis's centre plate (4 screw
+  bosses) stays in the centre; both chassis are cut in half and every other mount moves out
+  17 mm with its wall, so the leg geometry is unchanged. Checked at 4,000 points against the
+  original.
+
 ## 0.68.9 (2026-12-26)
 
 - CASE's widened chassis, fixed: the first cut went through the upper chassis's centre servo
