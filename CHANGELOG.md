@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.69.5 (2026-12-26)
+
+- His hello when he's switched on now carries the day itself, so the local mind stops guessing
+  it from old diary lines ("since it's Thursday" on a Saturday).
+
 ## 0.69.4 (2026-12-26)
 
 - Housemates: idle moments now know whether G is at his computer (when the keyboard or mouse

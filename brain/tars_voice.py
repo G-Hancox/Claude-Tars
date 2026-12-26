@@ -918,7 +918,11 @@ class Voice:
 
     def greet(self):
         """He speaks first when the program starts, like Start TARS.bat does."""
-        prompt = GREETING
+        import datetime as dt
+        today = dt.datetime.now()
+        # the local mind sometimes guessed the day ("since it's Thursday" on a Saturday): spell it out
+        prompt = (GREETING + f" (Today is {today:%A}, {today:%B} {today.day}. Don't guess the day "
+                  "from your notes or diary: those are from other days.)")
         watch = getattr(self, "health", None)
         if watch is not None:                      # check himself over as he wakes up
             try:
