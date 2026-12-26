@@ -49,6 +49,19 @@ def reach(steps, scale):
     return out
 
 
+WALKING = ("step_forward", "step_backward", "walk_forward")
+
+
+def rock(steps, scale):
+    """A walking move with its height changes scaled: every height goes scale times as far
+    from standing (50), both the push down and the pull up, kept within 1-100 (the calibrated
+    ends). That push is what tips him forward (or back) onto the swinging legs."""
+    if not scale or abs(scale - 1.0) < 1e-6:
+        return steps
+    f = lambda p: p if p is None else max(1.0, min(100.0, 50 + (p - 50) * scale))  # noqa: E731
+    return [st if st[0] == "pause" else (f(st[0]), f(st[1]), st[2], st[3], st[4]) for st in steps]
+
+
 class Legs:
     def __init__(self, pwm, cfg, sleep=time.sleep):
         self._pwm = pwm
@@ -199,8 +212,11 @@ class Legs:
     # ---- worker -------------------------------------------------------------
 
     def _run(self, name, times):
-        steps = reach(MOVES[name]["steps"], getattr(self._cfg, "step_reach", 1.0)) \
-            if name in FORWARD else MOVES[name]["steps"]
+        steps = MOVES[name]["steps"]
+        if name in FORWARD:
+            steps = reach(steps, getattr(self._cfg, "step_reach", 1.0))
+        if name in WALKING:
+            steps = rock(steps, getattr(self._cfg, "step_height", 1.0))
         try:
             for _ in range(times):
                 for step in steps:

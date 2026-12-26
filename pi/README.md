@@ -244,6 +244,9 @@ floor. If "turn left" turns right, set `"swap_turns": true`. If moves look too f
 slow, change `move_time_scale` (bigger is slower). If his steps don't lean far enough forward, raise `step_reach`
 (1 is TARS-AI's, 1.5 swings the legs half again as far out front; 0.5-2.0), or use the Forward
 reach slider in Endurance → Legs. It only changes forward moves' front swing, never heights.
+If he doesn't rock forward enough to get onto his feet, raise `step_height` (the Step height
+slider): the push down and pull up on step_forward, step_backward and walk_forward, 1 as
+designed, 0.5-2.0. A short `left_down_height` / `right_down_height` calibration caps it.
 
 To try the page with no hardware: `python3 -m tars --mock`
 

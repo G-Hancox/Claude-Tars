@@ -230,6 +230,9 @@ input:focus{border-color:var(--amber)}
     <div class="lhold" style="margin-top:8px;gap:12px"><span style="flex:none">Forward reach</span>
       <input type="range" id="lreach" min="0.5" max="2" step="0.1" value="1" style="width:220px;height:auto;accent-color:var(--amber)">
       <b id="lreachv" style="min-width:40px">1×</b><small id="lreacht">how far the legs swing out front on a step forward (more = more lean)</small></div>
+    <div class="lhold" style="margin-top:8px;gap:12px"><span style="flex:none">Step height</span>
+      <input type="range" id="lrock" min="0.5" max="2" step="0.1" value="1" style="width:220px;height:auto;accent-color:var(--amber)">
+      <b id="lrockv" style="min-width:40px">1×</b><small id="lrockt">how far the legs push down and pull up on steps (the rock that tips him forward)</small></div>
     <div class="btns" style="grid-template-columns:auto repeat(4,1fr);margin-top:10px;align-items:center">
       <span style="font-size:10px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase">Test after saving</span>
       <button data-ltest="stand">Stand</button><button data-ltest="step_forward">One step forward</button><button data-ltest="step_backward">One step back</button><button id="lstop" class="warn">Stop</button></div>
@@ -423,10 +426,12 @@ function moveTo(j,v){const d=LG&&LG.joints&&LG.joints[j];if(!d)return;v=Math.max
   if(lnow[j]){lnow[j].sl.value=v;lnow[j].num.value=v}
   clearTimeout(lsendT[j]);lsendT[j]=setTimeout(()=>legs("legs_hold",{joint:j,value:v}),120)}
 function showReach(v){$("lreachv").textContent=(+v).toFixed(1)+"×";$("lreacht").textContent=(+v==1?"as designed":(+v>1?"swings further out front: more lean":"shorter swing"))+(v>1.5?" · stand close the first time":"")}
+function showRock(v){$("lrockv").textContent=(+v).toFixed(1)+"×";$("lrockt").textContent=(+v==1?"as designed":(+v>1?"bigger push down and pull up: more rock":"smaller rock"))+(v>1.4?" · stand close: a big rock can tip him":"")}
 function showSpeed(v){$("lspeedv").textContent=(+v).toFixed(1)+"×";$("lspeedt").textContent="one step forward ≈ "+(2.76/v).toFixed(1)+" s"+(v>2?" · fast: watch for slipping and wobble":"")}
 function drawLegs(){const J=(LG&&LG.joints)||{},N=(LG&&LG.names)||{};lstat();$("lhold").checked=!!(LG&&LG.hold_after_move);
   if(LG&&LG.move_time_scale){const v=Math.round(10/LG.move_time_scale)/10;$("lspeed").value=v;showSpeed(v)}
   if(LG&&LG.step_reach){$("lreach").value=LG.step_reach;showReach(LG.step_reach)}
+  if(LG&&LG.step_height){$("lrock").value=LG.step_height;showRock(LG.step_height)}
   const t=$("ltable");t.innerHTML="";
   ["Servo","Move it (0–600)",...LCOLS.map(c=>c[0])].forEach(h=>t.append(el("div","h",h)));
   LROWS.forEach(([j,lab,kind])=>{const d=J[j],nm=N[j]||[];
@@ -461,6 +466,8 @@ $("lspeed").oninput=()=>showSpeed($("lspeed").value);
 $("lspeed").onchange=()=>legs("legs_save",{save:{},speed:+$("lspeed").value});
 $("lreach").oninput=()=>showReach($("lreach").value);
 $("lreach").onchange=()=>legs("legs_save",{save:{},reach:+$("lreach").value});
+$("lrock").oninput=()=>showRock($("lrock").value);
+$("lrock").onchange=()=>legs("legs_save",{save:{},height:+$("lrock").value});
 $("lsave").onclick=async()=>{if(!Object.keys(lpending).length){toast("Nothing changed yet: type a number in a box, or move a servo and press ◀ here",true);return}
   if(!(await ask("Save these to his Pi?\n\n"+Object.entries(lpending).map(([k,v])=>k+" = "+v).join("\n")+"\n\nHis walking uses them straight away.")))return;
   await legs("legs_save",{save:lpending});lpending={};drawLegs()};

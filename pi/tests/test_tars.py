@@ -1933,3 +1933,16 @@ class StepReachTests(unittest.TestCase):
         self.assertEqual(config_mod.save_legs(path, {"step_reach": 1.4})["step_reach"], 1.4)
         with self.assertRaises(ValueError):
             config_mod.save_legs(path, {"step_reach": 3})
+
+
+class StepHeightTests(unittest.TestCase):
+    def test_height_scales_the_push_and_pull_both_ways(self):
+        from tars.legs import rock
+        from tars.moves import MOVES
+        steps = MOVES["step_forward"]["steps"]
+        self.assertIs(rock(steps, 1.0), steps)
+        big = rock(steps, 1.5)
+        self.assertEqual(big[2][:2], (80.0, 80.0))     # push down 70 -> 80
+        self.assertEqual(big[3][:2], (20.0, 20.0))     # pull up 30 -> 20
+        self.assertEqual([s[2:] for s in big], [s[2:] for s in steps])   # swings untouched
+        self.assertEqual(rock([(95, 5, 50, 50, 0.9)], 2.0), [(100.0, 1.0, 50, 50, 0.9)])

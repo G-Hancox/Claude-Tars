@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.74.0 (2026-12-26)
+
+- Step height: a setting (`step_height`, and a slider in Endurance → Legs) for how far the
+  legs push down and pull up on step_forward, step_backward and walk_forward: the rock that
+  tips him onto his swinging legs. 1 is TARS-AI's; kept within the calibrated ends.
+
 ## 0.73.0 (2026-12-26)
 
 - Forward reach: a new setting (`step_reach`, and a slider in Endurance → Legs) for how far the

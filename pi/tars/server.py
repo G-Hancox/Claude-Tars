@@ -371,7 +371,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             all four at the assembly position; {"save": {"forward_left_leg": 210, ...}} writes
             the values into tars.json and uses them now."""
             data = self._json()
-            if data.get("save") or "hold_after_move" in data or "speed" in data or "reach" in data:
+            if data.get("save") or "hold_after_move" in data or "speed" in data or "reach" in data or "height" in data:
                 from . import config as config_mod
                 values = dict(data.get("save") or {})
                 if "hold_after_move" in data:
@@ -380,6 +380,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                     values["move_time_scale"] = round(1.0 / max(0.5, min(3.3, float(data["speed"]))), 3)
                 if "reach" in data:                    # forward moves' swing out front
                     values["step_reach"] = round(max(0.5, min(2.0, float(data["reach"]))), 2)
+                if "height" in data:                   # walking moves' push down and pull up
+                    values["step_height"] = round(max(0.5, min(2.0, float(data["height"]))), 2)
                 saved = config_mod.save_legs(getattr(cfg, "path", None), values)
                 legs.set_calibration(saved)
                 return self._send(200, self._cal(saved=saved))
@@ -399,7 +401,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             return {"joints": legs.calibration(), "released": legs.status()["released"],
                     "names": CAL_NAMES, "hold_after_move": not getattr(cfg, "release_after_move", True),
                     "move_time_scale": getattr(cfg, "move_time_scale", 1.0),
-                    "step_reach": getattr(cfg, "step_reach", 1.0), "can_save": bool(getattr(cfg, "path", None)), **extra}
+                    "step_reach": getattr(cfg, "step_reach", 1.0),
+                    "step_height": getattr(cfg, "step_height", 1.0), "can_save": bool(getattr(cfg, "path", None)), **extra}
 
         def _release(self):
             legs.release()
