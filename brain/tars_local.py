@@ -161,8 +161,12 @@ def short_name(model):
 
 
 def now_showing():
-    return {"who": NOW["who"], "model": short_name(NOW["model"]), "busy": NOW["busy"],
-            "gaming": bool(settings().get("gaming"))}
+    st = settings()
+    who, model = NOW["who"], NOW["model"]
+    if who is None:              # nobody's answered since he started: say who will, first
+        who, model = ("local", st["model"]) if st["on"] else ("claude", None)
+    return {"who": who, "model": short_name(model), "busy": NOW["busy"],
+            "gaming": bool(st.get("gaming"))}
 
 
 class Local:

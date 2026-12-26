@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.70.1 (2026-12-26)
+
+- Chat window: the MIND line shows which mind will answer right from the start, instead of a
+  dash until the first reply after a restart.
+
 ## 0.70.0 (2026-12-26)
 
 - Every Wi-Fi drop on the body is now logged with what things looked like: signal strength,
