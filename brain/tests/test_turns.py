@@ -77,3 +77,21 @@ class ConsoleTests(unittest.TestCase):
             tars_robot._safe_console()
             print("You:    \u3053\u3093\u306b\u3061\u306f", flush=True)
         self.assertIn(b"You:    ?????", raw.getvalue())
+
+
+class MovesGoToClaudeTests(unittest.TestCase):
+    def test_moves_and_their_go_aheads_go_to_claude(self):
+        import tars_local
+        for said in ("Okay, will you take a right turn now?", "ok one right turn please", "take a left turn"):
+            self.assertTrue(tars_local.needs_claude(said), said)
+        self.assertFalse(tars_local.needs_claude("turn the volume down"))
+        for said in ("You're clear, go ahead", "ok do it", "yes please", "go for it bud"):
+            self.assertTrue(tars_local.go_ahead(said), said)
+        self.assertFalse(tars_local.go_ahead("ok what's the weather like"))
+
+    def test_saying_he_moved_without_moving_is_a_claim(self):
+        import tars_local
+        for reply in ("Executing a right turn now.", "I am rotating to the right now.",
+                      "I am initiating the forward step now."):
+            self.assertTrue(tars_local.claims_action(reply), reply)
+        self.assertFalse(tars_local.claims_action("[beat] Initiating sequence."))

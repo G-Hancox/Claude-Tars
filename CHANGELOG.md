@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.71.3 (2026-12-26)
+
+- Moves reach Claude, who's the only one who can move him: "right turn" / "left turn" now count
+  (only "turn right" did), and a go-ahead within 3 minutes of a move request ("go ahead",
+  "ok do it", "you're clear") goes to Claude too, instead of to his local mind, which can't move
+  and was just saying "Executing a right turn now."
+- If his local mind says he's turning, stepping or walking anyway, Claude takes the reply over.
+
 ## 0.71.2 (2026-12-26)
 
 - Fixed a crash: when speech-to-text misheard G as another language (Japanese characters), the

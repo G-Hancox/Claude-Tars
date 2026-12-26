@@ -38,7 +38,8 @@ NUDGE = ("Your last reply said you did, changed, checked or saw something, but y
 NEEDS_CLAUDE = re.compile(
     r"\b(search|look (it )?up|google|news|headlines?|weather|forecast|temperature outside|"
     r"price|cost|stock|scores?|latest news|current events|today'?s (news|game|date)|tonight'?s|"
-    r"move|walk|step|turn (left|right|around)|come here|go (forward|back)|drive|dance|bow|"
+    r"move|walk|step|turn (left|right|around)|(left|right|u) ?-?turns?|turn (to the )?(left|right)|rotate|spin|"
+    r"come here|go (forward|back)|forwards?|backwards?|back up|drive|dance|bow|"
     r"record|"
     r"shut ?down|power off)\b", re.I)
 
@@ -94,6 +95,10 @@ CLAIMS = re.compile(
     # "I see." / "I see, ..." is just talk; "I see a spool of solder" is a claim
     r"i (can )?see\b(?!\s*[.,!?;:])|i'?m (looking|watching|observing|monitoring|scanning)|i am (looking|watching|observing|monitoring|scanning)|"
     r"in front of me|the room|(my )?camera (shows|sees|is showing|picks up)|noted\b|"
+    # moving is Claude's: "Executing a right turn now." without a move is the worst kind of claim
+    r"((executing|initiating|starting|doing) (a |an |the |that |my )?(\w+ )?(turn|step|move|walk|rotation)|"
+    r"rotating|turning (left|right|around|to)|stepping|walking (forward|back|now)|moving (forward|back|now))|"
+    r"i'?(ll| will| am going to|'m going to) (now )?(turn (left|right|around|to)|step|walk|move|rotate)|"
     r"i (cannot|can'?t|am unable|'m unable|don'?t have the ability) (to )?(record|see|look|move|walk|"
     r"capture|take|hear|search|change|set|play|show|remember))", re.I)
 
@@ -121,6 +126,17 @@ def settings(ignore_gaming=False):
             pass
     return {"on": on and not gaming and not training, "gaming": gaming, "training": training,
             "model": (s.get("local_model") or "").strip() or DEFAULT_MODEL}
+
+
+# "Go ahead", "ok do it", "you're clear": a go-ahead for a move Claude was asked about just now
+GO_AHEAD = re.compile(r"^\W*(ok(ay)?|yes|yeah|yep|sure|go( ahead| for it)?|do it|you'?re (good|clear)|"
+                      r"all clear|it'?s (clear|fine|safe)|clear|one more|again|"
+                      r"[\s,.!]|please|now|then|bud|buddy|tars|case|ahead|for it)+\W*$", re.I)
+MOVE_FOLLOW_S = 180
+
+
+def go_ahead(text):
+    return bool(GO_AHEAD.match(text or ""))
 
 
 def needs_claude(text):
