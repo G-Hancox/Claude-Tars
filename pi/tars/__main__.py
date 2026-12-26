@@ -281,7 +281,8 @@ def main():
           f"speaker {on(speaker)} · mic {on(mic)} · screen {on(display)} · "
           f"wake word {on(listener)}{' (mock: type on the phone page instead)' if mock and heard else ''}\n"
           f"  persona: {persona.mode}"
-          + (f"\n  voice: {speaker.status()['voice']}" if speaker else ""), flush=True)
+          + (f"\n  voice: {speaker.status()['voice']} ({speaker.status().get('voice_kind', 'community')})"
+             if speaker else ""), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

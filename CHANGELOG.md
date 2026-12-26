@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.71.4 (2026-12-26)
+
+- The Pi's startup line says which voice he's on: "voice: piper (trained)" or "(community)".
+
 ## 0.71.3 (2026-12-26)
 
 - Moves reach Claude, who's the only one who can move him: "right turn" / "left turn" now count
