@@ -183,6 +183,15 @@ def confirm(question, title="TARS"):
     return ctypes.windll.user32.MessageBoxW(0, question, title, 0x04 | 0x20 | 0x40000) == 6
 
 
+def _mind_line():
+    try:
+        import tars_mind
+        st = tars_mind.status()
+        return f"{st['usable']} of {st['needed']}" + (" (ready)" if st["ready"] else "")
+    except Exception:  # noqa: BLE001
+        return "?"
+
+
 class TrayState:
     """What the tray knows about TARS, refreshed in the background, and its actions."""
 
@@ -543,6 +552,30 @@ class TrayState:
             return
         tars_chat_app.open_window(port=port)
 
+    def mind_train(self, robot="tars"):
+        """Gather his examples into a training set, then train his own mind in WSL overnight."""
+        import tars_mind
+        n = len(tars_mind.usable_items())
+        if n < 30:
+            self.message = f"only {n} usable examples so far: not enough to learn from yet"
+            return
+        tars_mind.export()
+        self.voice_job("mind_train/train.sh", robot)
+
+    def mind_judge(self):
+        import threading
+        import tars_mind
+
+        def go():
+            self.message = tars_mind.judge()
+        threading.Thread(target=go, daemon=True).start()
+        self.message = "judging his own mind against the stock one (a few minutes)"
+
+    def mind_stock(self):
+        import tars_mind
+        tars_mind.use_stock()
+        self.message = "back on the stock mind"
+
     def sight_page(self):
         """The Sight page: name his pictures, then train his own network on them."""
         import tars_chat_app
@@ -592,7 +625,7 @@ class TrayState:
                 tell("WSL has no Ubuntu yet: in PowerShell (as admin) run  wsl --install -d Ubuntu  , "
                      "then open Ubuntu once to set a username and password.")
                 return
-            win = os.path.join(HERE, "voice_train", script)
+            win = os.path.join(HERE, *(script.split("/") if "/" in script else ("voice_train", script)))
             lin = subprocess.run(["wsl.exe", "-d", distro, "-e", "wslpath", "-a", win.replace("\\", "/")],
                                  capture_output=True, text=True, timeout=30, creationflags=hidden).stdout.strip()
         except Exception as e:  # noqa: BLE001
@@ -602,7 +635,9 @@ class TrayState:
             tell(f"Couldn't find the voice training scripts from WSL ({distro}). Looked for: {win}")
             return
         title = {"setup.sh": "Voice training setup", "train.sh": "Voice training",
-                 "export.sh": "Making the voice", "wake.sh": "Wake word training"}[script]
+                 "export.sh": "Making the voice", "wake.sh": "Wake word training",
+                 "mind_train/setup.sh": "Mind training setup",
+                 "mind_train/train.sh": "Training his own mind"}[script]
         # A .bat in the robot's folder runs it in a window that stays open afterwards (cmd /k),
         # so G sees how it went. No nested quoting for cmd, start and wsl to garble.
         import tars_robot
@@ -730,6 +765,13 @@ def run_tray(pystray, state, brain):
                  enabled=lambda item: state.robot_on("case")),
             Menu.SEPARATOR,
             Item("Sight (teach him what he sees)...", act(lambda: state.sight_page())),
+            Item("His own mind", Menu(
+                Item(lambda item: "Examples: " + _mind_line(), None, enabled=False),
+                Item("Train my own mind (overnight)...", act(lambda: state.mind_train("tars"))),
+                Item("Judge it now", act(lambda: state.mind_judge())),
+                Item("Back to the stock mind", act(lambda: state.mind_stock())),
+                Menu.SEPARATOR,
+                Item("Set up mind training (one time)...", act(lambda: state.voice_job("mind_train/setup.sh"))))),
             Item("Voice training", Menu(
                 Item("CASE's clips (drop, review, export)...", act(lambda: state.voice_training("case"))),
                 Item("TARS's clips (to retrain him)...", act(lambda: state.voice_training("tars"))),

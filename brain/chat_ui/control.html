@@ -172,6 +172,10 @@ input:focus{border-color:var(--amber)}
       <button data-a="voice_to_body" data-vr id="vtobody" data-ask="Put the trained voice on his body?\n\nIt's sent to the Pi (about a minute) and he restarts with it. His current voice stays there, so you can switch back any time.">Use trained on body</button>
       <button data-a="voice_community" data-vr id="vback" class="warn">Back to current</button></span></div>
     <div id="vjob" class="cap job" hidden></div>
+    <div id="mind" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+      <div class="row" style="border:0;padding:0 0 8px"><span>His own mind<small id="mindline">—</small></span>
+        <span class="person"><button data-a="mind_setup" data-ask="Set up mind training in WSL?\n\nOne time, a few GB of downloads. It asks for your WSL password once.">Set up (one time)</button><button data-a="mind_train" id="mtrain" data-ask="Train his own mind tonight?\n\nIt runs in its own window on the graphics card for a few hours (games will stutter). When it's done he judges it against his stock mind and only switches if it does better.">Train my own mind</button><button data-a="mind_judge">Judge it now</button><button data-a="mind_stock" class="warn">Back to stock mind</button></span></div>
+      <div class="bar"><b id="mbar"></b></div></div>
     <div id="tuner" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
       <div class="row" style="border:0;padding:0 0 8px"><span>Tune his trained voice<small>Move a slider, press Play, keep what sounds right</small></span>
         <span class="person"><button id="tload">Load</button><button id="tplay">Play</button><button id="tsave">Save</button></span></div>
@@ -368,6 +372,12 @@ function draw(){
   if(J){$("vjob").className="cap job "+J.stage;$("vjob").innerHTML="";
     const icon=el("span","ji");if(J.stage==="playing")for(let i=0;i<4;i++)icon.append(el("i"));
     $("vjob").append(icon,el("span",null,J.text))}
+  const M=S.mind||{};
+  if(M.needed){
+    $("mbar").style.width=Math.min(100,100*M.usable/M.needed)+"%";
+    $("mindline").textContent=`${M.usable} of ${M.needed} examples`+(M.ready?" · ready to train":" · he'll tell you when he has enough")
+      +(M.judged?` · last judged: his ${Math.round(M.judged.new_score*100)}% vs stock ${Math.round(M.judged.old_score*100)}%`:"")
+      +(M.using?` · using ${M.using}`:"");}
   $("vstatus").textContent=V.running?"● TRAINING":V.finished?"● FINISHED":V.epoch!=null?"● STOPPED · Train carries on":"● NOT STARTED";
   $("vstatus").style.color=V.running?"var(--green)":V.finished?"var(--amber2)":"var(--dim)";
   $("vbar").style.width=V.epoch!=null&&V.epochs?Math.min(100,100*V.epoch/V.epochs)+"%":"0";

@@ -31,3 +31,10 @@ as "not it", mixes in G's own recordings (only their sound features, `wake/mine.
 a small network on the same 62x39 features the Pi's detector uses. Output: `hey_case.onnx`,
 `hey_case_meta.json` (with the threshold it picked) and `report.txt` in `.claude_case\wake\`.
 The examples are cached in `~/voice-train/wake-case-data.npz`; `--fresh` makes new ones.
+
+## His own mind (brain/mind_train)
+
+Same idea for his local mind: `mind_train/setup.sh` once (a few GB), then `train.sh tars` trains
+a LoRA for Gemma 4 12B on his saved examples (gathered by Endurance's "Train my own mind" into
+`.claude_tars/mind-training/`), makes a GGUF and runs `ollama create tars-mind`. The brain judges
+it the next night and only uses it if it beats the stock mind. Overnight on the 4070; games stutter.

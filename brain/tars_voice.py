@@ -1052,6 +1052,14 @@ class Voice:
                                f"{watch.problem_lines()}. If any of it matters, mention it briefly.)")
             except Exception:  # noqa: BLE001
                 pass
+        try:                                       # his own mind: ready to train, or how it did
+            import tars_mind
+            told = tars_mind.news()
+            if told:
+                prompt += (" (News about your own mind to tell G, in a sentence or two in your own "
+                           f"words: {told})")
+        except Exception:  # noqa: BLE001
+            pass
         with self.lock:
             reply, emotion = self.ask_claude(prompt)
             reply, tag = split_emotion(reply or "")

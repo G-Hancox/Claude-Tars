@@ -526,6 +526,15 @@ class Idle:
         if reason == "arrival":
             prompt = ("What woke you: G just came back to his computer after being away a while.\n\n"
                       + prompt)
+        if not test:
+            try:                               # his own mind is ready to train, or has been judged
+                import tars_mind
+                told = tars_mind.news()
+                if told:
+                    prompt = ("Something to tell G this time (say it, in a sentence or two in your own "
+                              f"words; don't choose nothing): news about your own mind: {told}\n\n" + prompt)
+            except Exception:  # noqa: BLE001
+                pass
         reply, problem, used = None, "not tried", []
         local = self.local_mind()
         if local is not None:

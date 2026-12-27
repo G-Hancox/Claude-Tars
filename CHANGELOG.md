@@ -21,6 +21,20 @@ window and his self-check.
 
 
 
+## 0.84.0 (2026-12-27)
+
+- His own mind, step 2 of his neural networks. Claude's answers to what his local mind couldn't
+  handle (already saved, text only) become a training set; Endurance's Voice training page has a
+  new "His own mind" row: Set up (one time), Train my own mind, Judge it now, Back to stock mind,
+  with a bar of usable examples out of the 300 needed. Also in the tray under "His own mind".
+- Training runs in WSL on the graphics card overnight (brain/mind_train): Unsloth QLoRA on Gemma 4
+  12B in 4-bit (fits the 12 GB card), turned into a GGUF and added to Ollama as "tars-mind".
+- The next night he judges it against the stock mind on held-back questions it never trained on
+  (answering itself instead of handing over, not making things up, sounding like Claude-as-TARS)
+  and only switches if it does better. Back to stock is one button.
+- He tells G himself, once, when he has enough examples, and again with how the judging went: at
+  his next hello or idle moment.
+
 ## 0.83.1 (2026-12-27)
 
 - Endurance has a "Sight ↗" link in its side menu (above "Open chat"), opening the Sight page.

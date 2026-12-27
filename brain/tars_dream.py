@@ -135,6 +135,13 @@ class Dreamer:
                 tars_lessons.review(self.ask, self.now(), log=self.log)
             except Exception as e:  # noqa: BLE001 - a failed review mustn't stop the brain
                 self.log(f"Lessons: review failed ({e!r})")
+            try:                              # a newly trained mind of his own: judge it tonight
+                import tars_gaming
+                import tars_mind
+                if not tars_gaming.is_on():
+                    tars_mind.judge_if_new(log=self.log)
+            except Exception as e:  # noqa: BLE001
+                self.log(f"Mind: judging failed ({e!r})")
         return result
 
     def archive(self):

@@ -156,6 +156,7 @@ def snapshot(state):
         "update_ready": isinstance(getattr(state, "update_ready", None), str),
         "job": (lambda j: j if isinstance(j, dict) else None)(getattr(state, "job", None)),   # a job's progress
         "training": {k: training(k) for k in tars_robot.ROBOTS},
+        "mind": _safe(lambda: __import__("tars_mind").status(), {}),
         "builder": (lambda d: d.snapshot() if callable(getattr(d, "snapshot", None)) else None)(
             getattr(state, "builder", None)),
     }
@@ -307,6 +308,14 @@ def do(state, body):
         state.chat_with(robot)
     elif a == "voice_page":
         state.voice_training(robot)
+    elif a == "mind_setup":
+        state.voice_job("mind_train/setup.sh")
+    elif a == "mind_train":
+        state.mind_train(robot)
+    elif a == "mind_judge":
+        state.mind_judge()
+    elif a == "mind_stock":
+        state.mind_stock()
     elif a == "voice_setup":
         state.voice_job("setup.sh")
     elif a == "voice_train":
