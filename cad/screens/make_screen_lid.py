@@ -57,6 +57,30 @@ GROOVE_W, GROOVE_D = 0.4, 0.32
 HOLE_IN = (2.5, 3.0)          # board corner holes: from the ends, from the long edges
 DIMPLE = (1.8, 0.8)           # drill guide: diameter, depth
 
+# Gabe's fit, Dec 27 (with the screens in hand): the screens go in flipped 180 deg so their
+# wires come in at the bottom, which puts the panel's dead strip (the flex end) at the top.
+FLIPPED = True
+# The face covers what isn't picture: a thin lip in front of the glass, the window inset from
+# the glass edge by this much (the white rim and the dead strip at the flex end).
+LIP = 0.6                     # 3 layers in front of the glass; the boards sit this much further back
+VIEW_IN_FLEX = 8.0            # the flex end (top, flipped)
+VIEW_IN_END = 2.0             # the other end (bottom)
+VIEW_IN_SIDE = 2.0            # each long side
+# No screws through the face (too thin): each board's inner long edge slides under a lip on a
+# rail down the middle, and its outer edge is held by a printed strap screwed into posts at
+# both ends (make with --straps; M2.5 screws, 5 to 6 mm long).
+RAIL_OVER = 1.5               # how far the rail's lip reaches over each board
+RAIL_LIP_T = 1.2
+PCB_T = 1.6
+STRAP_T = 2.0
+STRAP_W = (5.9, 13.0)         # strap across the outer edge: from y, to y (board A; mirrored for B).
+                              # Stops 0.15 short of the board edge: a tab on the lid wall stands beside board B
+STRAP_X = (27.0, 114.0)
+EAR_X = (30.5, 110.6)         # screw centres beyond the board ends
+EAR_Y = 9.0
+PILOT_D, CLEAR_D = 2.1, 2.9   # M2.5: pilot in the lid posts (self-tapping), clearance in the strap
+FACE_SKIN = 1.2               # solid face left below every screw hole
+
 SENSORS = True                # build the sensor cradles in (False: screens only)
 WIN_X = 119.8                 # height of the two sensor boards on the lid; their windows sit 1.8 mm
                               # lower, in front of the chips (between the glass top, ~102, and 129.5)
@@ -81,7 +105,8 @@ def layout(length):
     """Where the glass, boards and holes go."""
     g_top = length - TOP
     g_bot = g_top - GLASS[0]
-    b_top = g_top + GLASS_FROM_TOP
+    # flipped, the pin end (4.5 mm to the panel) is at the top
+    b_top = g_top + (4.5 if FLIPPED else GLASS_FROM_TOP)
     b_bot = b_top - BOARD[0]
     boards = []
     for side in (-1, 1):
@@ -97,14 +122,20 @@ def build():
     lid = s.to_manifold(m)
     # fill the 5" window and its bezel recess back to a solid plate
     lid = lid + s.box((37, 22, 0), (150.5, 102.5, 5.0))
-    # pocket for the two boards from behind: plate left GLASS_T thick in front of them
+    ledge = GLASS_T + LIP                 # where the boards rest
+    # pocket for the two boards from behind
     span = (boards[0] - BOARD[1] / 2 - FIT, boards[1] + BOARD[1] / 2 + FIT)
-    lid = lid - s.box((b_bot - FIT, span[0], GLASS_T), (b_top + FIT, span[1], 40))
-    # an opening for each glass; the plate between them stays, printed or painted black
+    lid = lid - s.box((b_bot - FIT, span[0], ledge), (b_top + FIT, span[1], 40))
+    # a pocket for each glass behind the thin lip, and a smaller window through the lip over
+    # just the picture; the plate between them stays, printed or painted black
     g_spans = [(yc - GLASS[1] / 2 - FIT, yc + GLASS[1] / 2 + FIT) for yc in boards]
-    opening = None
-    for g0, g1 in g_spans:
-        o = s.box((g_bot - FIT, g0, -1), (g_top + FIT, g1, GLASS_T + 0.5))
+    top_in, bot_in = (VIEW_IN_FLEX, VIEW_IN_END) if FLIPPED else (VIEW_IN_END, VIEW_IN_FLEX)
+    opening, views = None, []
+    for yc, (g0, g1) in zip(boards, g_spans):
+        o = s.box((g_bot - FIT, g0, LIP), (g_top + FIT, g1, ledge + 0.5))
+        v0, v1 = (g_bot + bot_in, yc - GLASS[1] / 2 + VIEW_IN_SIDE), (g_top - top_in, yc + GLASS[1] / 2 - VIEW_IN_SIDE)
+        views.append((v0, v1))
+        o = o + s.box((v0[0], v0[1], -1), (v1[0], v1[1], LIP + 0.01))
         opening = o if opening is None else opening + o
     g_span = (g_spans[0][0], g_spans[1][1])
     # panel lines carried through the filled area, stopping at the opening
@@ -115,19 +146,46 @@ def build():
     for x in GROOVES_X:
         grooves = grooves + s.box((x - GROOVE_W / 2, 22, -1), (x + GROOVE_W / 2, 102.5, GROOVE_D))
     lid = lid - opening - grooves
-    # drill guides behind each board's corner holes (drill 2.0 mm through the board holes)
-    for yc in boards:
-        for x in (b_top - HOLE_IN[0], b_bot + HOLE_IN[0]):
-            for y in (yc - BOARD[1] / 2 + HOLE_IN[1], yc + BOARD[1] / 2 - HOLE_IN[1]):
-                d = trimesh.creation.cylinder(radius=DIMPLE[0] / 2, height=DIMPLE[1] * 2, sections=24)
-                d.apply_translation([x, y, GLASS_T])
-                lid = lid - s.to_manifold(d)
+    lid = add_holders(lid, ledge, b_bot, b_top, boards)
     if SENSORS:
         lid = add_sensors(lid)
     mesh = lid.to_mesh()
     return trimesh.Trimesh(mesh.vert_properties[:, :3], mesh.tri_verts), dict(
         L=L, g_top=g_top, g_bot=g_bot, b_top=b_top, b_bot=b_bot, boards=boards,
-        opening=(g_bot - FIT, g_span[0], g_top + FIT, g_span[1]))
+        opening=(g_bot - FIT, g_span[0], g_top + FIT, g_span[1]), views=views, ledge=ledge)
+
+
+def _cyl(d, z0, z1, x, y):
+    c = trimesh.creation.cylinder(radius=d / 2, height=z1 - z0, sections=32)
+    c.apply_translation([x, y, (z0 + z1) / 2])
+    return s.to_manifold(c)
+
+
+def add_holders(lid, ledge, b_bot, b_top, boards):
+    """No screws through the face. A rail down the middle between the boards, with a lip that
+    each board's inner long edge slides under; posts at both ends of each outer edge for the
+    strap that holds the other edge down."""
+    back = ledge + PCB_T                  # the boards' backs
+    y_in = (boards[0] + BOARD[1] / 2, boards[1] - BOARD[1] / 2)   # the two inner edges
+    x0, x1 = b_bot + 1.5, b_top - 1.5
+    lid = lid + s.box((x0, y_in[0] + 0.4, ledge - 0.01), (x1, y_in[1] - 0.4, back + 0.25))
+    lid = lid + s.box((x0, y_in[0] - RAIL_OVER, back + 0.25), (x1, y_in[1] + RAIL_OVER, back + 0.25 + RAIL_LIP_T))
+    for y in (EAR_Y, LID_W - EAR_Y):
+        for x in EAR_X:
+            lid = lid + _cyl(7.0, 4.0, back, x, y)
+            lid = lid - _cyl(PILOT_D, FACE_SKIN, back + 1, x, y)
+    return lid
+
+
+def strap():
+    """The strap over a board's outer edge (print two, flat). It sits on the board's back and on
+    the two posts, screwed into them with M2.5 x 5-6."""
+    w0, w1 = STRAP_W
+    st = s.box((STRAP_X[0], w0, 0), (STRAP_X[1], w1, STRAP_T))
+    for x in EAR_X:
+        st = st - _cyl(CLEAR_D, -1, STRAP_T + 1, x, EAR_Y)
+    m = st.to_mesh()
+    return trimesh.Trimesh(m.vert_properties[:, :3], m.tri_verts)
 
 
 def add_sensors(lid):
@@ -168,5 +226,10 @@ def add_sensors(lid):
 if __name__ == "__main__":
     tm, info = build()
     tm.export(OUT)
+    st = strap()
+    st.export(os.path.join(HERE, "screen_strap.stl"))
+    print(f"wrote screen_strap.stl: {st.extents.round(1)} mm, watertight={st.is_watertight}")
+    for v0, v1 in info["views"]:
+        print(f"window {v1[1]-v0[1]:.1f} x {v1[0]-v0[0]:.1f} mm")
     o = info["opening"]
     print(f"wrote {OUT}: watertight={tm.is_watertight}, opening {o[3]-o[1]:.1f} x {o[2]-o[0]:.1f} mm")

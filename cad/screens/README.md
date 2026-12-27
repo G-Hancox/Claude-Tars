@@ -34,27 +34,38 @@ Run **Recalibrate sensors** in the tray once it's all in place.
 
 ![inside and front](upper_lid_sensors.png)
 
+## Screen fit (Dec 27, with the screens in hand)
+
+![front and back](screen_mount.png)
+
+- **Screens go in flipped:** wires come in at the bottom, so the panel's dead strip (the flex
+  end) is at the top.
+- **The face covers what isn't picture:** a 0.6 mm lip in front of the glass, with the window
+  8 mm in at the top (the dead strip) and 2 mm in at the bottom and both sides (the white rim).
+  The window is 38.7 x 51.0 mm per screen. The boards sit 0.6 mm further back to make room.
+- **No screws through the face** (it's too thin). Each board's inner long edge slides under the
+  lip of the rail down the middle (1.5 mm over the board). The outer edge is held by a printed
+  strap (`screen_strap.stl`, print two, flat) screwed at both ends into posts beside the board.
+
 ## Parts
 - 2 x Waveshare 2.4inch LCD Module (240x320, ILI9341, SPI), board 70.5 x 43.3 mm
-- 8 x M2.5 x 5 screws (self-tapping, or regular M2.5 into a drilled 2.0 mm hole)
+- 2 x `screen_strap.stl` and 4 x M2.5 screws, **5 or 6 mm long** (longer ones could reach the
+  face: the post holes stop 1.2 mm short of it)
 - 2 x VL53L0X (GY-VL53L0XV2, 25 x 10.7 mm) and 1 x MPU-6050 (GY-521): measure yours, the sizes are at the top of `cad/sensors/make_sensor_lid.py`
 
 ## Print
-Face down, as it comes, like the original lid. PETG, no supports.
+Face down, as it comes, like the original lid. PETG, no supports (the rail's lip is a short
+1.5 mm overhang). Straps flat.
 
 ## Fit
 0. **Laser boards go in pins up.** The chip sits 1.8 mm below the middle of the board (toward
    the edge away from the pins), and both windows are placed for that.
-1. Before you print, measure the screen's glass thickness (glass + panel, from the glass face
-   to the board) with calipers. The lid is made for 3.75 mm, which sets how flush the glass
-   sits. If yours is different, tell Claude and the lid gets regenerated (`GLASS_T` in
-   `make_screen_lid.py`). Off by a little? A layer of tape on the board shims it.
-2. Drop each board in from behind, pins at the bottom, glass through the opening. The pocket
-   lines them up side by side.
-3. The panel's thin white rim or the gold flex at the pin end may show as a hairline at the
-   edge of the opening; a black marker hides it.
-4. Drill 2.0 mm through each board's 4 corner holes into the plate (there are small guide
-   dimples behind each hole; don't go deeper than 3 mm), then screw them in with M2.5 x 5.
+1. Each screen, wires toward the bottom of the lid: tilt the board, slide its inner long edge
+   under the middle rail's lip, then lay it flat into its pocket, glass into the window.
+2. Lay a strap over its outer edge and screw both ends into the posts (M2.5 x 5-6, snug, don't
+   crank it: it's self-tapping into PETG).
+3. If any white still shows at the edge of a window, a black marker hides it, or say so and the
+   insets change (`VIEW_IN_*` in `make_screen_lid.py`).
 
 ## Test caps (no glue)
 `make_sensor_caps.py` makes three press-fit caps that hold the sensor boards in their cradles
