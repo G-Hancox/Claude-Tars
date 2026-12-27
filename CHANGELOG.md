@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.84.3 (2026-12-27)
+
+- TARS and CASE (both minds) now know "shut down" only means their body: the Pi powers off and
+  the legs go limp, while their mind on the PC keeps running and picks back up when the body's
+  switched on. After a shutdown they remind G to wait for the Pi's green light to stop before
+  cutting power.
+
 ## 0.84.2 (2026-12-27)
 
 - The Wi-Fi report showed why his network vanished: on Dec 26 at 21:45 his network settings were
