@@ -28,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, "chat_ui")
 LINE = re.compile(r"^(\d\d:\d\d:\d\d)  (\S+?)(?: \(([^)]*)\))?: (.*)$")
 OFFLINE_CHECK_S = 10      # with his body off, look for it this often (not every 2 seconds)
+SIBLING_OFF_S = 15        # his brain has to miss knocks this long before his panel says he's off
 SIBLING_STALE_S = 30      # the other robot's panel keeps its last answer this long
 OFF_AFTER_S = 20          # only call his body "off" after this long without an answer
 OPEN_FOR_S = 10            # a page that's asked for news this recently counts as "open"
@@ -276,13 +277,20 @@ class ChatApp:
         his brain never blanks his panel: it only shows him off after SIBLING_STALE_S."""
         if not hasattr(self, "_sibs"):
             self._sibs, self._sib_busy = {}, set()
+        if not hasattr(self, "_sib_seen"):
+            self._sib_seen = {}
         out = {}
         for key in SIBLINGS:
             name = tars_robot.ROBOTS[key]["name"]
-            if not sibling_on(key):                # his brain isn't running: his panel stays,
-                self._sibs.pop(key, None)          # saying so (not enabled, or still starting)
-                out[name] = {"online": False, "off": True, "enabled": robot_enabled(key)}
+            now = time.monotonic()
+            if sibling_on(key):
+                self._sib_seen[key] = now
+            elif now - self._sib_seen.get(key, -1e9) > SIBLING_OFF_S:
+                self._sibs.pop(key, None)          # his brain really isn't running: his panel
+                out[name] = {"online": False, "off": True,      # stays, saying so (not enabled,
+                             "enabled": robot_enabled(key)}     # or still starting)
                 continue
+            # (a busy brain missing one quick knock isn't off: keep his panel as it was)
             got_at, data = self._sibs.get(key, (None, None))
             now = time.monotonic()
             if (got_at is None or now - got_at > 1.5) and key not in self._sib_busy:

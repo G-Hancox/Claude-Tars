@@ -91,10 +91,14 @@ def restart_wifi(run=subprocess.run, sleep=time.sleep):
     return None
 
 
+STARTUP_S = 60.0     # after he starts, Wi-Fi gets this long to join before a miss counts
+
+
 class NetWatch:
     def __init__(self, every_s=15.0, down_s=60.0, settle_s=90.0, max_gap_s=300.0,
                  gateway=default_gateway, reach=can_reach, restart=restart_wifi,
-                 clock=time.monotonic, log=print, describe=reading, wall=time.time, ping=ping_ms, debug_file=None):
+                 clock=time.monotonic, log=print, describe=reading, wall=time.time, ping=ping_ms, debug_file=None,
+                 startup_s=STARTUP_S):
         self.every_s, self.down_s, self.settle_s = every_s, down_s, settle_s
         self.max_gap_s = max_gap_s
         self.gap_s = down_s           # how long down before the next restart; grows while it fails
@@ -106,6 +110,8 @@ class NetWatch:
         self._load_debug()            # still on after a restart: that's what it's there to catch
         self.down_since = None
         self.quiet_until = 0.0
+        self.startup_s = startup_s
+        self.started = clock()        # just booted: Wi-Fi may still be joining, that's not a drop
         self.restarts = []            # times of restarts (clock), for the hourly limit
         self.last_restart = None      # wall-clock text of the last one
         self.error = None
@@ -126,6 +132,8 @@ class NetWatch:
             self.down_since = None
             self.gap_s = self.down_s
             return "ok"
+        if self.down_since is None and now - self.started < self.startup_s:
+            return "starting"                        # still joining after a boot: not a drop
         if self.down_since is None:
             self.down_since = now
             self.log(f"Lost the router ({self._describe(gw, up)}).")

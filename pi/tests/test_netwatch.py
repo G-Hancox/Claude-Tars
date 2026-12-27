@@ -18,7 +18,7 @@ class Clock:
 class WatchTests(unittest.TestCase):
     def setUp(self):
         self.clock, self.up, self.restarted, self.logged = Clock(), [True], [], []
-        self.w = NetWatch(down_s=60, settle_s=90, max_gap_s=300, gateway=lambda: "192.168.50.1",
+        self.w = NetWatch(startup_s=0, down_s=60, settle_s=90, max_gap_s=300, gateway=lambda: "192.168.50.1",
                           reach=lambda gw: self.up[0], restart=lambda: self.restarted.append(1),
                           clock=self.clock, log=self.logged.append, ping=lambda gw: 3.0,
                           describe=lambda gw, ping: f"signal -40 dBm · ping {ping}", wall=self.clock)
@@ -140,3 +140,18 @@ class DebugSurvivesRestartTests(unittest.TestCase):
         self.assertIn("still on after a restart (50 min left)", logged[-1])
         again.set_debug(False)
         self.assertFalse(make().debug_status()["on"])
+
+
+class StartupGraceTests(unittest.TestCase):
+    def test_no_drop_logged_while_wifi_joins_after_a_boot(self):
+        clock, logged = Clock(), []
+        w = NetWatch(gateway=lambda: None, reach=lambda gw: False, restart=lambda: None,
+                     clock=clock, wall=clock, log=logged.append, ping=lambda gw: None,
+                     describe=lambda gw, ping: "x")
+        self.assertEqual(w.step(), "starting")
+        clock.t += 30
+        self.assertEqual(w.step(), "starting")
+        self.assertEqual(logged, [])
+        clock.t += 40                                   # a minute in and still nothing: a drop
+        self.assertEqual(w.step(), "down")
+        self.assertIn("Lost the router", logged[-1])

@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.79.0 (2026-12-26)
+
+- Chat window layout: TARS's panel, then CASE's, then the chat (both robots on the left).
+- CASE's panel no longer blinks off and on: his brain has to miss quick checks for 15 s before
+  his panel says he's off (a busy brain missing one knock isn't off).
+- After a boot or update, the Pi gives Wi-Fi a minute to join before logging "Lost the router",
+  and the PC says plainly that his program is starting up when it refuses the connection
+  (once, not every 5 s) instead of repeating "actively refused it".
+
 ## 0.78.0 (2026-12-26)
 
 - Answer a wonder from the chat window: click a question in TARS's or CASE's Wondering panel

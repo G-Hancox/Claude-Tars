@@ -146,3 +146,12 @@ class SayingNowTests(TurnTests):
         with open(os.path.join(self.dir, f"speaking-{tars_robot.KEY}.json")) as f:
             note = json.load(f)
         self.assertEqual((note["text"], note["who"]), ("Morning, Gabe.", tars_robot.NAME))
+
+
+class StartingUpLineTests(unittest.TestCase):
+    def test_refused_means_his_program_is_starting(self):
+        import tars_voice
+        line = tars_voice.starting_up_line("Can't reach TARS at http://x ([WinError 10061] No connection "
+                                           "could be made because the target machine actively refused it)")
+        self.assertIn("starting up", line)
+        self.assertIn("timed out", tars_voice.starting_up_line("Can't reach TARS (timed out)"))

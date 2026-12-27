@@ -269,6 +269,16 @@ def stream_lines(cmd, cwd, env, timeout, input=None):
         raise subprocess.TimeoutExpired(cmd, timeout)
 
 
+def starting_up_line(err):
+    """A plain line for why the PC can't reach his body. "Refused" means his Pi is on and on
+    Wi-Fi but the TARS program isn't listening yet: it's (re)starting, e.g. after an update."""
+    e = str(err)
+    if "10061" in e or "refused" in e.lower() or "closed connection without response" in e:
+        return ("TARS's Pi is on Wi-Fi but his program isn't answering yet: it's starting up "
+                "(after an update or a restart). Waiting for it...")
+    return f"{e}  Retrying every 5 s."
+
+
 def _words(text):
     return re.sub(r"[^a-z0-9' ]", " ", str(text or "").lower()).split()
 
@@ -1463,7 +1473,7 @@ def run_session(tars, voice, after, stop_when_off=False):
         try:
             # Check back sooner while he's itching to ask something.
             num, kind, payload = tars.next_heard(after, wait=8 if tars_wonder.urgent_to_ask() else 25)
-            unreachable_since = None
+            unreachable_since = None; run_session._last_said = None
             if kind is None:
                 after = num   # latest on TARS (also catches up if TARS was restarted)
                 voice.quiet_check()          # the conversation went quiet: diary it
@@ -1538,7 +1548,10 @@ def run_session(tars, voice, after, stop_when_off=False):
                 if voice.session:
                     voice.wrap_up()          # diary the conversation before he went dark
                 return "off"
-            print(f"{e}  Retrying in 5 s.", flush=True)
+            said = starting_up_line(e)
+            if said != getattr(run_session, "_last_said", None):   # once per kind, not every 5 s
+                print(said, flush=True)
+                run_session._last_said = said
             time.sleep(5)
         except KeyboardInterrupt:
             print("\nBye.")
