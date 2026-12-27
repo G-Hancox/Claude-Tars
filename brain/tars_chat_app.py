@@ -70,6 +70,14 @@ def sibling_on(key):
     return serving(sibling_port(key))
 
 
+def answer_note(question):
+    """What a robot's told when G answers one of his wonders from the Wondering panel."""
+    q = " ".join(str(question).split())[:300]
+    return (f'G is answering your question "{q}" (he clicked it on your Wondering list). '
+            f'Take his answer in, react like you would to any answer, call answered("{q}") to take '
+            f"it off your list, and remember() anything worth keeping.")
+
+
 def robot_enabled(key):
     """Is this robot switched on in the tray (started with the PC brain)?"""
     try:
@@ -354,12 +362,14 @@ class ChatApp:
         return out
 
     def send(self, text, to=None, chat=None, via=None, wait_for=None, note=None, who=None, turn=0,
-             claude_turns=0):
+             claude_turns=0, answer_to=None):
         """A typed message. `to` is the window's tab: this robot's own chat, another robot's, or
         "both" (the group chat). In the group chat a name at the start ("CASE, ...") means only
         he answers, and "you two" / "y'all" (or no name) means both; the other still sees it.
         `chat`, `via`, `wait_for` and `note` come from another robot's window or brain: a group
         or live message for this one, and whose answer to wait for before replying."""
+        if answer_to and not note:                        # G answering one of his wonders
+            note = answer_note(answer_to)
         text = " ".join(str(text or "").split())[:MAX_TEXT]
         if not text:
             return {"ok": False, "error": "Type something first."}
@@ -397,11 +407,13 @@ class ChatApp:
                 return {"ok": False, "error": f"{tars_robot.ROBOTS[to]['name']}'s brain isn't running "
                                               "(tray: Robots)."}
             try:
-                _local_json(sibling_port(to), "/api/send", {"text": text, "to": to}, timeout=15)
+                _local_json(sibling_port(to), "/api/send", {"text": text, "to": to,
+                                                            **({"answer_to": answer_to} if answer_to else {})},
+                            timeout=15)
             except Exception as e:  # noqa: BLE001
                 return {"ok": False, "error": f"Couldn't reach {to.upper()}: {e}"}
             return {"ok": True, "via": to}
-        return self._deliver(text, tars_robot.KEY, "chat")
+        return self._deliver(text, tars_robot.KEY, "chat", note=note)
 
     def _deliver(self, text, chat, via, wait_for=None, note=None, who=None, turn=0, claude_turns=0):
         """Hand a message to this robot's body (or brain, if the body's off), in a given chat.
@@ -687,7 +699,8 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                 return self._send(200, app.send(body.get("text"), body.get("to"), body.get("chat"), body.get("via"),
                                                   body.get("wait_for"), body.get("note"),
                                                   body.get("who"), body.get("turn") or 0,
-                                                  body.get("claude_turns") or 0))
+                                                  body.get("claude_turns") or 0,
+                                                  answer_to=body.get("answer_to")))
             if self.path.startswith("/api/voice/"):
                 import tars_voice_prep as vp
                 what = self.path.rsplit("/", 1)[-1]

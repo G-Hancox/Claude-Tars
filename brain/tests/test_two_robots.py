@@ -184,3 +184,15 @@ class ThreadTests(unittest.TestCase):
     def test_same_words_later_are_not_both(self):
         rows = [("tars", "10:00:01  G (chat): ok"), ("case", "10:05:00  G (chat): ok")]
         self.assertEqual(self.tag(rows), ["tars", "case"])
+
+
+class AnswerAWonderTests(unittest.TestCase):
+    def test_an_answer_from_the_wondering_panel_says_which_question(self):
+        chat = app.ChatApp(voice=None, tars=None)
+        got = {}
+        chat._deliver = lambda text, chat_, via, wait_for=None, note=None, **k: got.update(
+            text=text, note=note) or {"ok": True}
+        chat.send("Your new TPU feet, bud.", "tars", answer_to="What's in the cardboard box?")
+        self.assertEqual(got["text"], "Your new TPU feet, bud.")
+        self.assertIn('answering your question "What\'s in the cardboard box?"', got["note"])
+        self.assertIn('answered("What\'s in the cardboard box?")', got["note"])

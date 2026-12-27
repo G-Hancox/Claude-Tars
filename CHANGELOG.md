@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.78.0 (2026-12-26)
+
+- Answer a wonder from the chat window: click a question in TARS's or CASE's Wondering panel
+  and a box opens to type the answer. It goes to that robot in his own chat, marked as G's
+  answer to that question, so he takes it in, takes it off his list and remembers what's
+  worth keeping.
+
 ## 0.77.0 (2026-12-26)
 
 - CASE is a permanent part of TARS's chat window: his panel and the CASE and BOTH tabs are
