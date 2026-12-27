@@ -406,6 +406,15 @@ def do(state, body):
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "message": f"{tars_robot.ROBOTS[key]['name']}'s body: {e}"}
         return {"ok": True, "message": "stopped" if a == "legs_stop" else move.replace("_", " ") + "…"}
+    elif a == "legs_go":
+        key = body.get("robot") or "tars"
+        if key not in tars_robot.ROBOTS:
+            return {"ok": False, "message": "no such robot"}
+        try:
+            out = state.body(key).calibrate_legs(go={"pose": body.get("pose"), "speed": body.get("speed", 0.5)})
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "message": f"{tars_robot.ROBOTS[key]['name']}'s body: {e}"}
+        return {"ok": True, "message": body.get("label") or "", "legs": out}
     elif a in ("legs_get", "legs_hold", "legs_preset", "legs_release", "legs_save"):
         key = body.get("robot") or "tars"
         if key not in tars_robot.ROBOTS:
@@ -431,6 +440,8 @@ def do(state, body):
                     extra["height"] = float(body["height"])
                 if "timing" in body:
                     extra["timing"] = body["timing"]
+                if "poses" in body:
+                    extra["poses"] = body["poses"]
                 out = b.calibrate_legs(save={k: int(v) for k, v in (body.get("save") or {}).items()}, **extra)
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "message": f"{tars_robot.ROBOTS[key]['name']}'s body: {e}"}
@@ -439,8 +450,10 @@ def do(state, body):
                              f"step height {float(body['height']):g}x" if "height" in body else
                              ("step timing reset" if not (body.get("timing") or {}).get("speeds") else "step timing saved")
                              if "timing" in body else
+                             ("positions back to built-in" if not (body.get("poses") or {}).get("poses") else "positions saved")
+                             if "poses" in body else
                              "legs hold after moves" if body.get("hold_after_move") else "legs go limp after moves")
-               if ("hold_after_move" in body or "speed" in body or "reach" in body or "height" in body or "timing" in body) and not body.get("save") else "calibration saved on his Pi", "legs_preset": "holding the assembly position",
+               if ("hold_after_move" in body or "speed" in body or "reach" in body or "height" in body or "timing" in body or "poses" in body) and not body.get("save") else "calibration saved on his Pi", "legs_preset": "holding the assembly position",
                "legs_release": "servos released (limp)"}.get(a, "")
         return {"ok": True, "message": msg, "legs": out}
     elif a in ("builder_open", "builder_close"):

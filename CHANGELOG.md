@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.85.0 (2026-12-27)
+
+- Step timing (Endurance → Leg calibration) now sets each phase's position too, not just its
+  speed: left and right height, left and right swing (1-100, 50 standing), with Go here to move him
+  to that phase and hold it at its speed, and Prev / Next to walk through the step one phase at a
+  time. "Move as I change numbers" goes there as you type. Save positions / Reset positions.
+  Saved positions are used exactly as set (Forward reach and Step height stop scaling that move),
+  and the move always ends standing.
+
 ## 0.84.3 (2026-12-27)
 
 - TARS and CASE (both minds) now know "shut down" only means their body: the Pi powers off and

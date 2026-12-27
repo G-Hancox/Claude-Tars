@@ -392,7 +392,14 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             all four at the assembly position; {"save": {"forward_left_leg": 210, ...}} writes
             the values into tars.json and uses them now."""
             data = self._json()
-            if data.get("save") or "hold_after_move" in data or "speed" in data or "reach" in data or "height" in data or "timing" in data:
+            if "go" in data:                           # Step timing's "Go here": one position, held
+                g = data["go"] or {}
+                try:
+                    pose = legs.go_pose(g.get("pose") or [], g.get("speed", 0.5))
+                except (TypeError, ValueError) as e:
+                    raise BadRequest(str(e))
+                return self._send(200, self._cal(went=pose))
+            if data.get("save") or "poses" in data or "hold_after_move" in data or "speed" in data or "reach" in data or "height" in data or "timing" in data:
                 from . import config as config_mod
                 values = dict(data.get("save") or {})
                 if "hold_after_move" in data:
@@ -409,6 +416,14 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                     else:
                         allm.pop(t.get("move"), None)
                     values["move_speeds"] = allm
+                if "poses" in data:                    # {"move": ..., "poses": [[4]...] or null to reset}
+                    t = data["poses"] or {}
+                    allp = dict(getattr(cfg, "move_poses", None) or {})
+                    if t.get("poses"):
+                        allp[t.get("move")] = t["poses"]
+                    else:
+                        allp.pop(t.get("move"), None)
+                    values["move_poses"] = allp
                 if "height" in data:                   # walking moves' push down and pull up
                     values["step_height"] = round(max(0.5, min(2.0, float(data["height"]))), 2)
                 saved = config_mod.save_legs(getattr(cfg, "path", None), values)
@@ -430,8 +445,14 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             def _timing():
                 from .moves import MOVES, speeds_of, timed
                 mine = getattr(cfg, "move_speeds", None) or {}
+                poses = getattr(cfg, "move_poses", None) or {}
+
+                def built_in(n):
+                    return [list(st[:4]) for st in MOVES[n]["steps"] if st[0] != "pause"]
                 return {n: {"phases": MOVES[n]["phases"], "default": speeds_of(n),
-                            "now": mine.get(n) or speeds_of(n)} for n in timed(None)}
+                            "now": mine.get(n) or speeds_of(n),
+                            "poses_default": built_in(n), "poses": poses.get(n) or built_in(n),
+                            "poses_mine": bool(poses.get(n))} for n in timed(None)}
             return {"joints": legs.calibration(), "released": legs.status()["released"],
                     "names": CAL_NAMES, "hold_after_move": not getattr(cfg, "release_after_move", True),
                     "move_time_scale": getattr(cfg, "move_time_scale", 1.0),

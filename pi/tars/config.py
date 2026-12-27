@@ -45,6 +45,7 @@ class Config:
     move_time_scale: float = 1.0    # bigger = slower moves
     step_reach: float = 1.0         # forward moves: how far the legs swing out front (1 = TARS-AI's;
                                     # 1.5 = half again as far, for more forward lean). 0.5-2.0
+    move_poses: dict = field(default_factory=dict)    # {"step_forward_lift": [[lh, rh, ls, rs], ...]}: G's own positions
     move_speeds: dict = field(default_factory=dict)   # {"step_forward_lift": [0.9, ...]}: G's own speed
                                     # for each keyframe of a move (Endurance → Legs → Step timing)
     step_height: float = 1.0        # walking moves: how far the legs push down and pull up (1 = TARS-AI's;
@@ -252,6 +253,21 @@ def save_legs(path, values):
                 if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and 0.05 <= x <= 1 for x in sp):
                     raise ValueError("each speed must be between 0.05 (slow) and 1 (fast)")
                 out[name] = [round(float(x), 2) for x in sp]
+            clean[k] = out
+            continue
+        if k == "move_poses":                      # {move: [[4 numbers 1-100] per keyframe]}
+            from .moves import MOVES, speeds_of
+            if not isinstance(v, dict):
+                raise ValueError("move_poses must be {move: [positions]}")
+            out = {}
+            for name, ps in v.items():
+                if name not in MOVES or not isinstance(ps, list) or len(ps) != len(speeds_of(name)):
+                    raise ValueError(f"move_poses for {name!r} needs one position per step")
+                for pose in ps:
+                    if not (isinstance(pose, list) and len(pose) == 4 and all(
+                            isinstance(x, (int, float)) and not isinstance(x, bool) and 1 <= x <= 100 for x in pose)):
+                        raise ValueError("each position is four numbers from 1 to 100")
+                out[name] = [[round(float(x), 1) for x in pose] for pose in ps]
             clean[k] = out
             continue
         if k not in LEG_KEYS:

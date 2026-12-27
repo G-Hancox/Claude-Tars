@@ -37,6 +37,20 @@ def with_speeds(steps, speeds):
     return [st if st[0] == "pause" else (*st[:4], next(it)) for st in steps]
 
 
+def with_poses(steps, poses):
+    """G's own position for each keyframe that moves (Endurance → Step timing → positions),
+    when he's set them: [left height, right height, left swing, right swing] each 1-100. The move
+    still ends standing: if his last one isn't, a last step back to standing is added."""
+    moving = [st for st in steps if st[0] != "pause"]
+    if not poses or len(poses) != len(moving):
+        return steps
+    it = iter(poses)
+    out = [st if st[0] == "pause" else (*[float(x) for x in next(it)], st[4]) for st in steps]
+    if tuple(out[-1][:4]) != STANCE:
+        out.append((*STANCE, moving[-1][4]))
+    return out
+
+
 FORWARD = ("step_forward", "step_forward_lift", "walk_forward")
 
 
@@ -122,6 +136,31 @@ class Legs:
             self._thread = threading.Thread(target=self._run, args=(name, times), daemon=True)
             self._thread.start()
         return name
+
+    def go_pose(self, percents, speed=0.5):
+        """Go to one position and stay there (Step timing's "Go here"): [left height, right
+        height, left swing, right swing], each 1-100, at a keyframe speed (0.05-1)."""
+        pose = [max(1.0, min(100.0, float(x))) for x in percents]
+        if len(pose) != 4:
+            raise ValueError("a position is four numbers: left height, right height, left swing, right swing")
+        speed = max(0.05, min(1.0, float(speed)))
+        with self._state:
+            if self._thread and self._thread.is_alive():
+                raise Busy(f"already doing {self._move}")
+            self._abort.clear()
+            self._hard = False
+            self._error = None
+            self._move = "go here"
+
+            def run():
+                try:
+                    self._keyframe(pose, speed)
+                except Exception as e:  # noqa: BLE001
+                    self._error = repr(e)
+                    self.release()
+            self._thread = threading.Thread(target=run, daemon=True)
+            self._thread.start()
+        return pose
 
     def stop(self):
         """Cut the current move short and ease back to standing."""
@@ -221,10 +260,14 @@ class Legs:
 
     def _run(self, name, times):
         steps = with_speeds(MOVES[name]["steps"], (getattr(self._cfg, "move_speeds", None) or {}).get(name))
-        if name in FORWARD:
-            steps = reach(steps, getattr(self._cfg, "step_reach", 1.0))
-        if name in WALKING:
-            steps = rock(steps, getattr(self._cfg, "step_height", 1.0))
+        poses = (getattr(self._cfg, "move_poses", None) or {}).get(name)
+        if poses:                      # G set each position by hand: use them exactly as set
+            steps = with_poses(steps, poses)
+        else:
+            if name in FORWARD:
+                steps = reach(steps, getattr(self._cfg, "step_reach", 1.0))
+            if name in WALKING:
+                steps = rock(steps, getattr(self._cfg, "step_height", 1.0))
         try:
             for _ in range(times):
                 for step in steps:

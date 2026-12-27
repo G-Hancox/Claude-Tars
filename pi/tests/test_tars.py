@@ -1984,3 +1984,66 @@ class EveryPhaseMovesTests(unittest.TestCase):
             st = [s for s in MOVES[name]["steps"] if s[0] != "pause"]
             for a, b, label in zip(st, st[1:], MOVES[name]["phases"][1:]):
                 self.assertNotEqual(a[:4], b[:4], f"{name}: {label} doesn't move, so its slider does nothing")
+
+
+class StepPositionsTests(unittest.TestCase):
+    def test_own_positions_replace_each_keyframe_and_still_end_standing(self):
+        from tars.legs import with_poses
+        steps = MOVES["step_forward_lift"]["steps"]
+        moving = [s for s in steps if s[0] != "pause"]
+        mine = [[60, 60, 45, 45]] * len(moving)
+        out = with_poses(steps, mine)
+        self.assertEqual([s for s in out if s[0] == "pause"], [s for s in steps if s[0] == "pause"])
+        self.assertEqual(tuple(out[-1][:4]), STANCE)                # a stand added at the end
+        self.assertEqual(out[1][:4], (60.0, 60.0, 45.0, 45.0))
+        self.assertEqual(out[1][4], moving[1][4])                    # speeds kept
+        self.assertIs(with_poses(steps, mine[:2]), steps)           # wrong count: built-in kept
+
+    def test_own_positions_are_used_exactly_not_scaled(self):
+        steps = MOVES["step_forward_lift"]["steps"]
+        n = len([s for s in steps if s[0] != "pause"])
+        poses = [[60, 60, 40, 40]] * (n - 1) + [[50, 50, 50, 50]]
+        legs, pwm, cfg = make_legs(step_reach=2.0, step_height=2.0, move_poses={"step_forward_lift": poses})
+        seen = []
+        legs._keyframe = lambda p, s, abortable=True: seen.append(tuple(p))
+        legs._run("step_forward_lift", 1)
+        self.assertIn((60.0, 60.0, 40.0, 40.0), seen)
+
+    def test_go_here_moves_to_one_position_and_holds(self):
+        legs, pwm, cfg = make_legs(release_after_move=True)
+        legs.go_pose([80, 80, 30, 30], 1.0)
+        self.assertTrue(wait_for(lambda: not legs.busy()))
+        pos = legs.status()["positions"]
+        self.assertEqual(pos["left_height"], round(legs.percent_to_value("left_height", 80)))
+        self.assertFalse(legs.status()["released"])                 # held there to look at
+        with self.assertRaises(ValueError):
+            legs.go_pose([50, 50], 0.5)
+
+    def test_positions_are_a_saved_setting(self):
+        import tempfile
+        from tars import config as config_mod
+        from tars.moves import speeds_of
+        path = tempfile.mktemp(suffix=".json")
+        with open(path, "w") as f:
+            json.dump({}, f)
+        n = len(speeds_of("step_forward_lift"))
+        saved = config_mod.save_legs(path, {"move_poses": {"step_forward_lift": [[50, 50, 50, 50]] * n}})
+        self.assertEqual(config_mod.load(path).move_poses["step_forward_lift"][0], [50.0, 50.0, 50.0, 50.0])
+        self.assertEqual(len(saved["move_poses"]["step_forward_lift"]), n)
+        with self.assertRaises(ValueError):
+            config_mod.save_legs(path, {"move_poses": {"step_forward_lift": [[0, 50, 50, 50]] * n}})
+
+
+def _test_go_here_and_positions_in_calibration(self):
+    code, _, body = self.post("/calibrate_legs", json.dumps({"go": {"pose": [70, 70, 40, 40], "speed": 1}}).encode())
+    self.assertEqual(code, 200, body)
+    d = json.loads(body)
+    self.assertEqual(d["went"], [70.0, 70.0, 40.0, 40.0])
+    t = d["timing"]["step_forward_lift"]
+    self.assertEqual(len(t["poses"]), len(t["phases"]))
+    self.assertFalse(t["poses_mine"])
+    code, _, body = self.post("/calibrate_legs", json.dumps({"go": {"pose": [1, 2]}}).encode())
+    self.assertEqual(code, 400)
+
+
+ServerTests.test_go_here_and_positions_in_calibration = _test_go_here_and_positions_in_calibration
