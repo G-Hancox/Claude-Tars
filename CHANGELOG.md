@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.75.0 (2026-12-26)
+
+- A second forward step to try, step_forward_lift ("Step forward (body first)" on Endurance →
+  Legs): body up, body swings forward between the planted legs, push to steady, then the legs
+  come forward under him. G's order, matching how gptars' TARS walks; the community
+  step_forward swings the legs and pushes in the same keyframe. Same leg directions, and the
+  Forward reach / Step height sliders and the edge sensors apply to it too.
+
 ## 0.74.0 (2026-12-26)
 
 - Step height: a setting (`step_height`, and a slider in Endurance → Legs) for how far the

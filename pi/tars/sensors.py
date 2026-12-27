@@ -20,7 +20,7 @@ import statistics
 import threading
 import time
 
-FORWARD_MOVES = {"step_forward", "walk_forward"}
+FORWARD_MOVES = {"step_forward", "step_forward_lift", "walk_forward"}
 CALIBRATION = os.path.expanduser("~/.claude_tars_sensors.json")
 OUT_OF_RANGE = 2000            # mm; VL53L0X reads ~8190 when it sees nothing
 

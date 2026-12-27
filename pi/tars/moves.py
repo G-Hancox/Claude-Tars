@@ -48,6 +48,18 @@ MOVES = {
                   (30, 30, 30, 30, 0.8), (70, 70, 35, 35, 0.9), (60, 60, 50, 50, 0.9),
                   (50, 50, 50, 50, 0.9)],
     },
+    "step_forward_lift": {
+        "about": "One step forward, body first: lift the body, swing it forward between the planted "
+                 "legs, push to steady it, then bring the legs forward under it (G's order, as "
+                 "gptars' TARS walks). Same leg directions as step_forward.",
+        "steps": [(50, 50, 50, 50, 0.9),
+                  (72, 72, 50, 50, 0.9),    # 1. body up: legs push down, body off its base
+                  (72, 72, 30, 30, 0.85),   # 2. body swings forward between the planted legs
+                  (80, 80, 30, 30, 0.9),    # 3. push again to steady him out front
+                  (30, 30, 30, 30, 0.9),    # 4a. body down on its base, legs off the floor
+                  (30, 30, 50, 50, 0.85),   # 4b. legs come forward under him
+                  (50, 50, 50, 50, 0.9)],
+    },
     "step_backward": {
         "about": "One step backward.",
         "steps": [(50, 50, 50, 50, 0.9), (30, 30, 55, 55, 0.8), (68, 68, 82, 82, 0.8),
@@ -112,7 +124,7 @@ MOVES = {
 }
 
 # Moves that change where the robot is (the rest are on the spot).
-TRAVEL = {"step_forward", "step_backward", "walk_forward",
+TRAVEL = {"step_forward", "step_forward_lift", "step_backward", "walk_forward",
           "turn_left", "turn_right", "turn_left_slow", "turn_right_slow"}
 
 

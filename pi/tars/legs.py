@@ -29,7 +29,7 @@ def value_to_us(value):
     return 500 + value / 600 * 2000
 
 
-FORWARD = ("step_forward", "walk_forward")
+FORWARD = ("step_forward", "step_forward_lift", "walk_forward")
 
 
 def reach(steps, scale):
@@ -49,7 +49,7 @@ def reach(steps, scale):
     return out
 
 
-WALKING = ("step_forward", "step_backward", "walk_forward")
+WALKING = ("step_forward", "step_forward_lift", "step_backward", "walk_forward")
 
 
 def rock(steps, scale):

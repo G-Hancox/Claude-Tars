@@ -233,9 +233,9 @@ input:focus{border-color:var(--amber)}
     <div class="lhold" style="margin-top:8px;gap:12px"><span style="flex:none">Step height</span>
       <input type="range" id="lrock" min="0.5" max="2" step="0.1" value="1" style="width:220px;height:auto;accent-color:var(--amber)">
       <b id="lrockv" style="min-width:40px">1×</b><small id="lrockt">how far the legs push down and pull up on steps (the rock that tips him forward)</small></div>
-    <div class="btns" style="grid-template-columns:auto repeat(4,1fr);margin-top:10px;align-items:center">
+    <div class="btns" style="grid-template-columns:auto repeat(5,1fr);margin-top:10px;align-items:center">
       <span style="font-size:10px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase">Test after saving</span>
-      <button data-ltest="stand">Stand</button><button data-ltest="step_forward">One step forward</button><button data-ltest="step_backward">One step back</button><button id="lstop" class="warn">Stop</button></div>
+      <button data-ltest="stand">Stand</button><button data-ltest="step_forward">One step forward</button><button data-ltest="step_forward_lift">Step forward (body first)</button><button data-ltest="step_backward">One step back</button><button id="lstop" class="warn">Stop</button></div>
     <div class="btns" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
       <button id="lpreset">Go to neutral (all four)</button><button id="lrelease" class="warn">Release (limp)</button><button id="lsave" class="hot">Save to his Pi</button></div></div>
   <div class="frame span3" id="people" data-page="people"><div class="label">People <span id="pcount"></span></div>
