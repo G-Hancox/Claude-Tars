@@ -71,6 +71,25 @@ def sibling_on(key):
     return serving(sibling_port(key))
 
 
+def sight_list(limit=240):
+    """The Sight page's pictures (newest first), each with its name, or his guess once he has
+    a network (from cached fingerprints only, so the page never waits on the vision model)."""
+    import tars_sight
+    labels = tars_sight.load_labels()
+    ids = tars_sight.pics()[:limit]
+    guesses = {}
+    net = tars_sight.network()
+    if net is not None:
+        cache = tars_sight._load_cache()
+        for i in ids:
+            if i not in labels and i in cache:
+                name, p = net.predict(cache[i])
+                if p >= tars_sight.SURE:
+                    guesses[i] = [name, round(p, 2)]
+    return {**tars_sight.status(),
+            "items": [{"id": i, "label": labels.get(i), "guess": guesses.get(i)} for i in ids]}
+
+
 def answer_note(question):
     """What a robot's told when G answers one of his wonders from the Wondering panel."""
     q = " ".join(str(question).split())[:300]
@@ -610,6 +629,7 @@ class ChatApp:
 def make_server(app, port=PORT, host="127.0.0.1"):
     files = {"/": ("index.html", "text/html; charset=utf-8"),
              "/voice": ("voice.html", "text/html; charset=utf-8"),
+             "/sight": ("sight.html", "text/html; charset=utf-8"),
              "/favicon.png": (os.path.join("..", "icons", "tars-tray.png"), "image/png")}
 
     class Handler(BaseHTTPRequestHandler):
@@ -674,6 +694,15 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                         return self._send(200, f.read(), "audio/wav")
                 except OSError:
                     return self._send(404, {"error": "no such clip"})
+            if url.path == "/api/sight":
+                return self._send(200, sight_list())
+            if url.path == "/api/sight/pic":
+                import tars_sight
+                try:
+                    with open(tars_sight.pic_path(q.get("id", "")), "rb") as f:
+                        return self._send(200, f.read(), "image/jpeg")
+                except OSError:
+                    return self._send(404, {"error": "no such picture"})
             if url.path == "/api/speaking":
                 return self._send(200, {"speaking": app.speaking()})
             if url.path == "/api/open":
@@ -735,6 +764,21 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                 except (KeyError, OSError) as e:
                     return self._send(200, {"ok": False, "error": str(e)})
                 return self._send(404, {"error": "not found"})
+            if self.path.startswith("/api/sight/"):
+                import tars_sight
+                what = self.path.rsplit("/", 1)[-1]
+                if what == "label":
+                    tars_sight.label(body.get("id"), body.get("label"))
+                elif what == "delete":
+                    tars_sight.delete(body.get("id"))
+                elif what == "train":
+                    tars_sight.train_in_background()
+                elif what == "collect":
+                    import tars_start
+                    tars_start.save_settings({"sight_collect": bool(body.get("on"))})
+                else:
+                    return self._send(404, {"error": "not found"})
+                return self._send(200, {"ok": True, **tars_sight.status()})
             if self.path == "/api/fix":
                 return self._send(200, app.fix(body.get("heard"), body.get("meant"), bool(body.get("ask"))))
             if self.path.startswith("/api/sibling/") and self.path.endswith("/action"):

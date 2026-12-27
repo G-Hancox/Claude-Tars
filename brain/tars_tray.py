@@ -543,6 +543,16 @@ class TrayState:
             return
         tars_chat_app.open_window(port=port)
 
+    def sight_page(self):
+        """The Sight page: name his pictures, then train his own network on them."""
+        import tars_chat_app
+        if not tars_chat_app.serving(tars_chat_app.PORT):
+            self.message = "the PC brain isn't running"
+            return
+        import webbrowser
+        webbrowser.open(tars_chat_app.url(tars_chat_app.PORT) + "sight")
+        self.message = "sight page opened"
+
     def voice_training(self, robot="case"):
         """The page for getting a voice's clips ready: drop folder, prepare, review, export."""
         import tars_chat_app
@@ -719,6 +729,7 @@ def run_tray(pystray, state, brain):
                 Item("Recalibrate CASE's sensors...", act(lambda: state.body_action("case", "recalibrate")))),
                  enabled=lambda item: state.robot_on("case")),
             Menu.SEPARATOR,
+            Item("Sight (teach him what he sees)...", act(lambda: state.sight_page())),
             Item("Voice training", Menu(
                 Item("CASE's clips (drop, review, export)...", act(lambda: state.voice_training("case"))),
                 Item("TARS's clips (to retrain him)...", act(lambda: state.voice_training("tars"))),

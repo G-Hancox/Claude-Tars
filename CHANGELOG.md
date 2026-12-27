@@ -21,6 +21,19 @@ window and his self-check.
 
 
 
+## 0.83.0 (2026-12-27)
+
+- Sight, step 1 of his neural networks: TARS learns to recognize his world. A pretrained vision
+  network (CLIP ViT-B/32, quantized ONNX, ~90 MB, downloaded once to the PC on first training)
+  turns each picture into a fingerprint; his own small network (512 -> 64 -> one output per
+  name) trains on the pictures G names, on the PC, in seconds, and reports how it does on
+  pictures it wasn't trained on. Then each look() adds "My own eyes: the shop (87%)", or nothing
+  when unsure.
+- Each look keeps a small copy (one per 20 s at most; never dark, never with a face he doesn't
+  know), on the PC only: not backed up, not in the repo. The Sight page (chat window's Sight
+  button, or the tray) names them: pick a name, click every picture it fits, accept his guesses
+  with a tick, delete any, turn collecting off.
+
 ## 0.82.0 (2026-12-27)
 
 - His saved Wi-Fi network can't vanish for good again: setup-system.sh keeps a root-only copy on

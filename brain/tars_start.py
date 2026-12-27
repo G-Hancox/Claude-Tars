@@ -230,6 +230,9 @@ SETTINGS = {"open_chat_on_power_on": True,        # open the chat window when he
             "backup_folder": "",
             # which robots' brains run (the tray's Robots menu): "tars", and "case" once he's built
             "robots": ["tars"],
+            # keep small copies of his looks on this PC for his own network to learn from
+            # (Sight page; never in the backup or the repo, and never one with a stranger's face)
+            "sight_collect": True,
             "case_url": "http://case.local:8080"}
 
 

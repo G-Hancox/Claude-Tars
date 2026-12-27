@@ -66,8 +66,15 @@ async def look() -> list:
     import tars_people
     dark = tars_motion.dark_note(jpeg)
     faces = "" if dark else await asyncio.to_thread(tars_people.faces_note, jpeg)
+    sight = ""
+    try:                                  # his own network: keep the picture to learn from, and
+        import tars_sight                 # say what he thinks it is once he's been taught
+        await asyncio.to_thread(tars_sight.keep, jpeg, bool(dark), "don't know" in faces)
+        sight = "" if dark else await asyncio.to_thread(tars_sight.note, jpeg)
+    except Exception:  # noqa: BLE001 - never let it spoil a look
+        pass
     return [Image(data=jpeg, format="jpeg"), (dark + "\n" if dark else "") + (faces + "\n" if faces else "")
-            + _legs_line(status) +
+            + (sight + "\n" if sight else "") + _legs_line(status) +
             "\n(After looking, note what you saw in one line with seen(): what's there, and "
             "anything new or moved, so next time you can tell what's changed.)"]
 
