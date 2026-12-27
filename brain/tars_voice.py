@@ -321,6 +321,11 @@ def babble(text):
     return False
 
 
+def tars_client_backup_env():
+    import tars_client
+    return tars_client.backup_env()
+
+
 def tars_client_turns():
     import tars_client
     return tars_client.TURNS
@@ -797,7 +802,7 @@ class Voice:
         if model:
             cmd += ["--model", model]
         env = {**os.environ, "TARS_URL": getattr(self.tars, "primary", self.tars.url),
-               "TARS_URL_BACKUP": ",".join([u for u in [self.tars.url, *getattr(self.tars, "backups", [])]
+               tars_client_backup_env(): ",".join([u for u in [self.tars.url, *getattr(self.tars, "backups", [])]
                                             if u != getattr(self.tars, "primary", None)]),
                **(env_extra or {})}
         self.last_timing = None

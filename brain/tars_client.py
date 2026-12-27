@@ -37,6 +37,12 @@ def _ipv4_for_local(url):
     return urllib.parse.urlunsplit(parts._replace(netloc=netloc))
 
 
+def backup_env():
+    """The setting with this robot's backup addresses: TARS_URL_BACKUP, CASE_URL_BACKUP..."""
+    robot = (os.environ.get("TARS_ROBOT") or "tars").strip().upper()
+    return f"{robot}_URL_BACKUP"
+
+
 PRIMARY_RETRY_S = 120   # on a backup address: try his main one again this often
 
 
@@ -46,12 +52,9 @@ class Tars:
         self.url = self.primary
         # Other ways to reach his body (TARS_URL_BACKUP, comma-separated): his wired address,
         # say. His main address stays first; a backup is only used while the main one won't answer.
-        # Only for the robot TARS_URL is about: CASE's brain (its own url, case.local) must never
-        # fall back to TARS's backup address and end up driving TARS's body.
-        env_main = (os.environ.get("TARS_URL") or DEFAULT_URL).rstrip("/")
-        mine = url is None or _ipv4_for_local(env_main) == self.primary or env_main == url.rstrip("/")
-        extra = backups if backups is not None else \
-            ((os.environ.get("TARS_URL_BACKUP") or "").split(",") if mine else [])
+        # Each robot has his own: TARS_URL_BACKUP is TARS's, CASE_URL_BACKUP is CASE's. CASE's
+        # brain must never fall back to TARS's backup address and end up driving TARS's body.
+        extra = backups if backups is not None else (os.environ.get(backup_env()) or "").split(",")
         self.backups = [_ipv4_for_local(u.strip().rstrip("/")) for u in extra if u and u.strip()]
         self.clock, self.log, self._tried_primary = clock, log, clock()
         self.token = token if token is not None else os.environ.get("TARS_TOKEN") or None

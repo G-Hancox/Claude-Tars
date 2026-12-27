@@ -196,9 +196,12 @@ class BackupAddressTests(unittest.TestCase):
 class BackupIsOnlyTarsTests(unittest.TestCase):
     def test_cases_brain_never_uses_tars_backup(self):
         import tars_client
-        env = {"TARS_URL": "http://192.168.50.180:8080", "TARS_URL_BACKUP": "http://192.168.50.182:8080"}
+        env = {"TARS_URL": "http://case.local:8080", "TARS_URL_BACKUP": "http://192.168.50.182:8080",
+               "TARS_ROBOT": "case"}
         with mock.patch.dict(os.environ, env):
-            self.assertEqual(tars_client.Tars("http://192.168.50.180:8080").backups,
-                             ["http://192.168.50.182:8080"])
-            self.assertEqual(tars_client.Tars().backups, ["http://192.168.50.182:8080"])
+            self.assertEqual(tars_client.backup_env(), "CASE_URL_BACKUP")
             self.assertEqual(tars_client.Tars("http://case.local:8080").backups, [])
+        env["TARS_ROBOT"] = "tars"
+        env["TARS_URL"] = "http://192.168.50.180:8080"
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(tars_client.Tars().backups, ["http://192.168.50.182:8080"])

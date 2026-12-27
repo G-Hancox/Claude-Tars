@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.81.2 (2026-12-26)
+
+- The real fix for CASE ending up on TARS's body: each robot has his own backup setting now
+  (TARS_URL_BACKUP for TARS, CASE_URL_BACKUP for CASE), chosen by which robot the brain is.
+  0.81.1's check missed because CASE's brain is started with its own TARS_URL.
+
 ## 0.81.1 (2026-12-26)
 
 - Fixed: TARS_URL_BACKUP is a Windows-wide setting, so CASE's brain (no body yet) fell back to
