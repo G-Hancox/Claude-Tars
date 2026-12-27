@@ -70,6 +70,15 @@ def sibling_on(key):
     return serving(sibling_port(key))
 
 
+def robot_enabled(key):
+    """Is this robot switched on in the tray (started with the PC brain)?"""
+    try:
+        import tars_start
+        return key in (tars_start.load_settings().get("robots") or ["tars"])
+    except Exception:  # noqa: BLE001 - can't tell: say not enabled rather than break the panel
+        return False
+
+
 def sibling_lines(key, day=None):
     p = os.path.join(tars_robot.folder_of(key), "transcripts",
                      f"{(day or dt.date.today()).isoformat()}.txt")
@@ -178,6 +187,7 @@ class ChatApp:
                       "speaking_here": tars_pc_voice.speaking(),
                       "where": "pc" if not s.get("online") and vs["voice_here"] else "body"}
         s["siblings"] = self.siblings_state()
+        s["robot"] = tars_robot.KEY             # whose window this is (CASE's own has no CASE panel)
         try:
             import tars_usage
             s["usage"] = tars_usage.today()
@@ -261,8 +271,9 @@ class ChatApp:
         out = {}
         for key in SIBLINGS:
             name = tars_robot.ROBOTS[key]["name"]
-            if not sibling_on(key):
-                self._sibs.pop(key, None)
+            if not sibling_on(key):                # his brain isn't running: his panel stays,
+                self._sibs.pop(key, None)          # saying so (not enabled, or still starting)
+                out[name] = {"online": False, "off": True, "enabled": robot_enabled(key)}
                 continue
             got_at, data = self._sibs.get(key, (None, None))
             now = time.monotonic()

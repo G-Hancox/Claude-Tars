@@ -77,6 +77,18 @@ class CaseColumnTests(unittest.TestCase):
     def _restore(self):
         app.sibling_on, app._local_json, app._local_bytes = self.real
 
+    def test_his_panel_stays_when_hes_off_saying_whether_hes_enabled(self):
+        app.sibling_on = lambda key: False
+        real = app.robot_enabled
+        try:
+            app.robot_enabled = lambda key: False
+            chat = app.ChatApp(voice=None, tars=None)
+            self.assertEqual(chat.siblings_state()["CASE"], {"online": False, "off": True, "enabled": False})
+            app.robot_enabled = lambda key: True          # ticked in the tray, still starting
+            self.assertTrue(chat.siblings_state()["CASE"]["enabled"])
+        finally:
+            app.robot_enabled = real
+
     def test_all_his_details_come_through(self):
         full = {"online": True, "asleep": False, "mode": "tars", "humor": 40, "honesty": 95,
                 "sensors": {"floor_mm": 120, "ahead_mm": 800, "tilt_deg": 2},

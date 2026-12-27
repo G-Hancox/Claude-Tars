@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.77.0 (2026-12-26)
+
+- CASE is a permanent part of TARS's chat window: his panel and the CASE and BOTH tabs are
+  always there. When his brain isn't running the panel says NOT ENABLED (with how to tick him
+  on in the tray) or STARTING (ticked, still starting), the tabs are dimmed, and sending on
+  them says why instead of failing. CASE's own window still has no CASE panel.
+
 ## 0.76.3 (2026-12-26)
 
 - step_forward_lift: phase 3 (the steady push) didn't move at all (same position as 2b), so its

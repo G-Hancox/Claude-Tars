@@ -102,6 +102,9 @@ button:disabled{opacity:.4;cursor:default}
 .app.two{grid-template-columns:300px 1fr 300px}
 .side.case{--amber:#5fb3c9;--amber2:#8fd0e0;--green:#5fd3c0}
 .side.case .name{color:#8fd0e0}
+.side.case.off>.frame:not(.id):not(.offnote){display:none}.side.case.off .mute{display:none}
+.offnote{font:12px/1.6 var(--mono);color:var(--dim);letter-spacing:.04em;padding:14px 16px}.offnote b{color:#8fd0e0;font-weight:normal}
+#tabs button.off{opacity:.55}
 @media (max-width:1100px){.app.two{grid-template-columns:300px 1fr}.side.case{display:none}
 /* a narrow window (snapped to half the screen): CASE's panel takes TARS's place on his tab */
 .app.two.oncase>.side:not(.case){display:none}.app.two.oncase>.side.case{display:flex;grid-column:1;grid-row:1}.app.two.oncase>.main{grid-column:2;grid-row:1}}
@@ -178,7 +181,7 @@ button:disabled{opacity:.4;cursor:default}
   <main class="frame main">
     <div class="head"><div class="label">Comms · <span id="day">today</span></div>
       <div class="tabs" id="tabs" role="tablist">
-        <button data-t="tars" class="on" title="Just you and TARS">TARS<i></i></button><button data-t="case" class="c" hidden title="Just you and CASE">CASE<i></i></button><button data-t="both" class="b" hidden title="You and both of them">Both<i></i></button><button data-t="live" class="l" title="What's said out loud, and their answers">Live<i></i></button>
+        <button data-t="tars" class="on" title="Just you and TARS">TARS<i></i></button><button data-t="case" class="c" title="Just you and CASE">CASE<i></i></button><button data-t="both" class="b" title="You and both of them">Both<i></i></button><button data-t="live" class="l" title="What's said out loud, and their answers">Live<i></i></button>
       </div><button type="button" id="bgpick" title="Background: the stock grid, or the black hole like Endurance" style="padding:4px 10px;font-size:11px;margin-right:8px">BG: Stock</button><button type="button" id="ctrl" title="Endurance: everything in the tray, as a window" style="padding:4px 10px;font-size:11px;margin-right:10px">⚙ Endurance</button><div class="thinking" id="thinking" hidden><span id="thinkword">PROCESSING</span><i></i><i></i><i></i></div></div>
     <div class="log" id="log"></div>
     <div class="err" id="err" hidden></div>
@@ -191,12 +194,13 @@ button:disabled{opacity:.4;cursor:default}
       <button class="send" type="submit">Send</button>
     </form>
   </main>
-  <aside class="side case" id="caseside" hidden>
+  <aside class="side case" id="caseside">
     <div class="frame id">
       <div class="ring off" id="c_ring"><i></i></div>
       <div><div class="name">CASE</div><div class="state" id="c_state">CONNECTING</div></div>
       <button class="mute" id="c_mute" title="Mute CASE: no sound from the PC or his body (text still shows)">MUTE</button>
     </div>
+    <div class="frame offnote" id="c_offnote" hidden></div>
     <div class="frame cam">
       <div class="label">Last look <span id="c_camage" style="float:right"></span></div>
       <div class="view"><img id="c_camimg" alt="" hidden><div class="none" id="c_camnone">NO PICTURE YET</div><span id="c_camtag">CAM OFF</span></div>
@@ -246,7 +250,7 @@ const WORDS=["PROCESSING","THINKING","COMPUTING","CONSIDERING"];
 function makeTyping(who){const d=el("div","msg t typing "+who);const b=el("div","bars");for(let i=0;i<4;i++)b.append(el("i"));
   d.append(el("small",null,who.toUpperCase()),b,el("span","word","PROCESSING"),el("div","sweep"));return d}
 function busyFor(who){   // he's thinking (his brain says so), or you just sent him something
-  const cs=(st.siblings||{}).CASE, thinking=who==="case"?!!(cs&&cs.thinking):!!st.thinking;
+  const cs=caseOn(), thinking=who==="case"?!!(cs&&cs.thinking):!!st.thinking;
   const sent=pending&&Date.now()-pending<120000&&(pendTo===who||pendTo==="both"||(who==="tars"&&pendTo==="live"));
   return thinking||sent}
 function busy(){return busyFor("tars")||busyFor("case")}
@@ -345,10 +349,11 @@ async function state(){
   const u=st.usage; $("usage").textContent=!u||u.saved_pct==null?"—":u.local+" OWN · "+u.claude+" CLAUDE";
   $("usage").title=!u||u.saved_pct==null?"Nothing yet today":u.saved_pct+"% of today's answers and idle moments were free (his own mind)";
   $("thinkword").textContent=mi.busy&&who?"PROCESSING · "+who:"PROCESSING";
-  const cs=(st.siblings||{}).CASE; $("caseside").hidden=!cs; document.querySelector(".app").classList.toggle("two",!!cs);
-  ["case","both"].forEach(t=>document.querySelector(`#tabs button[data-t="${t}"]`).hidden=!cs);
-  if(!cs&&(tab==="case"||tab==="both"))pickTab("tars",false);
-  caseMic(); hushRow();
+  const cs=caseOn(), own=st.robot&&st.robot!=="tars";   // CASE's own window: no CASE panel
+  document.querySelector(".app").classList.toggle("two",!own); $("caseside").hidden=own;
+  ["case","both"].forEach(t=>{const b=document.querySelector(`#tabs button[data-t="${t}"]`);b.hidden=own;b.classList.toggle("off",!cs)});
+  if(own&&(tab==="case"||tab==="both"))pickTab("tars",false);
+  caseMic(); hushRow(); if(!own)caseOff();
   if(cs)caseSide(cs);
   const se=st.sensors;
   $("floor").textContent=!se?"not fitted":se.edge?"EDGE · "+mm(se.floor_mm):mm(se.floor_mm);
@@ -374,6 +379,7 @@ function grow(){const t=$("text");t.style.height="auto";t.style.height=Math.min(
 $("text").oninput=()=>{err("");grow()};
 $("text").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("form").onsubmit=async e=>{e.preventDefault();const t=$("text").value.trim();if(!t){err("Type something first.");return}
+  if((tab==="case"||tab==="both")&&!caseOn()){err(((st.siblings||{}).CASE||{}).enabled?"CASE's brain is still starting. Try again in a minute.":"CASE isn't enabled. Tick CASE in the tray icon's menu to switch him on.");return}
   $("text").value="";grow();echo(t.split(/\s+/).join(" ").slice(0,4000));pending=Date.now();pendTo=tab;sawThinking=false;landed=false;showTyping();
   const j=await post("/api/send",{text:t,to:tab==="live"?"tars":tab});if(!j.ok){err(j.error);$("text").value=t;pending=0;showTyping();const e=echoes.pop();if(e)e.d.remove()}};
 const DOT={"ok":"var(--green)","problem":"#ff6b5e","not fitted":"var(--faint)","off":"var(--faint)"};
@@ -418,8 +424,15 @@ function pickTab(t,save=true){tab=t;if(save)try{localStorage.setItem("chatTab",t
   $("text").placeholder=PH[t]||""; const f=$("form");
   f.classList.toggle("case",t==="case"); f.classList.toggle("both",t==="both"); f.classList.toggle("live",t==="live");
   $("livenote").hidden=t!=="live"; caseMic(); hushRow(); log.scrollTop=log.scrollHeight}
-function hushRow(){const cs=(st.siblings||{}).CASE; $("hushrow").hidden=!(cs&&(tab==="both"||tab==="live"))}
-function caseMic(){const cs=(st.siblings||{}).CASE; $("c_mic").hidden=!(tab==="live"&&cs);
+function caseOn(){const c=(st.siblings||{}).CASE;return c&&!c.off?c:null}
+function caseOff(){const c=(st.siblings||{}).CASE, off=!c||c.off, side=$("caseside");side.classList.toggle("off",off);
+  $("c_offnote").hidden=!off; if(!off)return;
+  const enabled=c&&c.enabled;
+  $("c_state").textContent=enabled?"STARTING":"NOT ENABLED"; $("c_ring").className="ring off";
+  $("c_offnote").innerHTML=enabled?"CASE's brain is starting up. Give it a minute.":
+    "CASE isn't switched on. To enable him: right-click the tray icon and tick <b>CASE</b>. His chat, mic and controls show here once he's running."}
+function hushRow(){const cs=caseOn(); $("hushrow").hidden=!(cs&&(tab==="both"||tab==="live"))}
+function caseMic(){const cs=caseOn(); $("c_mic").hidden=!(tab==="live"&&cs);
   $("c_mic").disabled=!(cs&&cs.online); $("mic").textContent=tab==="live"&&cs?"TARS mic":"Mic"}
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{pickTab(b.dataset.t);if(tab!=="live")$("text").focus()});
 function bump(t){if(t===tab||!loaded)return;unread[t]=(unread[t]||0)+1;pickTab(tab,false)}
