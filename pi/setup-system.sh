@@ -66,6 +66,36 @@ fi
 # Keep the system log across reboots, so a dropout can be looked into after a power-cycle.
 mkdir -p /var/log/journal
 
+# Why did his saved Wi-Fi network vanish (Dec 26, evening)? A one-time report, so it can be
+# read from the PC (the program puts it in his log): file names and dates, package updates and
+# NetworkManager's own log lines from then. No passwords: any line mentioning one is dropped.
+REPORT=/var/lib/claude-tars/wifi-report.txt
+if [ ! -s "$REPORT" ]; then
+  mkdir -p /var/lib/claude-tars
+  {
+    echo "== Wi-Fi network files now =="
+    ls -la --time-style=long-iso /etc/NetworkManager/system-connections/ /etc/netplan/ 2>&1
+    echo "== Saved copies =="
+    ls -la --time-style=long-iso "$SAVE/nm" "$SAVE/netplan" 2>&1
+    echo "== Boots the log still has =="
+    journalctl --list-boots --no-pager 2>&1 | tail -15
+    echo "== NetworkManager, Dec 26 noon to midnight =="
+    journalctl -u NetworkManager --since "2026-12-26 12:00" --until "2026-12-27 00:00" --no-pager 2>&1 \
+      | grep -i -E "connection|profile|delet|remov|added|new |keyfile|reload|state change|secrets|auth" | tail -60
+    echo "== Commands run with sudo then (nmcli, netplan, raspi-config, apt) =="
+    journalctl _COMM=sudo --since "2026-12-26 12:00" --until "2026-12-27 00:00" --no-pager 2>&1 \
+      | grep -i -E "nmcli|netplan|raspi-config|apt|dpkg|rm " | tail -20
+    echo "== Package updates (last 6) =="
+    grep -E "^(Start-Date|Commandline|Upgrade|Install|Remove):" /var/log/apt/history.log 2>/dev/null | tail -24 | cut -c1-300
+    echo "== Unattended upgrades =="
+    tail -15 /var/log/unattended-upgrades/unattended-upgrades.log 2>/dev/null
+    echo "== cloud-init / first-boot tools present =="
+    ls /etc/cloud 2>/dev/null | head -5; systemctl is-enabled cloud-init 2>/dev/null; ls /boot/firmware/network-config /boot/firmware/custom.toml 2>/dev/null
+  } 2>&1 | grep -v -i -E "psk|password|passwd" > "$REPORT.tmp"
+  mv "$REPORT.tmp" "$REPORT"; chmod 644 "$REPORT"
+  echo "setup: wrote the Wi-Fi report"
+fi
+
 # Hardware PWM for the cooling fan (GPIO 13) and the screens' backlight (GPIO 18). Takes
 # effect after a reboot.
 BOOTCFG=/boot/firmware/config.txt

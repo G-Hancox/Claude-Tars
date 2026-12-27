@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.84.1 (2026-12-27)
+
+- Looking into why his saved Wi-Fi network vanished on Dec 26: on his next start the Pi writes a
+  one-time report (Wi-Fi file names and dates, package updates, NetworkManager's log from that
+  evening; any line mentioning a password is dropped) and puts it in his log, so it reaches
+  pi.log on the PC with no SSH.
+
 ## 0.84.0 (2026-12-27)
 
 - His own mind, step 2 of his neural networks. Claude's answers to what his local mind couldn't

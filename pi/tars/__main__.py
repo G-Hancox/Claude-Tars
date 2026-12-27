@@ -29,6 +29,27 @@ def optional(name, factory):
         return None
 
 
+def _wifi_report(path="/var/lib/claude-tars/wifi-report.txt", done="~/.claude_tars_wifi_report_sent"):
+    """setup-system.sh's one-time report on the vanished Wi-Fi network: into the log once, so the
+    PC copies it (pi.log). No passwords in it."""
+    import os
+    done = os.path.expanduser(done)
+    try:
+        if not os.path.exists(path) or os.path.exists(done):
+            return False
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = [ln.rstrip() for ln in f][:250]
+        print("----- Wi-Fi report (why his saved network vanished) -----")
+        for ln in lines:
+            if ln and not any(w in ln.lower() for w in ("psk", "password", "passwd")):
+                print("wifi-report: " + ln[:300])
+        print("----- end of Wi-Fi report -----")
+        open(done, "w").close()
+        return True
+    except OSError:
+        return False
+
+
 def main():
     from . import logbuf
     logbuf.install()                     # keep recent lines for the PC to copy (GET /log)
@@ -38,6 +59,7 @@ def main():
     ap.add_argument("--mock", action="store_true", help="no hardware; for testing on a PC")
     args = ap.parse_args()
 
+    _wifi_report()
     cfg = config_mod.load(args.config)
     if args.port:
         cfg.port = args.port

@@ -1,3 +1,4 @@
+import os
 import unittest
 
 from tars import selfcheck
@@ -145,3 +146,21 @@ class MissingWifiTests(unittest.TestCase):
         self.assertIs(selfcheck.saved_wifi(run), False)
         run = lambda *a, **k: SimpleNamespace(stdout="802-11-wireless\n802-3-ethernet\n")  # noqa: E731
         self.assertIs(selfcheck.saved_wifi(run), True)
+
+
+class WifiReportTests(unittest.TestCase):
+    def test_logged_once_without_passwords(self):
+        import contextlib
+        import io
+        import tempfile
+        from tars.__main__ import _wifi_report
+        d = tempfile.mkdtemp()
+        rep, done = os.path.join(d, "r.txt"), os.path.join(d, "sent")
+        with open(rep, "w") as f:
+            f.write("== files ==\nHouse.nmconnection 2026-12-20\npsk=secret\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(_wifi_report(rep, done))
+            self.assertFalse(_wifi_report(rep, done))
+        self.assertIn("wifi-report: House.nmconnection", out.getvalue())
+        self.assertNotIn("secret", out.getvalue())
