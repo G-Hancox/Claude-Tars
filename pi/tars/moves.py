@@ -64,7 +64,7 @@ MOVES = {
                   (30, 30, 30, 30, 1.0),    # 2b. finish the swing: legs come up so he tips onto them
                   (60, 60, 33, 33, 0.6),    # 3. steady push out front (slower)
                   ("pause", 0.3),           #    and hold it, so he's settled
-                  (20, 20, 30, 30, 0.65),   # 4a. the legs push the body down flat on its base
+                  (20, 20, 30, 30, 1.0),    # 4a. the legs push the body down flat on its base
                   (10, 10, 30, 30, 1.0),    # 4b. lift the legs high, well off the floor
                   (25, 25, 52, 51, 1.0),    # 4c. swing them forward through the air
                   (50, 50, 50, 50, 1.0)],   # 4d. bring them down in front: standing again

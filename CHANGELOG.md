@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.85.2 (2026-12-27)
+
+- Step forward (body first): phase 4a (body down flat) at full speed, as G set it.
+
 ## 0.85.1 (2026-12-27)
 
 - Step forward (body first) walks: G's positions and speeds from today's Step timing are now the
