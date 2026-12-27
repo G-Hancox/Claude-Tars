@@ -29,6 +29,14 @@ def value_to_us(value):
     return 500 + value / 600 * 2000
 
 
+def with_speeds(steps, speeds):
+    """G's own speed for each keyframe that moves (pauses kept), when he's set them."""
+    if not speeds or len(speeds) != sum(1 for st in steps if st[0] != "pause"):
+        return steps
+    it = iter(speeds)
+    return [st if st[0] == "pause" else (*st[:4], next(it)) for st in steps]
+
+
 FORWARD = ("step_forward", "step_forward_lift", "walk_forward")
 
 
@@ -212,7 +220,7 @@ class Legs:
     # ---- worker -------------------------------------------------------------
 
     def _run(self, name, times):
-        steps = MOVES[name]["steps"]
+        steps = with_speeds(MOVES[name]["steps"], (getattr(self._cfg, "move_speeds", None) or {}).get(name))
         if name in FORWARD:
             steps = reach(steps, getattr(self._cfg, "step_reach", 1.0))
         if name in WALKING:

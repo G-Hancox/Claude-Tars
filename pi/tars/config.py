@@ -45,6 +45,8 @@ class Config:
     move_time_scale: float = 1.0    # bigger = slower moves
     step_reach: float = 1.0         # forward moves: how far the legs swing out front (1 = TARS-AI's;
                                     # 1.5 = half again as far, for more forward lean). 0.5-2.0
+    move_speeds: dict = field(default_factory=dict)   # {"step_forward_lift": [0.9, ...]}: G's own speed
+                                    # for each keyframe of a move (Endurance → Legs → Step timing)
     step_height: float = 1.0        # walking moves: how far the legs push down and pull up (1 = TARS-AI's;
                                     # 1.5 = half again as much, a bigger rock forward and back). 0.5-2.0
     easing: float = 0.6             # 0 = constant speed, 1 = soft start and stop
@@ -238,6 +240,19 @@ def save_legs(path, values):
             if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0.5 <= v <= 2.0:
                 raise ValueError(f"{k} must be between 0.5 and 2.0")
             clean[k] = round(float(v), 2)
+            continue
+        if k == "move_speeds":                     # {move: [speed per keyframe, 0.05-1]}
+            from .moves import MOVES, speeds_of
+            if not isinstance(v, dict):
+                raise ValueError("move_speeds must be {move: [speeds]}")
+            out = {}
+            for name, sp in v.items():
+                if name not in MOVES or not isinstance(sp, list) or len(sp) != len(speeds_of(name)):
+                    raise ValueError(f"move_speeds for {name!r} needs one speed per step")
+                if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and 0.05 <= x <= 1 for x in sp):
+                    raise ValueError("each speed must be between 0.05 (slow) and 1 (fast)")
+                out[name] = [round(float(x), 2) for x in sp]
+            clean[k] = out
             continue
         if k not in LEG_KEYS:
             raise ValueError(f"{k} isn't a leg calibration setting")

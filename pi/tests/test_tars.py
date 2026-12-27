@@ -1946,3 +1946,32 @@ class StepHeightTests(unittest.TestCase):
         self.assertEqual(big[3][:2], (20.0, 20.0))     # pull up 30 -> 20
         self.assertEqual([s[2:] for s in big], [s[2:] for s in steps])   # swings untouched
         self.assertEqual(rock([(95, 5, 50, 50, 0.9)], 2.0), [(100.0, 1.0, 50, 50, 0.9)])
+
+
+class StepTimingTests(unittest.TestCase):
+    def test_own_speeds_replace_each_keyframes_and_keep_pauses(self):
+        from tars.legs import with_speeds
+        from tars.moves import MOVES, speeds_of
+        steps = MOVES["step_forward_lift"]["steps"]
+        n = len(speeds_of("step_forward_lift"))
+        self.assertEqual(len(MOVES["step_forward_lift"]["phases"]), n)
+        mine = with_speeds(steps, [0.5] * n)
+        self.assertEqual([s for s in mine if s[0] == "pause"], [s for s in steps if s[0] == "pause"])
+        self.assertTrue(all(s[4] == 0.5 for s in mine if s[0] != "pause"))
+        self.assertEqual([s[:4] for s in mine], [s[:4] for s in steps])
+        self.assertIs(with_speeds(steps, [0.5]), steps)          # wrong count: built-in kept
+
+    def test_timing_is_a_saved_setting(self):
+        import json
+        import tempfile
+        from tars import config as config_mod
+        from tars.moves import speeds_of
+        path = tempfile.mktemp(suffix=".json")
+        with open(path, "w") as f:
+            json.dump({}, f)
+        n = len(speeds_of("step_forward_lift"))
+        saved = config_mod.save_legs(path, {"move_speeds": {"step_forward_lift": [0.4] * n}})
+        self.assertEqual(saved["move_speeds"]["step_forward_lift"], [0.4] * n)
+        self.assertEqual(config_mod.load(path).move_speeds["step_forward_lift"], [0.4] * n)
+        with self.assertRaises(ValueError):
+            config_mod.save_legs(path, {"move_speeds": {"step_forward_lift": [2] * n}})

@@ -233,6 +233,7 @@ input:focus{border-color:var(--amber)}
     <div class="lhold" style="margin-top:8px;gap:12px"><span style="flex:none">Step height</span>
       <input type="range" id="lrock" min="0.5" max="2" step="0.1" value="1" style="width:220px;height:auto;accent-color:var(--amber)">
       <b id="lrockv" style="min-width:40px">1×</b><small id="lrockt">how far the legs push down and pull up on steps (the rock that tips him forward)</small></div>
+    <div id="ltiming" style="margin-top:12px"></div>
     <div class="btns" style="grid-template-columns:auto repeat(5,1fr);margin-top:10px;align-items:center">
       <span style="font-size:10px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase">Test after saving</span>
       <button data-ltest="stand">Stand</button><button data-ltest="step_forward">One step forward</button><button data-ltest="step_forward_lift">Step forward (body first)</button><button data-ltest="step_backward">One step back</button><button id="lstop" class="warn">Stop</button></div>
@@ -427,11 +428,25 @@ function moveTo(j,v){const d=LG&&LG.joints&&LG.joints[j];if(!d)return;v=Math.max
   clearTimeout(lsendT[j]);lsendT[j]=setTimeout(()=>legs("legs_hold",{joint:j,value:v}),120)}
 function showReach(v){$("lreachv").textContent=(+v).toFixed(1)+"×";$("lreacht").textContent=(+v==1?"as designed":(+v>1?"swings further out front: more lean":"shorter swing"))+(v>1.5?" · stand close the first time":"")}
 function showRock(v){$("lrockv").textContent=(+v).toFixed(1)+"×";$("lrockt").textContent=(+v==1?"as designed":(+v>1?"bigger push down and pull up: more rock":"smaller rock"))+(v>1.4?" · stand close: a big rock can tip him":"")}
+function drawTiming(){const box=$("ltiming");if(!box)return;box.innerHTML="";const T=(LG&&LG.timing)||{},mv="step_forward_lift",d=T[mv];if(!d)return;
+  const head=el("div","lhold");head.style.gap="12px";head.append(el("span",null,"Step timing · Step forward (body first)"));
+  const reset=el("button",null,"Reset");reset.title="Back to the built-in speeds";reset.onclick=()=>legs("legs_save",{save:{},timing:{move:mv,speeds:null}});head.append(reset);
+  head.append(el("small",null,"each phase's speed: right = faster, left = slower. Saved as you let go; test with Step forward (body first)."));box.append(head);
+  const now=d.now.slice();
+  d.phases.forEach((lab,i)=>{const row=el("div","lhold");row.style.gap="12px";row.style.marginTop="4px";
+    const name=el("span",null,lab);name.style.flex="none";name.style.minWidth="210px";
+    const sl=el("input");sl.type="range";sl.min=0.05;sl.max=1;sl.step=0.05;sl.value=now[i];sl.style.width="200px";sl.style.height="auto";sl.style.accentColor="var(--amber)";
+    const v=el("b",null,(+now[i]).toFixed(2));v.style.minWidth="40px";
+    const def=el("small",null,now[i]!=d.default[i]?"built-in "+d.default[i]:"");
+    sl.oninput=()=>{v.textContent=(+sl.value).toFixed(2)};
+    sl.onchange=()=>{now[i]=+sl.value;legs("legs_save",{save:{},timing:{move:mv,speeds:now}})};
+    row.append(name,sl,v,def);box.append(row)})}
 function showSpeed(v){$("lspeedv").textContent=(+v).toFixed(1)+"×";$("lspeedt").textContent="one step forward ≈ "+(2.76/v).toFixed(1)+" s"+(v>2?" · fast: watch for slipping and wobble":"")}
 function drawLegs(){const J=(LG&&LG.joints)||{},N=(LG&&LG.names)||{};lstat();$("lhold").checked=!!(LG&&LG.hold_after_move);
   if(LG&&LG.move_time_scale){const v=Math.round(10/LG.move_time_scale)/10;$("lspeed").value=v;showSpeed(v)}
   if(LG&&LG.step_reach){$("lreach").value=LG.step_reach;showReach(LG.step_reach)}
   if(LG&&LG.step_height){$("lrock").value=LG.step_height;showRock(LG.step_height)}
+  drawTiming();
   const t=$("ltable");t.innerHTML="";
   ["Servo","Move it (0–600)",...LCOLS.map(c=>c[0])].forEach(h=>t.append(el("div","h",h)));
   LROWS.forEach(([j,lab,kind])=>{const d=J[j],nm=N[j]||[];

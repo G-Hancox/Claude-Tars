@@ -52,6 +52,10 @@ MOVES = {
         "about": "One step forward, body first: lift the body, swing it forward between the planted "
                  "legs, push to steady it, then bring the legs forward under it (G's order, as "
                  "gptars' TARS walks). Same leg directions as step_forward.",
+        # one label per keyframe that moves (pauses skipped): the Step timing sliders
+        "phases": ["Start from standing", "1. Body up", "2a. Start the swing forward",
+                   "2b. Finish the swing (catch)", "3. Steady push", "4a. Set the body down",
+                   "4b. Legs off the floor", "4c. Legs swing forward", "Back to standing"],
         "steps": [(50, 50, 50, 50, 0.9),
                   (75, 75, 50, 50, 0.9),    # 1. body up: legs push down, body off its base
                   (75, 75, 40, 40, 0.75),   # 2a. start the swing forward (a firm start to tip him)
@@ -130,6 +134,16 @@ MOVES = {
 # Moves that change where the robot is (the rest are on the spot).
 TRAVEL = {"step_forward", "step_forward_lift", "step_backward", "walk_forward",
           "turn_left", "turn_right", "turn_left_slow", "turn_right_slow"}
+
+
+def timed(name):
+    """The moves whose keyframe speeds G can tune one by one (Endurance → Legs → Step timing)."""
+    return [n for n, m in MOVES.items() if m.get("phases")] if name is None else bool(MOVES[name].get("phases"))
+
+
+def speeds_of(name):
+    """The default speed of each keyframe that moves, in order."""
+    return [st[4] for st in MOVES[name]["steps"] if st[0] != "pause"]
 
 
 def check():

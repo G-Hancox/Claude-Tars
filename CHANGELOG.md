@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.76.0 (2026-12-26)
+
+- Step timing (Endurance → Legs): a speed slider for each phase of "Step forward (body first)"
+  (body up, start of the swing, the catch, the steady push, setting down, legs forward...),
+  saved on his Pi as move_speeds and used from the next step. Reset puts the built-in speeds back.
+
 ## 0.75.2 (2026-12-26)
 
 - step_forward_lift: a higher lift to start, then the swing in two parts: a firm start to tip
