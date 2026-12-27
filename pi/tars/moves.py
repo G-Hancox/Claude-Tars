@@ -55,7 +55,8 @@ MOVES = {
         # one label per keyframe that moves (pauses skipped): the Step timing sliders
         "phases": ["Start from standing", "1. Body up", "2a. Start the swing forward",
                    "2b. Finish the swing (catch)", "3. Steady push", "4a. Set the body down",
-                   "4b. Legs off the floor", "4c. Legs swing forward", "Back to standing"],
+                   "4b. Lift the legs high", "4c. Legs swing forward (in the air)",
+                   "4d. Legs down in front"],
         "steps": [(50, 50, 50, 50, 0.9),
                   (75, 75, 50, 50, 0.9),    # 1. body up: legs push down, body off its base
                   (75, 75, 40, 40, 0.75),   # 2a. start the swing forward (a firm start to tip him)
@@ -65,9 +66,9 @@ MOVES = {
                                             #    (its own move, so its Step timing slider works)
                   ("pause", 0.3),           #    and hold it, so he's settled
                   (55, 55, 30, 30, 0.6),    # 4a. set the body down gently on its base
-                  (42, 42, 30, 30, 0.7),    # 4b. legs just off the floor
-                  (42, 42, 50, 50, 0.8),    # 4c. legs swing forward under him
-                  (50, 50, 50, 50, 0.9)],
+                  (25, 25, 30, 30, 0.8),    # 4b. lift the legs high, well off the floor
+                  (25, 25, 50, 50, 0.8),    # 4c. swing them forward through the air
+                  (50, 50, 50, 50, 0.7)],   # 4d. bring them down in front: standing again
     },
     "step_backward": {
         "about": "One step backward.",

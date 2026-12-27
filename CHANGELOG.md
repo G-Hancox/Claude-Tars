@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.79.2 (2026-12-26)
+
+- step_forward_lift's second half now matches gptars' TARS frame by frame: after the body
+  lands, the legs lift high off the floor, swing forward through the air, and come down in
+  front (they only lifted a little before, so they dragged). Still nine phases, so saved
+  Step timing carries over; the last three sliders are renamed to match.
+
 ## 0.79.1 (2026-12-26)
 
 - Fixed CASE's panel blinking: while he was running, the "is he off?" check came out undefined
