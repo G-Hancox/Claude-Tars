@@ -250,8 +250,8 @@ def save_legs(path, values):
             for name, sp in v.items():
                 if name not in MOVES or not isinstance(sp, list) or len(sp) != len(speeds_of(name)):
                     raise ValueError(f"move_speeds for {name!r} needs one speed per step")
-                if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and 0.05 <= x <= 1 for x in sp):
-                    raise ValueError("each speed must be between 0.05 (slow) and 1 (fast)")
+                if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and 0.05 <= x <= 2 for x in sp):
+                    raise ValueError("each speed must be between 0.05 (slow) and 2 (fastest)")
                 out[name] = [round(float(x), 2) for x in sp]
             clean[k] = out
             continue

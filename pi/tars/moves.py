@@ -180,7 +180,7 @@ def check():
                 if len(s) != 2 or not 0 <= s[1] <= 5:
                     raise ValueError(f"{name}: bad pause {s}")
                 continue
-            if len(s) != 5 or not 0 < s[4] <= 1:
+            if len(s) != 5 or not 0 < s[4] <= 2:
                 raise ValueError(f"{name}: bad step {s}")
             for p in s[:4]:
                 if p is not None and not 1 <= p <= 100:

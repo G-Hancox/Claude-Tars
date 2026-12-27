@@ -1975,7 +1975,7 @@ class StepTimingTests(unittest.TestCase):
         self.assertEqual(saved["move_speeds"]["step_forward_lift"], [0.4] * n)
         self.assertEqual(config_mod.load(path).move_speeds["step_forward_lift"], [0.4] * n)
         with self.assertRaises(ValueError):
-            config_mod.save_legs(path, {"move_speeds": {"step_forward_lift": [2] * n}})
+            config_mod.save_legs(path, {"move_speeds": {"step_forward_lift": [2.5] * n}})
 
 
 class EveryPhaseMovesTests(unittest.TestCase):
@@ -2060,3 +2060,26 @@ class LookUpTests(unittest.TestCase):
         legs.start("stand")
         self.assertTrue(wait_for(lambda: not legs.busy()))
         self.assertNotEqual(lean, round(legs.percent_to_value("left_leg", 50)))
+
+
+class FasterThanOneTests(unittest.TestCase):
+    def test_speed_two_is_quicker_than_one_and_saves(self):
+        import tempfile
+        from tars import config as config_mod
+        from tars.moves import speeds_of
+        times = {}
+        for sp in (1.0, 2.0):
+            legs, pwm, cfg = make_legs()
+            legs._keyframe((60, 60, 60, 60), 1.0)        # positions known (first move is slow)
+            slept = []
+            legs._sleep = slept.append
+            legs._keyframe((80, 80, 30, 30), sp)
+            times[sp] = sum(slept)
+        self.assertLess(times[2.0], times[1.0] * 0.6)
+        path = tempfile.mktemp(suffix=".json")
+        with open(path, "w") as f:
+            json.dump({}, f)
+        n = len(speeds_of("step_forward_lift"))
+        config_mod.save_legs(path, {"move_speeds": {"step_forward_lift": [2.0] * n}})
+        with self.assertRaises(ValueError):
+            config_mod.save_legs(path, {"move_speeds": {"step_forward_lift": [2.5] * n}})

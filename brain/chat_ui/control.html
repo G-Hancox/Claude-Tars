@@ -459,6 +459,7 @@ function drawTiming(){const box=$("ltiming");if(!box)return;box.innerHTML="";con
   head.append(reset,save,rpos);box.append(head);
   box.append(el("small",null,"Heights: 1 = legs up (body down on its base), 100 = legs pushed down (body lifted). Swings: under 50 = forward, over 50 = back. 50 = standing. "
     +"Go here moves him to that phase and holds it, at that phase's speed; Prev / Next walk through the step one phase at a time. "
+    +"Speed goes up to 2: above 1 is faster than the built-in fastest, and past about 1.5 the servos may not keep up (the move gets jerky, not quicker). "
     +(d.poses_mine?"Your own positions are in use"+(mv.startsWith("turn")?".":", so Forward reach and Step height don't change this move."):(mv.startsWith("turn")?"":"Saving positions makes them exact: Forward reach and Step height then stop changing this move."))));
   const step=el("div","lhold");step.style.gap="10px";step.style.marginTop="6px";
   const prev=el("button",null,"◀ Prev"),next=el("button",null,"Next ▶"),at=el("b",null,TPi<0?"not started":"at: "+d.phases[TPi]);
@@ -477,9 +478,10 @@ function drawTiming(){const box=$("ltiming");if(!box)return;box.innerHTML="";con
       n.onchange=()=>{const x=Math.max(1,Math.min(100,+n.value||50));n.value=x;TP[i][k]=x;TPdirty=true;n.style.color=x!==+def?"var(--amber2)":"";
         save.disabled=false;save.textContent="Save positions";if(live.checked)go(i)};
       cells.push(n)});
-    const sl=el("input");sl.type="range";sl.min=0.05;sl.max=1;sl.step=0.05;sl.value=now[i];sl.style.width="140px";sl.style.height="auto";sl.style.accentColor="var(--amber)";
+    const sl=el("input");sl.type="range";sl.min=0.05;sl.max=2;sl.step=0.05;sl.value=now[i];sl.style.width="140px";sl.style.height="auto";sl.style.accentColor="var(--amber)";
     const v=el("b",null,(+now[i]).toFixed(2));if(now[i]!=d.default[i])v.title="built-in "+d.default[i];
-    sl.oninput=()=>{v.textContent=(+sl.value).toFixed(2)};
+    const tint=()=>v.style.color=+sl.value>1?"var(--amber2)":"";tint();
+    sl.oninput=()=>{v.textContent=(+sl.value).toFixed(2);tint()};
     sl.onchange=()=>{now[i]=+sl.value;legs("legs_save",{save:{},timing:{move:mv,speeds:now}})};
     const g=el("button",null,"Go here");g.onclick=()=>go(i);
     cells.push(sl,v,g);const wrap=[];cells.forEach(c=>grid.append(c));rows.push({style:{set background(x){cells.forEach(c=>c.style.background=x)}}})});

@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.87.1 (2026-12-27)
+
+- Step timing speeds go up to 2 (was 1). Above 1 is faster than the built-in fastest (2 is twice
+  as quick as 1); the number turns orange there. Past about 1.5 the servos may not keep up.
+
 ## 0.87.0 (2026-12-27)
 
 - walk(steps, move, stop_at_mm): walking with his eyes open. A picture after every step (sent

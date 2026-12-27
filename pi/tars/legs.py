@@ -144,7 +144,7 @@ class Legs:
         pose = [max(1.0, min(100.0, float(x))) for x in percents]
         if len(pose) != 4:
             raise ValueError("a position is four numbers: left height, right height, left swing, right swing")
-        speed = max(0.05, min(1.0, float(speed)))
+        speed = max(0.05, min(2.0, float(speed)))
         with self._state:
             if self._thread and self._thread.is_alive():
                 raise Busy(f"already doing {self._move}")
@@ -318,7 +318,10 @@ class Legs:
         distance = max((abs(targets[j] - start[j]) for j in targets), default=0)
         if distance < 0.5:
             return
-        per_unit = self._cfg.move_time_scale * (0.026 * (1 - speed) + 0.004)
+        # speed 1 is the built-in fastest; above it (up to 2, G's own Step timing) is that much
+        # quicker again, until the servos themselves can't keep up
+        base = 0.026 * (1 - speed) + 0.004 if speed <= 1 else 0.004 / speed
+        per_unit = self._cfg.move_time_scale * base
         duration = max(0.05, distance * per_unit)
         frames = max(1, math.ceil(duration * FRAME_HZ))
         ease = self._cfg.easing
