@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.79.1 (2026-12-26)
+
+- Fixed CASE's panel blinking: while he was running, the "is he off?" check came out undefined
+  instead of false, which made the page flip his panel to its collapsed off look on every
+  other refresh (every 2.5 s). Found by watching his panel's classes live.
+
 ## 0.79.0 (2026-12-26)
 
 - Chat window layout: TARS's panel, then CASE's, then the chat (both robots on the left).

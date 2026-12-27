@@ -457,7 +457,7 @@ function pickTab(t,save=true){tab=t;if(save)try{localStorage.setItem("chatTab",t
   f.classList.toggle("case",t==="case"); f.classList.toggle("both",t==="both"); f.classList.toggle("live",t==="live");
   $("livenote").hidden=t!=="live"; caseMic(); hushRow(); log.scrollTop=log.scrollHeight}
 function caseOn(){const c=(st.siblings||{}).CASE;return c&&!c.off?c:null}
-function caseOff(){const c=(st.siblings||{}).CASE, off=!c||c.off, side=$("caseside");side.classList.toggle("off",off);
+function caseOff(){const c=(st.siblings||{}).CASE, off=!c||!!c.off, side=$("caseside");side.classList.toggle("off",off);
   $("c_offnote").hidden=!off; if(!off)return;
   const enabled=c&&c.enabled;
   $("c_state").textContent=enabled?"STARTING":"NOT ENABLED"; $("c_ring").className="ring off";
