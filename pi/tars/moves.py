@@ -56,8 +56,10 @@ MOVES = {
                   (72, 72, 50, 50, 0.9),    # 1. body up: legs push down, body off its base
                   (72, 72, 30, 30, 0.85),   # 2. body swings forward between the planted legs
                   (80, 80, 30, 30, 0.9),    # 3. push again to steady him out front
-                  (30, 30, 30, 30, 0.9),    # 4a. body down on its base, legs off the floor
-                  (30, 30, 50, 50, 0.85),   # 4b. legs come forward under him
+                  ("pause", 0.3),           #    and hold it, so he's settled
+                  (55, 55, 30, 30, 0.6),    # 4a. set the body down gently on its base
+                  (42, 42, 30, 30, 0.7),    # 4b. legs just off the floor
+                  (42, 42, 50, 50, 0.8),    # 4c. legs swing forward under him
                   (50, 50, 50, 50, 0.9)],
     },
     "step_backward": {

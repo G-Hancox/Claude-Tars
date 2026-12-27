@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.75.1 (2026-12-26)
+
+- step_forward_lift: after the steadying push he holds it a moment, sets his body down gently,
+  and only then lifts the legs a little and swings them forward. Pulling the legs straight up
+  right after the push dropped him over backwards.
+
 ## 0.75.0 (2026-12-26)
 
 - A second forward step to try, step_forward_lift ("Step forward (body first)" on Endurance →
