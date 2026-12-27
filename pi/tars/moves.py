@@ -59,9 +59,10 @@ MOVES = {
         "steps": [(50, 50, 50, 50, 0.9),
                   (75, 75, 50, 50, 0.9),    # 1. body up: legs push down, body off its base
                   (75, 75, 40, 40, 0.75),   # 2a. start the swing forward (a firm start to tip him)
-                  (82, 82, 33, 33, 0.6),    # 2b. finish it slower, pushing more as he comes over,
-                                            #     so the legs catch him instead of letting him drop
-                  (82, 82, 33, 33, 0.9),    # 3. hold the push to steady him out front
+                  (78, 78, 33, 33, 0.6),    # 2b. finish it slower, pushing a little more as he
+                                            #     comes over, so the legs catch him
+                  (85, 85, 33, 33, 0.9),    # 3. the thrust: push down to steady him out front
+                                            #    (its own move, so its Step timing slider works)
                   ("pause", 0.3),           #    and hold it, so he's settled
                   (55, 55, 30, 30, 0.6),    # 4a. set the body down gently on its base
                   (42, 42, 30, 30, 0.7),    # 4b. legs just off the floor

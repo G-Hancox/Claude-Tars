@@ -1975,3 +1975,12 @@ class StepTimingTests(unittest.TestCase):
         self.assertEqual(config_mod.load(path).move_speeds["step_forward_lift"], [0.4] * n)
         with self.assertRaises(ValueError):
             config_mod.save_legs(path, {"move_speeds": {"step_forward_lift": [2] * n}})
+
+
+class EveryPhaseMovesTests(unittest.TestCase):
+    def test_every_tunable_phase_after_the_first_actually_moves(self):
+        from tars.moves import MOVES, timed
+        for name in timed(None):
+            st = [s for s in MOVES[name]["steps"] if s[0] != "pause"]
+            for a, b, label in zip(st, st[1:], MOVES[name]["phases"][1:]):
+                self.assertNotEqual(a[:4], b[:4], f"{name}: {label} doesn't move, so its slider does nothing")

@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.76.3 (2026-12-26)
+
+- step_forward_lift: phase 3 (the steady push) didn't move at all (same position as 2b), so its
+  Step timing slider did nothing and the thrust after the swing came at 2b's speed. The thrust
+  is now phase 3's own move. A test checks that every tunable phase moves.
+
 ## 0.76.2 (2026-12-26)
 
 - The robots tell each other what they're saying: the turn-taking note each leaves when he
