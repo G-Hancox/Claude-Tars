@@ -51,7 +51,28 @@ def before_speaking(text, filler=False, clock=time.time, sleep=time.sleep):
     try:
         os.makedirs(os.path.dirname(_note(tars_robot.KEY)), exist_ok=True)
         with open(_note(tars_robot.KEY), "w", encoding="utf-8") as f:
-            json.dump({"until": clock() + line_seconds(text)}, f)
+            json.dump({"until": clock() + line_seconds(text), "text": str(text or "")[:600],
+                       "who": tars_robot.NAME}, f)
     except OSError:
         pass
     return True
+
+
+HEARD_LAG_S = 20.0      # the mic and speech-to-text land this long after he's finished, at most
+
+
+def saying_now(clock=time.time):
+    """[(name, text)] of what the other robots are saying out loud right now (or just finished):
+    "I'm saying this" from their own notes, so what the mic picks up can be told apart from G."""
+    out = []
+    for key in tars_robot.ROBOTS:
+        if key == tars_robot.KEY:
+            continue
+        try:
+            with open(_note(key), encoding="utf-8") as f:
+                note = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if note.get("text") and float(note.get("until", 0)) + HEARD_LAG_S > clock():
+            out.append((note.get("who") or tars_robot.ROBOTS[key]["name"], note["text"]))
+    return out

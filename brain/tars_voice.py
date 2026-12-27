@@ -556,6 +556,11 @@ class Voice:
         last minute; a close match is the other robot, not G. Returns his name, or None."""
         if len(_words(text)) < 3:
             return None                                   # too short to tell: G's "yes" stays G's
+        if rows is None:                                  # his own word first: "I'm saying this"
+            import tars_turns
+            for name, said in tars_turns.saying_now():
+                if echo_of(text, said):
+                    return name
         import datetime as _dt
         import tars_threads
         now = now or _dt.datetime.now()

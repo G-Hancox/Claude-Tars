@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.76.2 (2026-12-26)
+
+- The robots tell each other what they're saying: the turn-taking note each leaves when he
+  speaks now carries his words, and what the mic hears is checked against the other's note
+  first (then his transcript). Only what's heard out loud is affected; their group chat,
+  pictures and back-and-forth go straight between the brains as before.
+
 ## 0.76.1 (2026-12-26)
 
 - TARS no longer takes CASE's voice for G's: when the mic picks up the other robot talking

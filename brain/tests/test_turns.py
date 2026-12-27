@@ -128,3 +128,21 @@ class HearsTheOtherRobotTests(unittest.TestCase):
         self.assertTrue(tars_voice.babble("the living room, totally not in yet, no, no, no, no, no, no, no"))
         self.assertFalse(tars_voice.babble("no no I said turn left"))
         self.assertFalse(tars_voice.babble("Thank you very much, thank you very much."))
+
+
+class SayingNowTests(TurnTests):
+    def test_the_other_robots_own_note_says_what_hes_saying(self):
+        import tars_turns
+        other = next(k for k in tars_robot.ROBOTS if k != tars_robot.KEY)
+        with open(os.path.join(self.dir, f"speaking-{other}.json"), "w") as f:
+            json.dump({"until": 1010.0, "text": "I will note that classification for my records.",
+                       "who": "CASE"}, f)
+        self.assertEqual(tars_turns.saying_now(clock=lambda: 1020.0),
+                         [("CASE", "I will note that classification for my records.")])
+        self.assertEqual(tars_turns.saying_now(clock=lambda: 1040.0), [])        # long finished
+
+    def test_his_note_carries_his_words(self):
+        self.go("Morning, Gabe.")
+        with open(os.path.join(self.dir, f"speaking-{tars_robot.KEY}.json")) as f:
+            note = json.load(f)
+        self.assertEqual((note["text"], note["who"]), ("Morning, Gabe.", tars_robot.NAME))
