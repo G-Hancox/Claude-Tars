@@ -9,14 +9,14 @@ import base64
 import inspect
 import os
 
-LOCAL_TOOLS = ("look", "watch", "move", "stop", "list_moves", "sensors", "diagnose", "levels", "voice", "personality", "sounds",
+LOCAL_TOOLS = ("look", "watch", "move", "walk", "look_up", "stop", "list_moves", "sensors", "diagnose", "levels", "voice", "personality", "sounds",
                "play_sound", "show", "remember", "recall", "forget", "diary", "read_diary", "search_memory",
                "seen", "wonder", "wondering", "answered", "group_message", "shared_picture", "lesson", "lessons", "drop_lesson",
                "becoming", "who_i_am_becoming", "drop_becoming",
                "fillers", "add_filler", "drop_filler", "filler_timing", "heard_wrong", "pronounce", "people", "learn_voice",
                "learn_face", "forget_person", "rename_person")
 
-MOVES = ("move",)                       # never in an idle moment, only when G asks
+MOVES = ("move", "walk")                # never in an idle moment, only when G asks
 
 _TYPES = {int: "integer", float: "number", bool: "boolean", str: "string"}
 _mcp = None

@@ -441,7 +441,7 @@ function moveTo(j,v){const d=LG&&LG.joints&&LG.joints[j];if(!d)return;v=Math.max
 function showReach(v){$("lreachv").textContent=(+v).toFixed(1)+"×";$("lreacht").textContent=(+v==1?"as designed":(+v>1?"swings further out front: more lean":"shorter swing"))+(v>1.5?" · stand close the first time":"")}
 function showRock(v){$("lrockv").textContent=(+v).toFixed(1)+"×";$("lrockt").textContent=(+v==1?"as designed":(+v>1?"bigger push down and pull up: more rock":"smaller rock"))+(v>1.4?" · stand close: a big rock can tip him":"")}
 let TP=null,TPi=-1,TPdirty=false,TPmv="step_forward_lift";   // Step timing: positions being edited, the phase he's at, which move
-const TPNAMES={step_forward_lift:"Step forward",step_backward:"Step back",turn_left:"Turn left",turn_right:"Turn right"};
+const TPNAMES={step_forward_lift:"Step forward",step_backward:"Step back",turn_left:"Turn left",turn_right:"Turn right",look_up:"Look up"};
 function drawTiming(){const box=$("ltiming");if(!box)return;box.innerHTML="";const T=(LG&&LG.timing)||{};if(!T[TPmv])TPmv=Object.keys(T)[0];const mv=TPmv,d=T[mv];if(!d)return;
   if(!TP||!TPdirty)TP=(d.poses||d.poses_default).map(p=>p.slice());
   const tabs=el("div","seg");tabs.style.marginBottom="8px";

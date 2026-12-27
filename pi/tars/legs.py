@@ -37,7 +37,7 @@ def with_speeds(steps, speeds):
     return [st if st[0] == "pause" else (*st[:4], next(it)) for st in steps]
 
 
-def with_poses(steps, poses):
+def with_poses(steps, poses, hold=False):
     """G's own position for each keyframe that moves (Endurance → Step timing → positions),
     when he's set them: [left height, right height, left swing, right swing] each 1-100. The move
     still ends standing: if his last one isn't, a last step back to standing is added."""
@@ -46,7 +46,7 @@ def with_poses(steps, poses):
         return steps
     it = iter(poses)
     out = [st if st[0] == "pause" else (*[float(x) for x in next(it)], st[4]) for st in steps]
-    if tuple(out[-1][:4]) != STANCE:
+    if tuple(out[-1][:4]) != STANCE and not hold:
         out.append((*STANCE, moving[-1][4]))
     return out
 
@@ -263,7 +263,7 @@ class Legs:
         steps = with_speeds(MOVES[name]["steps"], (getattr(self._cfg, "move_speeds", None) or {}).get(name))
         poses = (getattr(self._cfg, "move_poses", None) or {}).get(name)
         if poses:                      # G set each position by hand: use them exactly as set
-            steps = with_poses(steps, poses)
+            steps = with_poses(steps, poses, hold=bool(MOVES[name].get("holds")))
         else:
             if name in FORWARD:
                 steps = reach(steps, getattr(self._cfg, "step_reach", 1.0))
@@ -287,6 +287,8 @@ class Legs:
         except Exception as e:  # noqa: BLE001 - a dead I2C link etc.: report it, go limp
             self._error = repr(e)
             self.release()
+            return
+        if MOVES[name].get("holds"):       # look_up: stay leaning back until the next move
             return
         if self._cfg.release_after_move and not self._hard:
             self._sleep(0.1)

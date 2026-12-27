@@ -6,6 +6,7 @@ tools - look, move, stop, say, listen - that call TARS over Wi-Fi.
   python tars_mcp.py --check    test the connection to TARS without Claude
 """
 import asyncio
+import time
 import os
 import sys
 import tempfile
@@ -134,7 +135,8 @@ async def move(name: str, times: int = 1) -> str:
     """Do one of TARS's moves and wait until it's finished.
 
     Walking: step_forward, step_backward, walk_forward (a few small shuffling steps),
-    turn_left, turn_right, turn_left_slow, turn_right_slow.
+    turn_left, turn_right, turn_left_slow, turn_right_slow. To go somewhere, walk() is better:
+    a picture after every step. To look up, look_up().
     On the spot: stand, pose, bow, tilt_left, tilt_right, side_side, laugh, excited, swing_legs.
     times: repeat 1-5 times. Each step covers only a few centimetres and takes a few seconds.
     Call list_moves() for descriptions.
@@ -149,6 +151,97 @@ async def move(name: str, times: int = 1) -> str:
         raise ToolError(f"{started} failed: {legs['error']}. The legs have gone limp; tell the user.")
     swapped = f" (ran as {started}: turns are swapped in settings)" if started != name else ""
     return f"Done: {name} x{int(times)}{swapped}, {seconds:.1f} s. {_legs_line(status)}"
+
+
+def _sensor_line(st):
+    """One short line from the Pi's sensors, or None when they aren't fitted."""
+    s = (st or {}).get("sensors")
+    if not s or not s.get("calibrated"):
+        return None
+    bits = [f"in front {s['ahead_mm']} mm" if s.get("ahead_mm") is not None else "in front clear",
+            f"floor ahead {s['floor_mm']} mm" if s.get("floor_mm") is not None else "floor ahead not seen"]
+    if s.get("edge"):
+        bits.append("EDGE AHEAD")
+    if s.get("fallen"):
+        bits.append("TIPPED OVER")
+    return ", ".join(bits)
+
+
+@mcp.tool()
+async def walk(steps: int = 3, move: str = "step_forward", stop_at_mm: int = 0) -> list:
+    """Walk a few steps with your eyes open: a picture after every step, and your sensors
+    checked before each one. Use it to go somewhere ("walk to the wall"): walk a few steps,
+    look at what you got, decide, walk again, until you're there.
+
+    steps: 1-8. move: step_forward (default), step_backward, turn_left or turn_right.
+    stop_at_mm: with sensors fitted, stop once something in front is this close (say 200 to
+    stop about 20 cm from a wall). The Pi refuses forward steps at an edge or obstacle anyway.
+    Without sensors, judge the distance from the pictures, and stop well short of edges."""
+    if move not in ("step_forward", "step_backward", "turn_left", "turn_right"):
+        raise ToolError("move must be step_forward, step_backward, turn_left or turn_right")
+    steps = max(1, min(8, int(steps)))
+    import tars_motion
+    shots, lines, why = [], [], None
+    t0 = time.monotonic()
+    for i in range(1, steps + 1):
+        st = await _call(tars.status)
+        sl = _sensor_line(st)
+        s = st.get("sensors") or {}
+        if move == "step_forward" and sl:
+            if s.get("edge") or s.get("fallen"):
+                why = f"stopped before step {i}: {sl}"
+                break
+            ahead = s.get("ahead_mm")
+            if stop_at_mm and ahead is not None and ahead <= stop_at_mm:
+                why = f"stopped before step {i}: something {ahead} mm in front (you asked to stop at {stop_at_mm})"
+                break
+        try:
+            _, secs, after = await _call(tars.move, move, 1)
+        except asyncio.CancelledError:
+            await asyncio.shield(asyncio.to_thread(tars.stop))
+            raise
+        except ToolError as e:
+            why = f"step {i} wasn't done: {e}"
+            break
+        legs = after["legs"]
+        if legs.get("error"):
+            why = f"step {i} failed: {legs['error']}; the legs went limp"
+            break
+        jpeg = await _call(tars.snapshot)
+        shots.append((time.monotonic() - t0, jpeg))
+        dark = tars_motion.dark_note(jpeg)
+        lines.append(f"step {i}: {secs:.1f} s" + (f"; {_sensor_line(after)}" if _sensor_line(after) else "")
+                     + ("; too dark to see" if dark else ""))
+    out = []
+    if shots:
+        try:
+            out.append(Image(data=tars_motion.sheet(shots), format="jpeg"))
+        except ImportError:
+            pass
+        out.append(Image(data=shots[-1][1], format="jpeg"))
+    sensed = "" if _sensor_line(await _call(tars.status)) else (
+        "\nNo sensors fitted: judge distance from the pictures and stay well back from edges.")
+    out.append((f"{len(shots)} of {steps} done ({move}). " + ("; ".join(lines) or "no steps taken")
+                + (f". {why.capitalize()}." if why else ".")
+                + ("\nFirst picture: one after each step, in order. Second: where you are now." if shots else "")
+                + sensed))
+    return out
+
+
+@mcp.tool()
+async def look_up() -> list:
+    """Lean back from standing and look up (ceilings, shelves, a face above you), then a
+    picture. You stay leaning until your next move or stand. Only from standing: turn first
+    to face the right way, then look up."""
+    st = await _call(tars.status)
+    if st["legs"]["moving"]:
+        raise ToolError("not while moving: wait until you're standing still")
+    await _call(tars.move, "look_up", 1)
+    jpeg = await _call(tars.snapshot)
+    import tars_motion
+    dark = tars_motion.dark_note(jpeg)
+    return [Image(data=jpeg, format="jpeg"),
+            (dark + "\n" if dark else "") + "Looking up (leaning back). move('stand') or any move levels you again."]
 
 
 @mcp.tool()

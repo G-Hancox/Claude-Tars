@@ -21,6 +21,16 @@ window and his self-check.
 
 
 
+## 0.87.0 (2026-12-27)
+
+- walk(steps, move, stop_at_mm): walking with his eyes open. A picture after every step (sent
+  back as one sheet in order plus the latest view) and his sensors checked before each step.
+  With sensors fitted, stop_at_mm stops him short of something in front ("walk to the wall");
+  without them he judges from the pictures. Both minds have it (never in idle moments).
+- look_up: leans him back from standing and holds it so the camera looks up, with a picture
+  (look_up() tool). Only from standing still; any move or stand levels him. Its lean has its own
+  Step timing tab ("Look up") to tune, like the steps.
+
 ## 0.86.0 (2026-12-27)
 
 - "Step forward" (by voice, chat, either mind or the phone page) now runs G's tuned body-first

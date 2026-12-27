@@ -137,6 +137,16 @@ MOVES = {
     },
 }
 
+# Looking up: lean back from standing and hold it, so the camera points up. The only moves that
+# don't end standing ("holds"); any other move starts from standing, so it levels him first.
+MOVES["look_up"] = {
+    "about": "Lean back and hold it, so the camera looks up (from standing only). Any other move, "
+             "or stand, levels him again.",
+    "holds": True,
+    "phases": ["Start from standing", "1. Legs forward, body tips back", "2. Hold looking up"],
+    "steps": [(50, 50, 50, 50, 0.7), (60, 60, 38, 38, 0.5), (65, 65, 30, 30, 0.4)],
+}
+
 # "step_forward" (what he's asked to do by voice, chat and his own minds) runs G's tuned step,
 # step_forward_lift, with G's saved positions and speeds. The first step, kept for comparison:
 MOVES["step_forward_old"] = {"about": "The first step forward, before the body-first one.",
@@ -163,7 +173,7 @@ def check():
     for name, move in MOVES.items():
         steps = move["steps"]
         legs = [s for s in steps if s[0] != "pause"]
-        if not legs or tuple(legs[-1][:4]) != STANCE:
+        if not legs or (tuple(legs[-1][:4]) != STANCE and not move.get("holds")):
             raise ValueError(f"{name} must end standing")
         for s in steps:
             if s[0] == "pause":

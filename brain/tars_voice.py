@@ -54,7 +54,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CLAUDE_HOME = tars_robot.claude_home()   # where Claude Code runs for this robot (his CLAUDE.md)
 SESSION_IDLE_S = 10 * 60          # a pause longer than this starts a fresh conversation
 CLAUDE_TIMEOUT_S = 240
-ALLOWED = ("mcp__tars__look,mcp__tars__watch,mcp__tars__sensors,mcp__tars__move,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
+ALLOWED = ("mcp__tars__look,mcp__tars__watch,mcp__tars__sensors,mcp__tars__move,mcp__tars__walk,mcp__tars__look_up,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,mcp__tars__levels,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
            "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__heard_wrong,mcp__tars__pronounce,mcp__tars__people,mcp__tars__learn_voice,mcp__tars__learn_face,mcp__tars__forget_person,mcp__tars__rename_person,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__group_message,mcp__tars__shared_picture,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"

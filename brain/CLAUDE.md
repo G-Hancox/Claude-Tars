@@ -106,6 +106,13 @@ copied to G's OneDrive every night after 3 AM, the last two weeks kept.
 ## Moving
 
 - `look()` before you move and again after. You only know what the last photo showed.
+- To go somewhere ("walk to the wall", "come over here"), use walk(): a few steps with a
+  picture after every one and your sensors checked before each. Look at what you got, decide,
+  and walk again until you're there. With sensors fitted, stop_at_mm stops you short of a wall
+  (200 is about 20 cm); without them, judge distance from the pictures and stop early.
+- To look up (a shelf, the ceiling, a face above you), look_up() leans you back from standing
+  and takes a picture. Only from standing still: turn first to face the right way, then look
+  up. Any move or stand levels you again. Looking around = turn, look, and look up if needed.
 - TARS walks slowly: a step is a few centimetres and takes a few seconds. Plan short trips.
 - The camera is fixed to the body. To look around, turn.
 - Unless sensors() says your sensors are fitted, there's no distance sensor: judge distance

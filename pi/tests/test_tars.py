@@ -52,7 +52,8 @@ class MoveTableTests(unittest.TestCase):
     def test_every_move_ends_standing_and_is_in_range(self):
         for name, move in MOVES.items():
             legs = [s for s in move["steps"] if s[0] != "pause"]
-            self.assertEqual(tuple(legs[-1][:4]), STANCE, name)
+            if not move.get("holds"):            # look_up holds its lean on purpose
+                self.assertEqual(tuple(legs[-1][:4]), STANCE, name)
             self.assertTrue(move["about"], name)
 
     def test_unit_conversion_matches_tars_ai(self):
@@ -2047,3 +2048,15 @@ def _test_go_here_and_positions_in_calibration(self):
 
 
 ServerTests.test_go_here_and_positions_in_calibration = _test_go_here_and_positions_in_calibration
+
+
+class LookUpTests(unittest.TestCase):
+    def test_look_up_holds_and_next_move_levels_him(self):
+        legs, pwm, cfg = make_legs(release_after_move=True)
+        legs.start("look_up")
+        self.assertTrue(wait_for(lambda: not legs.busy()))
+        self.assertFalse(legs.status()["released"])        # stays leaning back, not limp
+        lean = legs.status()["positions"]["left_leg"]
+        legs.start("stand")
+        self.assertTrue(wait_for(lambda: not legs.busy()))
+        self.assertNotEqual(lean, round(legs.percent_to_value("left_leg", 50)))
