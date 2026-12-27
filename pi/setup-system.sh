@@ -39,7 +39,7 @@ FOUND=0
 for F in "$NMDIR"/*.nmconnection; do
   [ -f "$F" ] && grep -q -E '^type=(wifi|802-11-wireless)' "$F" || continue
   FOUND=1; B="$SAVE/nm/$(basename "$F")"
-  cmp -s "$F" "$B" || { cp -p "$F" "$B"; chmod 600 "$B"; echo "setup: saved a copy of his Wi-Fi network"; }
+  cmp -s "$F" "$B" || { cp -p "$F" "$B"; chmod 600 "$B"; sync; echo "setup: saved a copy of his Wi-Fi network"; }
 done
 for F in /etc/netplan/*.yaml; do
   [ -f "$F" ] && grep -q -E '^ *wifis:' "$F" || continue
@@ -58,6 +58,7 @@ if [ "$FOUND" = 0 ]; then
   done
   if [ "$PUT" = 1 ]; then
     command -v netplan >/dev/null 2>&1 && netplan generate 2>/dev/null
+    sync
     nmcli connection reload 2>/dev/null || true
     echo "setup: his saved Wi-Fi network was missing: put it back from the copy"
   fi

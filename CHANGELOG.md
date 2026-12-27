@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.84.2 (2026-12-27)
+
+- The Wi-Fi report showed why his network vanished: on Dec 26 at 21:45 his network settings were
+  rewritten as empty (0-byte) files, the sign of power going off before the write reached the SD
+  card. The Wi-Fi copy and its restore are now written straight to the card (sync), so the safety
+  net can't be caught the same way. Empty files already count as missing, so they get restored.
+
 ## 0.84.1 (2026-12-27)
 
 - Looking into why his saved Wi-Fi network vanished on Dec 26: on his next start the Pi writes a
