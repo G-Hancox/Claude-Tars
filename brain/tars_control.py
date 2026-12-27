@@ -399,7 +399,7 @@ def do(state, body):
         key = body.get("robot") or "tars"
         if key not in tars_robot.ROBOTS:
             return {"ok": False, "message": "no such robot"}
-        move = body.get("move") if body.get("move") in ("stand", "step_forward", "step_forward_lift", "step_backward") else "stand"
+        move = body.get("move") if body.get("move") in ("stand", "step_forward", "step_forward_lift", "step_forward_old", "step_backward", "turn_left", "turn_right") else "stand"
         try:
             b = state.body(key)
             b.stop() if a == "legs_stop" else b.start_move(move)

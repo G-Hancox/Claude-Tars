@@ -13,7 +13,7 @@ import os
 import threading
 import time
 
-from .moves import MOVES, STANCE
+from .moves import ALIASES, MOVES, STANCE
 
 JOINTS = ("left_height", "right_height", "left_leg", "right_leg")
 FRAME_HZ = 100
@@ -51,7 +51,7 @@ def with_poses(steps, poses):
     return out
 
 
-FORWARD = ("step_forward", "step_forward_lift", "walk_forward")
+FORWARD = ("step_forward", "step_forward_lift", "step_forward_old", "walk_forward")
 
 
 def reach(steps, scale):
@@ -71,7 +71,7 @@ def reach(steps, scale):
     return out
 
 
-WALKING = ("step_forward", "step_forward_lift", "step_backward", "walk_forward")
+WALKING = ("step_forward", "step_forward_lift", "step_forward_old", "step_backward", "walk_forward")
 
 
 def rock(steps, scale):
@@ -126,6 +126,7 @@ class Legs:
             raise ValueError(f"times must be 1 to {self._cfg.max_repeats}")
         if self._cfg.swap_turns and name.startswith("turn_"):
             name = name.replace("left", "~").replace("right", "left").replace("~", "right")
+        asked, name = name, ALIASES.get(name, name)   # "step_forward" is G's tuned step now
         with self._state:
             if self._thread and self._thread.is_alive():
                 raise Busy(f"already doing {self._move}")
@@ -135,7 +136,7 @@ class Legs:
             self._move = name
             self._thread = threading.Thread(target=self._run, args=(name, times), daemon=True)
             self._thread.start()
-        return name
+        return asked
 
     def go_pose(self, percents, speed=0.5):
         """Go to one position and stay there (Step timing's "Go here"): [left height, right

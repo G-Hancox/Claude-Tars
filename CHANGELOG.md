@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.86.0 (2026-12-27)
+
+- "Step forward" (by voice, chat, either mind or the phone page) now runs G's tuned body-first
+  step with his saved positions and speeds. It used to run the first step, which ignored them.
+  That first step is kept as step_forward_old ("Old step forward" in Endurance's test row).
+- Step timing has tabs: Step forward, Step back, Turn left, Turn right, each with its phases,
+  positions, speeds, Go here, Prev / Next and a Test this move button.
+
 ## 0.85.2 (2026-12-27)
 
 - Step forward (body first): phase 4a (body down flat) at full speed, as G set it.

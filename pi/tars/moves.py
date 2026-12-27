@@ -41,9 +41,11 @@ def _turn(direction, slow):
             (45, 45, *legs, 0.9), (52, 52, 50, 50, 0.8), (50, 50, 50, 50, 0.8)]
 
 
+TURN_PHASES = ["Start from standing", "1. Body up", "2. Legs swing opposite ways (the turn)", "3. Body down on its base", "4. Legs back to the middle", "5. Standing"]
+
 MOVES = {
     "step_forward": {
-        "about": "One step forward.",
+        "about": "One step forward (his walking step: the same as step_forward_lift, G's tuned one).",
         "steps": [(50, 50, 50, 50, 0.9), (42, 42, 40, 40, 0.9), (70, 70, 23, 23, 0.9),
                   (30, 30, 30, 30, 0.8), (70, 70, 35, 35, 0.9), (60, 60, 50, 50, 0.9),
                   (50, 50, 50, 50, 0.9)],
@@ -71,6 +73,9 @@ MOVES = {
     },
     "step_backward": {
         "about": "One step backward.",
+        "phases": ["Start from standing", "1. Legs up, swing back a little", "2. Push down, legs far back",
+                   "3. Lift, legs still back", "4. Legs down, coming forward", "5. Push, legs under him",
+                   "6. Standing"],
         "steps": [(50, 50, 50, 50, 0.9), (30, 30, 55, 55, 0.8), (68, 68, 82, 82, 0.8),
                   (30, 30, 70, 70, 0.8), (50, 50, 62, 62, 0.9), (65, 65, 50, 50, 0.9),
                   (50, 50, 50, 50, 0.9)],
@@ -79,8 +84,8 @@ MOVES = {
         "about": "Shuffle forward a few small steps, one leg at a time. Gentler than step_forward.",
         "steps": _walk_forward(),
     },
-    "turn_left": {"about": "Turn left a little.", "steps": _turn("left", False)},
-    "turn_right": {"about": "Turn right a little.", "steps": _turn("right", False)},
+    "turn_left": {"about": "Turn left a little.", "steps": _turn("left", False), "phases": TURN_PHASES},
+    "turn_right": {"about": "Turn right a little.", "steps": _turn("right", False), "phases": TURN_PHASES},
     "turn_left_slow": {"about": "Turn left gently, one leg at a time.", "steps": _turn("left", True)},
     "turn_right_slow": {"about": "Turn right gently, one leg at a time.", "steps": _turn("right", True)},
     "stand": {
@@ -132,8 +137,14 @@ MOVES = {
     },
 }
 
+# "step_forward" (what he's asked to do by voice, chat and his own minds) runs G's tuned step,
+# step_forward_lift, with G's saved positions and speeds. The first step, kept for comparison:
+MOVES["step_forward_old"] = {"about": "The first step forward, before the body-first one.",
+                             "steps": MOVES["step_forward"]["steps"]}
+ALIASES = {"step_forward": "step_forward_lift"}
+
 # Moves that change where the robot is (the rest are on the spot).
-TRAVEL = {"step_forward", "step_forward_lift", "step_backward", "walk_forward",
+TRAVEL = {"step_forward", "step_forward_lift", "step_forward_old", "step_backward", "walk_forward",
           "turn_left", "turn_right", "turn_left_slow", "turn_right_slow"}
 
 

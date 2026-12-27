@@ -241,7 +241,7 @@ input:focus{border-color:var(--amber)}
     <div id="ltiming" style="margin-top:12px"></div>
     <div class="btns" style="grid-template-columns:auto repeat(5,1fr);margin-top:10px;align-items:center">
       <span style="font-size:10px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase">Test after saving</span>
-      <button data-ltest="stand">Stand</button><button data-ltest="step_forward">One step forward</button><button data-ltest="step_forward_lift">Step forward (body first)</button><button data-ltest="step_backward">One step back</button><button id="lstop" class="warn">Stop</button></div>
+      <button data-ltest="stand">Stand</button><button data-ltest="step_forward">One step forward</button><button data-ltest="step_forward_old">Old step forward</button><button data-ltest="step_backward">One step back</button><button id="lstop" class="warn">Stop</button></div>
     <div class="btns" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
       <button id="lpreset">Go to neutral (all four)</button><button id="lrelease" class="warn">Release (limp)</button><button id="lsave" class="hot">Save to his Pi</button></div></div>
   <div class="frame span3" id="people" data-page="people"><div class="label">People <span id="pcount"></span></div>
@@ -440,10 +440,17 @@ function moveTo(j,v){const d=LG&&LG.joints&&LG.joints[j];if(!d)return;v=Math.max
   clearTimeout(lsendT[j]);lsendT[j]=setTimeout(()=>legs("legs_hold",{joint:j,value:v}),120)}
 function showReach(v){$("lreachv").textContent=(+v).toFixed(1)+"×";$("lreacht").textContent=(+v==1?"as designed":(+v>1?"swings further out front: more lean":"shorter swing"))+(v>1.5?" · stand close the first time":"")}
 function showRock(v){$("lrockv").textContent=(+v).toFixed(1)+"×";$("lrockt").textContent=(+v==1?"as designed":(+v>1?"bigger push down and pull up: more rock":"smaller rock"))+(v>1.4?" · stand close: a big rock can tip him":"")}
-let TP=null,TPi=-1,TPdirty=false;   // Step timing: positions being edited, the phase he's at
-function drawTiming(){const box=$("ltiming");if(!box)return;box.innerHTML="";const T=(LG&&LG.timing)||{},mv="step_forward_lift",d=T[mv];if(!d)return;
+let TP=null,TPi=-1,TPdirty=false,TPmv="step_forward_lift";   // Step timing: positions being edited, the phase he's at, which move
+const TPNAMES={step_forward_lift:"Step forward",step_backward:"Step back",turn_left:"Turn left",turn_right:"Turn right"};
+function drawTiming(){const box=$("ltiming");if(!box)return;box.innerHTML="";const T=(LG&&LG.timing)||{};if(!T[TPmv])TPmv=Object.keys(T)[0];const mv=TPmv,d=T[mv];if(!d)return;
   if(!TP||!TPdirty)TP=(d.poses||d.poses_default).map(p=>p.slice());
-  const head=el("div","lhold");head.style.gap="10px";head.style.flexWrap="wrap";head.append(el("span",null,"Step timing · Step forward (body first)"));
+  const tabs=el("div","seg");tabs.style.marginBottom="8px";
+  Object.keys(T).forEach(k=>{const b=el("button",k===mv?"on":null,TPNAMES[k]||k.replace(/_/g," "));
+    b.onclick=async()=>{if(k===mv)return;if(TPdirty&&!(await ask("Leave "+(TPNAMES[mv]||mv)+" without saving its positions?")))return;
+      TPmv=k;TP=null;TPdirty=false;TPi=-1;drawTiming()};tabs.append(b)});
+  box.append(tabs);
+  const head=el("div","lhold");head.style.gap="10px";head.style.flexWrap="wrap";head.append(el("span",null,"Step timing · "+(TPNAMES[mv]||mv)));
+  const test=el("button",null,"Test this move");test.onclick=()=>legs("legs_test",{move:mv});head.append(test);
   const reset=el("button",null,"Reset speeds");reset.title="Back to the built-in speeds";reset.onclick=()=>legs("legs_save",{save:{},timing:{move:mv,speeds:null}});
   const save=el("button",null,TPdirty?"Save positions":"Positions saved");save.disabled=!TPdirty;
   save.onclick=()=>{TPdirty=false;legs("legs_save",{save:{},poses:{move:mv,poses:TP}})};
@@ -452,7 +459,7 @@ function drawTiming(){const box=$("ltiming");if(!box)return;box.innerHTML="";con
   head.append(reset,save,rpos);box.append(head);
   box.append(el("small",null,"Heights: 1 = legs up (body down on its base), 100 = legs pushed down (body lifted). Swings: under 50 = forward, over 50 = back. 50 = standing. "
     +"Go here moves him to that phase and holds it, at that phase's speed; Prev / Next walk through the step one phase at a time. "
-    +(d.poses_mine?"Your own positions are in use, so Forward reach and Step height don't change this move.":"Saving positions makes them exact: Forward reach and Step height then stop changing this move.")));
+    +(d.poses_mine?"Your own positions are in use"+(mv.startsWith("turn")?".":", so Forward reach and Step height don't change this move."):(mv.startsWith("turn")?"":"Saving positions makes them exact: Forward reach and Step height then stop changing this move."))));
   const step=el("div","lhold");step.style.gap="10px";step.style.marginTop="6px";
   const prev=el("button",null,"◀ Prev"),next=el("button",null,"Next ▶"),at=el("b",null,TPi<0?"not started":"at: "+d.phases[TPi]);
   const live=el("input");live.type="checkbox";live.id="tplive";live.checked=!!window._tplive;live.onchange=()=>window._tplive=live.checked;
