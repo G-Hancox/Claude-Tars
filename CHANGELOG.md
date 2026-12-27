@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.83.1 (2026-12-27)
+
+- Endurance has a "Sight ↗" link in its side menu (above "Open chat"), opening the Sight page.
+
 ## 0.83.0 (2026-12-27)
 
 - Sight, step 1 of his neural networks: TARS learns to recognize his world. A pretrained vision

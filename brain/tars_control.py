@@ -270,6 +270,7 @@ def do(state, body):
     yes = lambda *_a, **_k: True                       # noqa: E731 - the page already asked
     simple = {
         "chat": state.chat, "transcript": state.transcript, "classic": state.classic_chat,
+        "sight": state.sight_page,
         "phone": state.phone_page, "sleep": state.sleep, "wake": state.wake,
         "update_body": state.restart_tars, "idle": state.toggle_idle,
         "chat_on_power_on": state.toggle_chat_on_power_on, "gaming": state.toggle_gaming,

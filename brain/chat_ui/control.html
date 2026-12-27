@@ -123,6 +123,7 @@ input:focus{border-color:var(--amber)}
 <nav class="frame">
   <div class="brand">ENDURANCE</div>
   <a data-go="home" class="on">Robots &amp; settings</a><a data-go="voice">Voice training</a><a data-go="wake">Wake word</a><a data-go="legs">Leg calibration</a><a data-go="people">People</a>
+  <a id="opensight" title="Name his pictures and train his own network to recognize his world">Sight ↗</a>
   <a id="openchat">Open chat ↗</a>
   <div class="foot"><span id="ver">—</span><br><span id="brainline">checking…</span><br>Close this window any time:<br>TARS keeps running in the tray.</div>
 </nav>
@@ -299,6 +300,7 @@ function showPage(pg){document.querySelectorAll(".main [data-page]").forEach(f=>
 document.querySelectorAll("nav a[data-go]").forEach(a=>a.onclick=()=>showPage(a.dataset.go));
 showPage((()=>{try{return location.hash.slice(1)||localStorage.getItem("endurance-page")||"home"}catch(e){return "home"}})());
 $("openchat").onclick=()=>act({action:"chat"});
+$("opensight").onclick=()=>act({action:"sight"});
 $("vsetup").onclick=async()=>{if(await ask("Set up voice training?\n\nIt installs the trainer in WSL (Ubuntu) and asks for your Ubuntu password. About 20 minutes, one time."))act({action:"voice_setup"})};
 $("learnnew").onclick=async()=>{const n=$("newname").value.trim();if(!n){toast("Type their name first.",true);return}
   if(!(await ask(`Only with ${n}'s OK, and with ${n} sitting in front of TARS now.\n\nTARS will learn ${n}'s voice, then face (about two minutes). Go ahead?`)))return;
