@@ -21,6 +21,17 @@ window and his self-check.
 
 
 
+## 0.80.0 (2026-12-26)
+
+- On his own: when the PC brain isn't talking to him, "Hey TARS" is answered by his body. He
+  says what's wrong out loud (on Wi-Fi or not, his address, router, internet, how long since
+  the PC talked to him, any part with a problem), and with the small offline speech model
+  (Vosk, fetched by setup-system.sh) understands "check yourself", "what's your address",
+  "fix your Wi-Fi", "restart yourself" and "reboot" (confirmed with "yes"). If the PC goes
+  quiet for 3 minutes while he's awake, he says so once, with the reason.
+- GET /selfcheck and POST /fix {"what": "wifi"} on the Pi; the PC brain understands "fix your
+  Wi-Fi", "what's your address" and "restart yourself" too.
+
 ## 0.79.3 (2026-12-26)
 
 - step_forward_lift: after the body swings out, the legs push it all the way down flat on its

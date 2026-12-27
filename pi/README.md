@@ -347,3 +347,16 @@ python3 -m unittest discover -s tests
 `tars/moves.py` adapts the leg keyframes from TARS-AI V3 by Charles-Olivier Dion
 (AtomikSpace), CC-BY-NC 4.0. The servo units and channel layout follow the same project,
 and the TARS voice is theirs too.
+
+
+## On his own (no PC)
+
+If the PC brain isn't talking to him (PC off, router trouble, a new address), "Hey TARS" still
+works: his body answers by itself (`tars/selfcheck.py`). Say anything and he tells you out loud
+what's wrong: whether he's on Wi-Fi, his address, whether the router and internet answer, how
+long since the PC talked to him, and any part with a problem. Once the small offline speech
+model is in (setup-system.sh fetches it the first time he starts with internet), he also
+understands: "check yourself", "what's your address", "fix your Wi-Fi", "restart yourself",
+and "reboot" (then "Hey TARS, yes" to confirm). If the PC goes quiet for 3 minutes while he's
+awake, he says so once. The same commands work through the PC brain when it's there.
+GET /selfcheck has it all as data; POST /fix {"what": "wifi"} restarts his Wi-Fi.

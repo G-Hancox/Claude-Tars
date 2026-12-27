@@ -50,4 +50,27 @@ for PKG in python3-spidev python3-gpiozero python3-lgpio; do
   dpkg -s "$PKG" >/dev/null 2>&1 || { timeout 300 apt-get install -y -q "$PKG" >/dev/null 2>&1 \
     && echo "setup: installed $PKG"; }
 done
+# The small offline speech model, so "Hey TARS, fix your Wi-Fi" works with no PC (selfcheck.py).
+# Tried once a day until it's in; needs the internet, gives up quickly without it.
+HOMED=$(getent passwd "$USER_NAME" | cut -d: -f6)
+VENV="$HOMED/tars-venv"
+VOSK_DIR="$HOMED/tars-voice/vosk"
+MARK="$HOMED/.claude_tars_vosk_try"
+if [ -x "$VENV/bin/python3" ] && [ ! -d "$VOSK_DIR" ] && [ "$(cat "$MARK" 2>/dev/null)" != "$(date +%F)" ]; then
+  date +%F > "$MARK"; chown "$USER_NAME" "$MARK" 2>/dev/null
+  sudo -u "$USER_NAME" timeout 240 "$VENV/bin/pip" install -q vosk >/dev/null 2>&1 \
+    && echo "setup: installed vosk (offline commands)"
+  sudo -u "$USER_NAME" timeout 240 "$VENV/bin/python3" - "$VOSK_DIR" <<'PY' && echo "setup: fetched the offline speech model"
+import io, os, shutil, sys, urllib.request, zipfile
+dest = sys.argv[1]
+url = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
+data = urllib.request.urlopen(url, timeout=120).read()
+tmp = dest + ".part"
+shutil.rmtree(tmp, ignore_errors=True)
+zipfile.ZipFile(io.BytesIO(data)).extractall(tmp)
+inner = os.path.join(tmp, os.listdir(tmp)[0])
+os.replace(inner, dest)
+shutil.rmtree(tmp, ignore_errors=True)
+PY
+fi
 exit 0

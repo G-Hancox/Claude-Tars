@@ -445,6 +445,26 @@ class Voice:
         if re.fullmatch(r"((tars|case|claude) )?(shut ?down|shut yourself down|power off|turn off)( now)?( please)?", t):
             self.shutdown_asked = self.clock()
             return "Shut down? Say yes to confirm.", None
+        # His body fixing and checking himself (the same words work on the Pi alone, no PC)
+        if re.fullmatch(r"(please )?(fix|restart|reset) (your|the) wi ?fi( please)?|reconnect( please)?", t):
+            try:
+                self.tars.fix_wifi()
+            except TarsError as e:
+                return f"I couldn't: {e}", None
+            return "Restarting my Wi-Fi. I'll drop off for about half a minute.", None
+        if re.fullmatch(r"(whats|what is) your (ip )?(ip address|address)( please)?|ip address", t):
+            try:
+                ip = (self.tars.selfcheck().get("network") or {}).get("ip")
+            except TarsError as e:
+                return f"I couldn't check: {e}", None
+            return (f"My address is {' dot '.join(ip.split('.'))}." if ip else
+                    "I don't seem to have an address."), None
+        if re.fullmatch(r"(please )?(restart|update) yourself( please)?|restart your program", t):
+            try:
+                self.tars.restart()
+            except TarsError as e:
+                return f"I couldn't: {e}", None
+            return "Restarting my body. I'll pull the newest code on the way back.", None
         m = re.fullmatch(r"(?:from now on |please )?call me ([a-z]+(?: [a-z]+)?)(?: from now on)?(?: please)?", t)
         if m:
             import tars_people

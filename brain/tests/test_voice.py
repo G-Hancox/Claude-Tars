@@ -532,3 +532,18 @@ class DebugModeCommandTests(unittest.TestCase):
         line, _ = v.local_command("turn off debug mode")
         self.assertIn("off", line)
         self.assertEqual(calls, [(True, 2), (False, 3)])
+
+
+class FixYourselfCommandTests(unittest.TestCase):
+    def test_wifi_address_and_restart(self):
+        calls = []
+        tars = FakeTars()
+        tars.fix_wifi = lambda: calls.append("wifi")
+        tars.restart = lambda: calls.append("restart")
+        tars.selfcheck = lambda: {"network": {"ip": "192.168.50.180"}}
+        v = Voice(tars, claude_cmd="claude", run=lambda *a, **k: None)
+        self.assertIn("Restarting my Wi-Fi", v.local_command("Fix your Wi-Fi.")[0])
+        self.assertEqual(v.local_command("What's your IP address?")[0],
+                         "My address is 192 dot 168 dot 50 dot 180.")
+        self.assertIn("newest code", v.local_command("Hey TARS, restart yourself")[0])
+        self.assertEqual(calls, ["wifi", "restart"])

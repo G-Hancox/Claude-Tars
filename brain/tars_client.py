@@ -134,6 +134,15 @@ class Tars:
         position; save={setting: value} writes the leg calibration into tars.json."""
         return self._request("POST", "/calibrate_legs", change, timeout=10.0)
 
+    def selfcheck(self):
+        """His body's own check: network (address, router, internet), how long since the PC
+        talked to him, every part, and a spoken "summary"."""
+        return self._request("GET", "/selfcheck", timeout=20.0)
+
+    def fix_wifi(self):
+        """Wi-Fi off and on again on the Pi. He drops off for about half a minute."""
+        return self._request("POST", "/fix", {"what": "wifi"})
+
     def reboot(self):
         """Reboot the whole Pi (stuck camera, sound card dropped off). Back in about a minute."""
         return self._request("POST", "/reboot", {"confirm": True})

@@ -260,6 +260,39 @@ def main():
                          vitals=None if mock else Vitals(cfg), cfg=cfg, startup=STARTUP,
                          levels=levels, wake_voice=wake_voice, mood_speeds=mood_speeds, pronounce=pronounce,
                          mood_loudness=mood_loudness, fan=fan, netwatch=netwatch)
+    if heard is not None and speaker:
+        # "Hey TARS" still works with no PC: his body answers, checks and fixes himself.
+        def start_on_his_own():
+            from . import health, selfcheck
+            from .audio import voice_dir
+            from .netwatch import restart_wifi
+
+            def checks():
+                return health.checks(cfg, STARTUP, legs=legs, camera=camera, speaker=speaker, mic=mic,
+                                     listener=listener, display=display, sensors=sensors, fan=fan,
+                                     netwatch=netwatch, vitals=None if mock else Vitals(cfg))
+
+            def fix(what):
+                if what == "wifi":
+                    return None if mock else restart_wifi()
+                if what == "restart" and not mock:
+                    threading.Thread(target=restart, daemon=True).start()
+                if what == "reboot":
+                    threading.Thread(target=power_off, args=("reboot",), daemon=True).start()
+                return None
+
+            def say(text):
+                try:
+                    speaker.say(text)
+                except Exception as e:  # noqa: BLE001 - busy or broken: at least log it
+                    print(f"(couldn't say it: {e!r}) {text}", flush=True)
+
+            helper = selfcheck.OnHisOwn(heard, say, fix, checks,
+                                        stt=selfcheck.load_stt(os.path.join(voice_dir(cfg), "vosk")),
+                                        asleep=lambda: sleeper.asleep)
+            helper.start()
+            return helper
+        optional("On his own (no PC)", start_on_his_own)
     booted = time.monotonic()
     # The 30 minutes count from boot, not from "never used": otherwise he'd doze off right away.
     sleeper.unused_for = lambda: min(server.unused_for(), time.monotonic() - booted)

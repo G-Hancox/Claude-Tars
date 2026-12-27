@@ -20,6 +20,8 @@
   GET  /transcript?after=N&wait=S   everything he's said and shown, and what was said to him
   POST /transcript    {"who": ..., "text": ..., "kind": ...}   add a line (the PC does)
   POST /restart       restart his program, which pulls the latest code from GitHub first
+  GET  /selfcheck     what's wrong, from his body alone: network, the PC, every part (+ "summary")
+  POST /fix           {"what": "wifi"}: Wi-Fi off and on again
   POST /sleep         doze: camera off, screen dark, servos limp; "Hey TARS" or any use wakes him
   POST /wake          wake up now
   GET  /screen.png    what the front screen is showing right now
@@ -45,6 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .audio import Busy
+from .netwatch import restart_wifi as netwatch_mod_restart
 from .legs import Busy as LegsBusy
 from .moves import MOVES, TRAVEL
 
@@ -158,7 +161,15 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 if sleeper:
                     sleeper.wake()           # anyone using him wakes him
 
+        def _note_pc(self):
+            # The PC brain talks to him with Python's urllib (a phone or browser doesn't): any
+            # call from it means it's here, even mid-way through a long answer.
+            if self.headers.get("User-Agent", "").startswith("Python-urllib"):
+                from . import selfcheck
+                selfcheck.CONTACT.saw()
+
         def do_GET(self):
+            self._note_pc()
             path = self.path.split("?")[0]
             if path in ("/", "/snapshot.jpg", "/stream.mjpg", "/clip"):
                 self._note_use()
@@ -205,6 +216,15 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                     cfg, startup or {}, legs=legs, camera=camera, speaker=speaker, mic=mic,
                     listener=listener, display=display, sensors=sensors, watcher=watcher,
                     vitals=vitals, fan=fan, netwatch=netwatch, test_camera=test)})
+            elif path == "/selfcheck":
+                from . import health, selfcheck
+                checks = health.checks(cfg, startup or {}, legs=legs, camera=camera, speaker=speaker,
+                                       mic=mic, listener=listener, display=display, sensors=sensors,
+                                       watcher=watcher, vitals=vitals, fan=fan, netwatch=netwatch)
+                net = selfcheck.network()
+                gone = selfcheck.CONTACT.gone_for()
+                self._send(200, {"network": net, "pc_last_s": None if gone is None else round(gone),
+                                 "summary": selfcheck.summary(net, gone, checks), "checks": checks})
             elif path == "/last.jpg":
                 last = camera.last_photo() if hasattr(camera, "last_photo") else None
                 if last:
@@ -327,6 +347,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
         # ---- POST -------------------------------------------------------
 
         def do_POST(self):
+            self._note_pc()
             if token and self.headers.get("X-TARS-Token") != token:
                 return self._send(403, {"error": "bad token"})
             path = self.path.split("?")[0]
@@ -344,7 +365,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/calibrate_sensors": self._calibrate_sensors,
                 "/calibrate_legs": self._calibrate_legs,
                 "/voice_upload": self._voice_upload, "/voice_use": self._voice_use,
-                "/wake_model": self._wake_model, "/debug": self._debug,
+                "/wake_model": self._wake_model, "/debug": self._debug, "/fix": self._fix,
             }.get(path)
             if not route:
                 return self._send(404, {"error": "not found"})
@@ -421,6 +442,14 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
         def _release(self):
             legs.release()
             self._send(200, full_status())
+
+        def _fix(self):
+            """{"what": "wifi"}: Wi-Fi off and on again (restart and reboot have their own)."""
+            what = (self._json() or {}).get("what")
+            if what != "wifi":
+                return self._send(400, {"error": 'what must be "wifi" (/restart and /reboot do the rest)'})
+            self._send(202, {"fixing": "wifi"})            # answer first: Wi-Fi's about to drop
+            threading.Thread(target=netwatch_mod_restart, daemon=True).start()
 
         def _restart(self):
             if not restart:
