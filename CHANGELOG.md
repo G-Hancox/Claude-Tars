@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.85.1 (2026-12-27)
+
+- Step forward (body first) walks: G's positions and speeds from today's Step timing are now the
+  built-in ones, so they're kept in the repo and Reset brings back these, not the old guesses.
+
 ## 0.85.0 (2026-12-27)
 
 - Step timing (Endurance → Leg calibration) now sets each phase's position too, not just its

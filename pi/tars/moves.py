@@ -57,18 +57,17 @@ MOVES = {
                    "2b. Finish the swing (catch)", "3. Steady push", "4a. Push the body down flat",
                    "4b. Lift the legs high", "4c. Legs swing forward (in the air)",
                    "4d. Legs down in front"],
-        "steps": [(50, 50, 50, 50, 0.9),
-                  (75, 75, 50, 50, 0.9),    # 1. body up: legs push down, body off its base
-                  (75, 75, 40, 40, 0.75),   # 2a. start the swing forward (a firm start to tip him)
-                  (78, 78, 33, 33, 0.6),    # 2b. finish it slower, pushing a little more as he
-                                            #     comes over, so the legs catch him
-                  (85, 85, 33, 33, 0.9),    # 3. the thrust: push down to steady him out front
-                                            #    (its own move, so its Step timing slider works)
+        # G's own positions and speeds from walking him on 2026-12-27 (Step timing), as built-ins
+        "steps": [(50, 50, 50, 50, 1.0),
+                  (100, 100, 50, 50, 1.0),  # 1. body up: legs pushed all the way down
+                  (75, 75, 40, 40, 1.0),    # 2a. start the swing forward
+                  (30, 30, 30, 30, 1.0),    # 2b. finish the swing: legs come up so he tips onto them
+                  (60, 60, 33, 33, 0.6),    # 3. steady push out front (slower)
                   ("pause", 0.3),           #    and hold it, so he's settled
-                  (45, 45, 30, 30, 0.7),    # 4a. the legs push the body down flat on its base
-                  (25, 25, 30, 30, 0.8),    # 4b. lift the legs high, well off the floor
-                  (25, 25, 50, 50, 0.8),    # 4c. swing them forward through the air
-                  (50, 50, 50, 50, 0.7)],   # 4d. bring them down in front: standing again
+                  (20, 20, 30, 30, 0.65),   # 4a. the legs push the body down flat on its base
+                  (10, 10, 30, 30, 1.0),    # 4b. lift the legs high, well off the floor
+                  (25, 25, 52, 51, 1.0),    # 4c. swing them forward through the air
+                  (50, 50, 50, 50, 1.0)],   # 4d. bring them down in front: standing again
     },
     "step_backward": {
         "about": "One step backward.",
