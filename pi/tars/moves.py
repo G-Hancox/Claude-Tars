@@ -53,9 +53,11 @@ MOVES = {
                  "legs, push to steady it, then bring the legs forward under it (G's order, as "
                  "gptars' TARS walks). Same leg directions as step_forward.",
         "steps": [(50, 50, 50, 50, 0.9),
-                  (72, 72, 50, 50, 0.9),    # 1. body up: legs push down, body off its base
-                  (72, 72, 30, 30, 0.85),   # 2. body swings forward between the planted legs
-                  (80, 80, 30, 30, 0.9),    # 3. push again to steady him out front
+                  (75, 75, 50, 50, 0.9),    # 1. body up: legs push down, body off its base
+                  (75, 75, 40, 40, 0.75),   # 2a. start the swing forward (a firm start to tip him)
+                  (82, 82, 33, 33, 0.6),    # 2b. finish it slower, pushing more as he comes over,
+                                            #     so the legs catch him instead of letting him drop
+                  (82, 82, 33, 33, 0.9),    # 3. hold the push to steady him out front
                   ("pause", 0.3),           #    and hold it, so he's settled
                   (55, 55, 30, 30, 0.6),    # 4a. set the body down gently on its base
                   (42, 42, 30, 30, 0.7),    # 4b. legs just off the floor

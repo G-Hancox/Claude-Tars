@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.75.2 (2026-12-26)
+
+- step_forward_lift: a higher lift to start, then the swing in two parts: a firm start to tip
+  him forward, and a slower finish that pushes harder as he comes over, so the legs catch him
+  rather than letting him drop.
+
 ## 0.75.1 (2026-12-26)
 
 - step_forward_lift: after the steadying push he holds it a moment, sets his body down gently,
