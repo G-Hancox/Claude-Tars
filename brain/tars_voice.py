@@ -796,7 +796,10 @@ class Voice:
             cmd += ["--max-turns", str(max_turns)]
         if model:
             cmd += ["--model", model]
-        env = {**os.environ, "TARS_URL": self.tars.url, **(env_extra or {})}
+        env = {**os.environ, "TARS_URL": getattr(self.tars, "primary", self.tars.url),
+               "TARS_URL_BACKUP": ",".join([u for u in [self.tars.url, *getattr(self.tars, "backups", [])]
+                                            if u != getattr(self.tars, "primary", None)]),
+               **(env_extra or {})}
         self.last_timing = None
         tars_local.mark("claude", model or voice_model() or None, True)
         try:

@@ -155,3 +155,39 @@ class StartingUpLineTests(unittest.TestCase):
                                            "could be made because the target machine actively refused it)")
         self.assertIn("starting up", line)
         self.assertIn("timed out", tars_voice.starting_up_line("Can't reach TARS (timed out)"))
+
+
+class BackupAddressTests(unittest.TestCase):
+    def test_uses_the_backup_only_while_his_main_address_wont_answer(self):
+        import tars_client
+        t = [0.0]
+        said = []
+        tars = tars_client.Tars("http://192.168.50.180:8080", backups=["http://192.168.50.181:8080"],
+                                clock=lambda: t[0], log=said.append)
+        up = {"http://192.168.50.180:8080": False, "http://192.168.50.181:8080": True}
+
+        def at(url, *a, **k):
+            if not up[url]:
+                raise tars_client._Unreachable(f"Can't reach TARS at {url}")
+            return {"at": url}
+        tars._request_at = at
+        self.assertEqual(tars.status(), {"at": "http://192.168.50.181:8080"})
+        self.assertEqual(tars.url, "http://192.168.50.181:8080")
+        self.assertIn("reached him at http://192.168.50.181:8080", said[-1])
+        up["http://192.168.50.180:8080"] = True
+        self.assertEqual(tars.status()["at"], "http://192.168.50.181:8080")    # not checked yet
+        t[0] += 200
+        self.assertEqual(tars.status()["at"], "http://192.168.50.180:8080")    # back on his main
+        self.assertEqual(tars.url, "http://192.168.50.180:8080")
+
+    def test_neither_answering_is_still_a_plain_error(self):
+        import tars_client
+        tars = tars_client.Tars("http://a:8080", backups=["http://b:8080"], log=lambda *_: None)
+        tars._request_at = lambda url, *a, **k: (_ for _ in ()).throw(tars_client._Unreachable("no " + url))
+        with self.assertRaises(tars_client.TarsError):
+            tars.status()
+
+    def test_no_backup_set_means_the_main_address_only(self):
+        import tars_client
+        with mock.patch.dict(os.environ, {"TARS_URL_BACKUP": ""}):
+            self.assertEqual(tars_client.Tars("http://a:8080").backups, [])

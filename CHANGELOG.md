@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.81.0 (2026-12-26)
+
+- A backup address for his body: TARS_URL_BACKUP (comma-separated) lists other ways to reach
+  him, like his wired address. His main address (TARS_URL) stays first; when it won't answer
+  the brain tries the backups, says which one it reached him on, and goes back to the main one
+  as soon as it answers again (checked every 2 minutes).
+
 ## 0.80.0 (2026-12-26)
 
 - On his own: when the PC brain isn't talking to him, "Hey TARS" is answered by his body. He

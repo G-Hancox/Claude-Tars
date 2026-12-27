@@ -15,6 +15,10 @@ class TarsError(Exception):
     pass
 
 
+class _Unreachable(TarsError):
+    """Nothing answered at that address (as opposed to TARS answering "no")."""
+
+
 def _ipv4_for_local(url):
     """Windows often answers a .local name with an IPv6 address first, which the Pi
     may not answer on, so every call stalls until it times out. Look up the IPv4
@@ -33,14 +37,46 @@ def _ipv4_for_local(url):
     return urllib.parse.urlunsplit(parts._replace(netloc=netloc))
 
 
+PRIMARY_RETRY_S = 120   # on a backup address: try his main one again this often
+
+
 class Tars:
-    def __init__(self, url=None, token=None, idle=None):
-        self.url = _ipv4_for_local((url or os.environ.get("TARS_URL") or DEFAULT_URL).rstrip("/"))
+    def __init__(self, url=None, token=None, idle=None, backups=None, clock=time.monotonic, log=print):
+        self.primary = _ipv4_for_local((url or os.environ.get("TARS_URL") or DEFAULT_URL).rstrip("/"))
+        self.url = self.primary
+        # Other ways to reach his body (TARS_URL_BACKUP, comma-separated): his wired address,
+        # say. His main address stays first; a backup is only used while the main one won't answer.
+        extra = backups if backups is not None else (os.environ.get("TARS_URL_BACKUP") or "").split(",")
+        self.backups = [_ipv4_for_local(u.strip().rstrip("/")) for u in extra if u and u.strip()]
+        self.clock, self.log, self._tried_primary = clock, log, clock()
         self.token = token if token is not None else os.environ.get("TARS_TOKEN") or None
         # An idle moment's own calls carry a header so TARS doesn't count them as someone using him.
         self.idle = bool(os.environ.get("TARS_IDLE")) if idle is None else idle
 
     def _request(self, method, path, body=None, timeout=5.0, raw=False):
+        if self.url != self.primary and self.clock() - self._tried_primary > PRIMARY_RETRY_S:
+            self._tried_primary = self.clock()            # on a backup: is his main one back?
+            try:
+                out = self._request_at(self.primary, method, path, body, min(timeout, 3.0), raw)
+                self.log(f"TARS answers at his main address again ({self.primary}).")
+                self.url = self.primary
+                return out
+            except _Unreachable:
+                pass
+        try:
+            return self._request_at(self.url, method, path, body, timeout, raw)
+        except _Unreachable as first:
+            for alt in [u for u in [self.primary, *self.backups] if u != self.url]:
+                try:
+                    out = self._request_at(alt, method, path, body, min(timeout, 4.0), raw)
+                except _Unreachable:
+                    continue
+                self.log(f"TARS isn't answering at {self.url}; reached him at {alt} instead.")
+                self.url, self._tried_primary = alt, self.clock()
+                return out
+            raise TarsError(str(first)) from None
+
+    def _request_at(self, url, method, path, body=None, timeout=5.0, raw=False):
         headers = {"X-TARS-Idle": "1"} if self.idle else {}
         data = None
         if method == "POST":
@@ -52,7 +88,7 @@ class Tars:
                 headers["Content-Type"] = "application/json"
             if self.token:
                 headers["X-TARS-Token"] = self.token
-        req = urllib.request.Request(self.url + path, data=data, method=method, headers=headers)
+        req = urllib.request.Request(url + path, data=data, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 payload = r.read()
@@ -63,8 +99,8 @@ class Tars:
                 detail = ""
             raise TarsError(f"TARS said no ({e.code}): {detail or e.reason}") from None
         except (urllib.error.URLError, TimeoutError, OSError) as e:
-            raise TarsError(f"Can't reach TARS at {self.url} ({getattr(e, 'reason', e)}). "
-                            "Is it powered on, on Wi-Fi, and is the TARS program running?") from None
+            raise _Unreachable(f"Can't reach TARS at {url} ({getattr(e, 'reason', e)}). "
+                               "Is it powered on, on Wi-Fi, and is the TARS program running?") from None
         return payload if raw else json.loads(payload)
 
     def status(self):
