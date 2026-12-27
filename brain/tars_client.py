@@ -46,7 +46,12 @@ class Tars:
         self.url = self.primary
         # Other ways to reach his body (TARS_URL_BACKUP, comma-separated): his wired address,
         # say. His main address stays first; a backup is only used while the main one won't answer.
-        extra = backups if backups is not None else (os.environ.get("TARS_URL_BACKUP") or "").split(",")
+        # Only for the robot TARS_URL is about: CASE's brain (its own url, case.local) must never
+        # fall back to TARS's backup address and end up driving TARS's body.
+        env_main = (os.environ.get("TARS_URL") or DEFAULT_URL).rstrip("/")
+        mine = url is None or _ipv4_for_local(env_main) == self.primary or env_main == url.rstrip("/")
+        extra = backups if backups is not None else \
+            ((os.environ.get("TARS_URL_BACKUP") or "").split(",") if mine else [])
         self.backups = [_ipv4_for_local(u.strip().rstrip("/")) for u in extra if u and u.strip()]
         self.clock, self.log, self._tried_primary = clock, log, clock()
         self.token = token if token is not None else os.environ.get("TARS_TOKEN") or None

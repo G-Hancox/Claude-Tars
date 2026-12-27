@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.81.1 (2026-12-26)
+
+- Fixed: TARS_URL_BACKUP is a Windows-wide setting, so CASE's brain (no body yet) fell back to
+  it and connected to TARS's body: everything said was heard twice, answered twice, and TARS's
+  lines showed in CASE's chat. The backup now only applies to the robot TARS_URL is about.
+
 ## 0.81.0 (2026-12-26)
 
 - A backup address for his body: TARS_URL_BACKUP (comma-separated) lists other ways to reach
