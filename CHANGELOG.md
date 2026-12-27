@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.76.1 (2026-12-26)
+
+- TARS no longer takes CASE's voice for G's: when the mic picks up the other robot talking
+  (CASE on the PC speakers, in their group chat), what he hears is checked against what the
+  other robot said out loud in the last minute, a little misheard allowed, and ignored if it
+  matches. His own-echo check got the same misheard-allowed matching.
+- Speech-to-text making words up from room noise ("I hear you, I hear you, I hear you, I hear
+  you", "no, no, no, no, no...") is ignored too.
+
 ## 0.76.0 (2026-12-26)
 
 - Step timing (Endurance → Legs): a speed slider for each phase of "Step forward (body first)"

@@ -269,6 +269,48 @@ def stream_lines(cmd, cwd, env, timeout, input=None):
         raise subprocess.TimeoutExpired(cmd, timeout)
 
 
+def _words(text):
+    return re.sub(r"[^a-z0-9' ]", " ", str(text or "").lower()).split()
+
+
+def echo_of(heard, said):
+    """Is what the mic heard (speech-to-text, so a bit off) a stretch of this spoken line?"""
+    import difflib
+    words, his = _words(heard), _words(said)
+    if not words or not his:
+        return False
+    a, b = " ".join(words), " ".join(his)
+    if difflib.SequenceMatcher(None, a, b).ratio() > 0.75:
+        return True
+    if len(words) >= 4 and a in b:                         # a stretch of what he said
+        return True
+    if len(words) >= 4:                                    # a stretch, a little misheard
+        n = len(words)
+        for i in range(0, max(1, len(his) - n + 1)):
+            win = " ".join(his[i:i + n + 2])
+            if difflib.SequenceMatcher(None, a, win).ratio() > 0.72:
+                return True
+    return False
+
+
+def babble(text):
+    """Speech-to-text making words up from room noise: one short phrase over and over
+    ("I hear you, I hear you, I hear you, I hear you", "no, no, no, no, no, ...")."""
+    w = _words(text)
+    if len(w) < 6:
+        return False
+    for size in (1, 2, 3, 4):
+        for start in range(0, min(size, len(w))):
+            run, best, i = 1, 1, start + size
+            while i + size <= len(w):
+                run = run + 1 if w[i:i + size] == w[i - size:i] else 1
+                best = max(best, run)
+                i += size
+            if best >= (6 if size == 1 else 4):
+                return True
+    return False
+
+
 def tars_client_turns():
     import tars_client
     return tars_client.TURNS
@@ -498,25 +540,37 @@ class Voice:
     def heard_himself(self, text, within_s=60.0):
         """Did the mic just pick up his own voice? What he hears is compared with what he's said
         in the last minute (fillers too); a close match is his echo, not G."""
-        import difflib
-        words = re.sub(r"[^a-z0-9' ]", " ", str(text).lower()).split()
-        if not words:
+        if not _words(text):
             return False
         now = time.monotonic()
         for when, said, filler in getattr(self, "said_recent", []):
-            if now - when > within_s or (len(words) < 3 and not filler):
+            if now - when > within_s or (len(_words(text)) < 3 and not filler):
                 continue        # a short "yes" from G after his "Yes?" is G, not an echo
-            his = re.sub(r"[^a-z0-9' ]", " ", said.lower()).split()
-            if not his:
-                continue
-            a, b = " ".join(words), " ".join(his)
-            if difflib.SequenceMatcher(None, a, b).ratio() > 0.75:
+            if echo_of(text, said):
                 return True
-            if len(words) >= 4 and a in b:                 # a stretch of what he said
-                return True
-            if len(his) >= 4 and difflib.SequenceMatcher(None, a, b[:len(a) + 10]).ratio() > 0.75:
-                return True                                # the start of his line, cut off
         return False
+
+    def heard_other_robot(self, text, within_s=60.0, rows=None, now=None):
+        """Did the mic just pick up the other robot talking (CASE on the PC's speakers, in their
+        group chat)? What he hears is compared with what the other robot said out loud in the
+        last minute; a close match is the other robot, not G. Returns his name, or None."""
+        if len(_words(text)) < 3:
+            return None                                   # too short to tell: G's "yes" stays G's
+        import datetime as _dt
+        import tars_threads
+        now = now or _dt.datetime.now()
+        names = {r["name"]: k for k, r in tars_robot.ROBOTS.items() if k != tars_robot.KEY}
+        rows = rows if rows is not None else [r for k in [tars_robot.KEY, *names.values()]
+                                              for r in tars_threads._lines(k)[-40:]]
+        t_now = now.hour * 3600 + now.minute * 60 + now.second
+        for ln in rows:
+            p = tars_threads.parse(ln)
+            if not p or p["who"] not in names or p["label"] in ("screen",):
+                continue
+            ago = (t_now - tars_threads._secs(p["time"])) % 86400
+            if ago <= within_s and echo_of(text, p["text"]):
+                return p["who"]
+        return None
 
     def say_as(self, part, text, emotion=None, filler=False):
         """Say it at that part's own speed, if it has one (fillers, replies)."""
@@ -1446,6 +1500,13 @@ def run_session(tars, voice, after, stop_when_off=False):
                     continue
                 if voice.heard_himself(text):
                     print(f"(heard his own voice, ignored: {text[:60]})", flush=True)
+                    continue
+                other = voice.heard_other_robot(text)
+                if other:                             # CASE on the PC speakers, not G
+                    print(f"(heard {other} talking, ignored: {text[:60]})", flush=True)
+                    continue
+                if babble(text):
+                    print(f"(heard noise made into words, ignored: {text[:60]})", flush=True)
                     continue
                 who = "G"
                 try:                                  # whose voice, if anyone's been learned

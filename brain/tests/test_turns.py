@@ -98,3 +98,33 @@ class HisOwnMindMovesTests(unittest.TestCase):
                       "I am initiating the forward step now."):
             self.assertTrue(tars_local.claims_action(reply), reply)
         self.assertFalse(tars_local.claims_action("[beat] Initiating sequence."))
+
+
+class HearsTheOtherRobotTests(unittest.TestCase):
+    ROWS = ["20:44:08  CASE (group): That would be a more accurate description of the data you provide. "
+            "I will note that classification for my records.",
+            "19:40:22  CASE (group): I will ensure my performance meets Gabe's expectations for both "
+            "reliability and effectiveness. I have no further comments on this topic at this time."]
+
+    def heard(self, text, hms):
+        import datetime as dt
+        import tars_voice
+        return tars_voice.Voice.heard_other_robot(object(), text, rows=self.ROWS,
+                                                  now=dt.datetime(2026, 12, 26, *hms))
+
+    def test_case_on_the_speakers_isnt_g(self):
+        self.assertEqual(self.heard("classification for my records", (20, 44, 23)), "CASE")
+        self.assertEqual(self.heard("meets Gabe Now's expectations for both reliability and effectiveness, "
+                                    "but I have no further comments on this topic at this time.", (19, 40, 35)), "CASE")
+
+    def test_g_is_still_g(self):
+        self.assertIsNone(self.heard("Hey TARS, what time is it", (20, 44, 23)))
+        self.assertIsNone(self.heard("yes", (20, 44, 10)))                       # too short to tell
+        self.assertIsNone(self.heard("classification for my records", (20, 50, 0)))  # too long ago
+
+    def test_noise_made_into_words(self):
+        import tars_voice
+        self.assertTrue(tars_voice.babble("I hear you, I hear you, I hear you, I hear you,"))
+        self.assertTrue(tars_voice.babble("the living room, totally not in yet, no, no, no, no, no, no, no"))
+        self.assertFalse(tars_voice.babble("no no I said turn left"))
+        self.assertFalse(tars_voice.babble("Thank you very much, thank you very much."))
