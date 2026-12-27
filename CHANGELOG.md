@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.87.2 (2026-12-27)
+
+- "Go ahead and shut down your body" (and "turn your body off for a while", "I'm going to shut
+  you down for a minute", "shut down so I can put your parts in"...) now gets "Shut my body down?
+  Say yes to confirm." Only a bare "shut down" was caught before, so longer ways of asking went
+  to Claude, who said he had no way to do it. Questions about it ("will you shut down?", "do you
+  want your body shut down?") still just get answered.
+
 ## 0.87.1 (2026-12-27)
 
 - Step timing speeds go up to 2 (was 1). Above 1 is faster than the built-in fastest (2 is twice

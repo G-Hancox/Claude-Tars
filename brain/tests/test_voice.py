@@ -192,7 +192,7 @@ class ShutdownTests(unittest.TestCase):
         reply, _ = self.v.handle("Yes")
         self.assertIsNone(reply)
         self.assertEqual(self.tars.shutdowns, 1)
-        self.assertEqual(self.tars.said[-1][0], "Shut down? Say yes to confirm.")  # no extra speech
+        self.assertEqual(self.tars.said[-1][0], "Shut my body down? Say yes to confirm.")  # no extra speech
         self.assertEqual(self.claude.calls, [])
 
     def test_no_or_anything_else_cancels(self):
@@ -547,3 +547,15 @@ class FixYourselfCommandTests(unittest.TestCase):
                          "My address is 192 dot 168 dot 50 dot 180.")
         self.assertIn("newest code", v.local_command("Hey TARS, restart yourself")[0])
         self.assertEqual(calls, ["wifi", "restart"])
+
+
+class ShutdownWordsTests(unittest.TestCase):
+    def test_caught_when_asked_not_when_asked_about(self):
+        from tars_voice import wants_shutdown
+        for t in ("shut down", "go ahead and shut down your body", "power off now please",
+                  "turn your body off for a while", "im going to shut you down for a minute",
+                  "shut down so i can put your parts in"):
+            self.assertTrue(wants_shutdown(t), t)
+        for t in ("will you shut down", "do you want your body shut down or what", "dont shut down",
+                  "shut down the lights", "i turned off the lights"):
+            self.assertFalse(wants_shutdown(t), t)

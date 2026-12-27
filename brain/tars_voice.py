@@ -269,6 +269,26 @@ def stream_lines(cmd, cwd, env, timeout, input=None):
         raise subprocess.TimeoutExpired(cmd, timeout)
 
 
+_SHUT = (r"(shut ?down (yourself|your body|the body)|power (off|down) (yourself|your body|the body)"
+         r"|shut ?(yourself |your body |the body |him |it |you )?down|shut (yourself|your body|the body|it|him|you) down"
+         r"|power (yourself |your body |the body )?(off|down)|power (yourself|your body|the body|it|him|you) (off|down)"
+         r"|turn (yourself|your body|the body|it|him|you) off|turn off (yourself|your body|the body)|turn off)")
+
+
+def wants_shutdown(t):
+    """Is this G asking for his body to be shut down (not asking about it)? t: lowercase words.
+    "shut down", "go ahead and shut down your body", "power off now please"... but not
+    "will you shut down?", "do you want your body shut down", "don't shut down"."""
+    if re.match(r"(will|would|could|can|should|do|does|did|are|is|why|when|what|how|if|dont|do not|never|i wont|ill)\b", t):
+        return False
+    if re.search(r"\b(dont|do not|wont|never|not)\b", t) or re.search(r"\b(do you want|want me to|you want)\b", t):
+        return False
+    lead = (r"((tars|case|claude) )?((ok|okay|alright|all right|go ahead|you can|please|now|time to|lets"
+            r"|(im|i am) (just )?(going to|gonna|about to)) (and )?)*")
+    tail = r"( (now|please|for (a bit|a while|a little while|the night|now|a minute)|for me|tars|case|thanks))*( so .*)?"
+    return bool(re.fullmatch(lead + _SHUT + tail, t))
+
+
 def starting_up_line(err):
     """A plain line for why the PC can't reach his body. "Refused" means his Pi is on and on
     Wi-Fi but the TARS program isn't listening yet: it's (re)starting, e.g. after an update."""
@@ -447,9 +467,9 @@ class Voice:
             return None, None   # he's said his goodbye
         if re.fullmatch(r"((tars|case|claude) )?(wake up|youre up|are you awake|rise and shine)( please)?", t):
             return "I'm up.", None   # the wake word already woke him
-        if re.fullmatch(r"((tars|case|claude) )?(shut ?down|shut yourself down|power off|turn off)( now)?( please)?", t):
+        if wants_shutdown(t):
             self.shutdown_asked = self.clock()
-            return "Shut down? Say yes to confirm.", None
+            return "Shut my body down? Say yes to confirm.", None
         # His body fixing and checking himself (the same words work on the Pi alone, no PC)
         if re.fullmatch(r"(please )?(fix|restart|reset) (your|the) wi ?fi( please)?|reconnect( please)?", t):
             try:
