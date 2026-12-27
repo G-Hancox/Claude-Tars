@@ -29,6 +29,40 @@ connection.autoconnect-retries = 0'
 fi
 iw dev wlan0 set power_save off 2>/dev/null || true
 
+# Keep a copy of his saved Wi-Fi network, and put it back if it ever goes missing (it vanished
+# once, leaving him nothing to rejoin). The copy holds the Wi-Fi password, so it stays root-only
+# on the Pi: never in the repo, never backed up off the Pi.
+SAVE=/etc/claude-tars/wifi-backup
+mkdir -p "$SAVE/nm" "$SAVE/netplan"; chmod 700 /etc/claude-tars "$SAVE" "$SAVE/nm" "$SAVE/netplan"
+NMDIR=/etc/NetworkManager/system-connections
+FOUND=0
+for F in "$NMDIR"/*.nmconnection; do
+  [ -f "$F" ] && grep -q -E '^type=(wifi|802-11-wireless)' "$F" || continue
+  FOUND=1; B="$SAVE/nm/$(basename "$F")"
+  cmp -s "$F" "$B" || { cp -p "$F" "$B"; chmod 600 "$B"; echo "setup: saved a copy of his Wi-Fi network"; }
+done
+for F in /etc/netplan/*.yaml; do
+  [ -f "$F" ] && grep -q -E '^ *wifis:' "$F" || continue
+  FOUND=1; B="$SAVE/netplan/$(basename "$F")"
+  cmp -s "$F" "$B" || { cp -p "$F" "$B"; chmod 600 "$B"; echo "setup: saved a copy of his Wi-Fi network (netplan)"; }
+done
+if [ "$FOUND" = 0 ]; then
+  PUT=0
+  for B in "$SAVE"/nm/*.nmconnection; do
+    [ -f "$B" ] || continue
+    mkdir -p "$NMDIR"; cp -p "$B" "$NMDIR/"; chmod 600 "$NMDIR/$(basename "$B")"; PUT=1
+  done
+  for B in "$SAVE"/netplan/*.yaml; do
+    [ -f "$B" ] || continue
+    cp -p "$B" /etc/netplan/; chmod 600 "/etc/netplan/$(basename "$B")"; PUT=1
+  done
+  if [ "$PUT" = 1 ]; then
+    command -v netplan >/dev/null 2>&1 && netplan generate 2>/dev/null
+    nmcli connection reload 2>/dev/null || true
+    echo "setup: his saved Wi-Fi network was missing: put it back from the copy"
+  fi
+fi
+
 # Keep the system log across reboots, so a dropout can be looked into after a power-cycle.
 mkdir -p /var/log/journal
 

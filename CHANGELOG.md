@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.82.0 (2026-12-27)
+
+- His saved Wi-Fi network can't vanish for good again: setup-system.sh keeps a root-only copy on
+  the Pi (/etc/claude-tars/wifi-backup, 0600; it holds the Wi-Fi password, so it never leaves
+  the Pi) and puts it back if it's missing when his program starts. The self-check says when
+  it's missing, and "fix your Wi-Fi" restarts him to restore it instead of bouncing a radio
+  with nothing to join.
+
 ## 0.81.2 (2026-12-26)
 
 - The real fix for CASE ending up on TARS's body: each robot has his own backup setting now

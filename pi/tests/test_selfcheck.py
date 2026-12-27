@@ -122,3 +122,26 @@ class OnHisOwnTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MissingWifiTests(unittest.TestCase):
+    def test_says_his_saved_network_is_missing(self):
+        s = summary({"ip": "192.168.50.182", "ssid": None, "saved_wifi": False}, 5, [])
+        self.assertIn("saved Wi-Fi network is missing", s)
+
+    def test_fix_wifi_restarts_when_nothing_is_saved(self):
+        said, fixed = [], []
+        h = OnHisOwn(Heard(), said.append, lambda w: fixed.append(w), lambda: [],
+                     contact=Contact(clock=Clock()), net=lambda: {"saved_wifi": False, "ssid": None},
+                     log=lambda *_: None)
+        h.heard.add("fix your wifi", "text")
+        h.step(wait=0)
+        self.assertEqual(fixed, ["restart"])
+        self.assertIn("put it back", said[0])
+
+    def test_saved_wifi_reads_nmcli(self):
+        from types import SimpleNamespace
+        run = lambda *a, **k: SimpleNamespace(stdout="802-3-ethernet\nloopback\n")  # noqa: E731
+        self.assertIs(selfcheck.saved_wifi(run), False)
+        run = lambda *a, **k: SimpleNamespace(stdout="802-11-wireless\n802-3-ethernet\n")  # noqa: E731
+        self.assertIs(selfcheck.saved_wifi(run), True)

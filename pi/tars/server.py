@@ -448,6 +448,10 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
             what = (self._json() or {}).get("what")
             if what != "wifi":
                 return self._send(400, {"error": 'what must be "wifi" (/restart and /reboot do the rest)'})
+            from . import selfcheck
+            if selfcheck.saved_wifi() is False and restart:   # nothing saved to rejoin: restart,
+                self._send(202, {"fixing": "wifi", "restarting": True})   # which puts it back
+                return threading.Thread(target=restart, daemon=True).start()
             self._send(202, {"fixing": "wifi"})            # answer first: Wi-Fi's about to drop
             threading.Thread(target=netwatch_mod_restart, daemon=True).start()
 

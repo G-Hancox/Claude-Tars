@@ -10,7 +10,8 @@ is acting up, he's on a new address), "Hey TARS" still works: his body answers o
     understands a few commands:
         "check yourself"        the self-check, out loud
         "what's your address"   his IP address
-        "fix your Wi-Fi"        Wi-Fi off and on again, then says how it went
+        "fix your Wi-Fi"        Wi-Fi off and on again, then says how it went (or, if his
+                                saved network has gone missing, restarts to put it back)
         "restart yourself"      restarts his program (it pulls the newest code first)
         "reboot"                asks you to confirm ("Hey TARS, yes"), then reboots the Pi
   * If the PC was talking to him and then goes quiet for a few minutes, he says so once,
@@ -88,7 +89,14 @@ def network(run=subprocess.run, gateway=netwatch.default_gateway, reach=netwatch
     gw = gateway()
     router = bool(gw) and reach(gw)
     return {"ip": ips[0] if ips else None, "ssid": ssid, "gateway": gw, "router": router,
-            "internet": bool(router and reach("1.1.1.1"))}
+            "internet": bool(router and reach("1.1.1.1")), "saved_wifi": saved_wifi(run)}
+
+
+def saved_wifi(run=subprocess.run):
+    """Has he a saved Wi-Fi network to join? (It vanished once; setup-system.sh puts it back
+    from its copy when his program starts.) None if it can't tell."""
+    out = _out(["nmcli", "-t", "-f", "TYPE", "connection", "show"], run)
+    return None if not out else "802-11-wireless" in out
 
 
 def spoken_ip(ip):
@@ -102,7 +110,10 @@ def _span(s):
 
 def summary(net, pc_gone_s, checks=()):
     """What's wrong (or right), as he'd say it."""
-    if not net.get("ssid") and not net.get("ip"):
+    if net.get("saved_wifi") is False and not net.get("ssid"):
+        words = ["My saved Wi-Fi network is missing, so I can't join. Say: Hey TARS, restart "
+                 "yourself, and I'll put it back from my copy."]
+    elif not net.get("ssid") and not net.get("ip"):
         words = ["I'm not on Wi-Fi at all."]
     elif not net.get("router"):
         words = [f"I'm on {net.get('ssid') or 'Wi-Fi'} at {spoken_ip(net.get('ip'))}, "
@@ -201,6 +212,9 @@ class OnHisOwn(threading.Thread):
         if cmd == "address":
             ip = self.net().get("ip")
             return self.say(f"My address is {spoken_ip(ip)}." if ip else "I don't have an address: I'm not on Wi-Fi.")
+        if cmd == "wifi" and self.net().get("saved_wifi") is False:
+            self.say("My saved Wi-Fi network is missing. Restarting, so I can put it back.")
+            return self.fix("restart")
         if cmd == "wifi":
             self.say("Restarting my Wi-Fi. Give me half a minute.")
             problem = self.fix("wifi")
