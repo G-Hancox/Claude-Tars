@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.79.3 (2026-12-26)
+
+- step_forward_lift: after the body swings out, the legs push it all the way down flat on its
+  base (4a, to 45%, was a partial 55%) before they lift and come forward, as G described.
+
 ## 0.79.2 (2026-12-26)
 
 - step_forward_lift's second half now matches gptars' TARS frame by frame: after the body

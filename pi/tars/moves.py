@@ -54,7 +54,7 @@ MOVES = {
                  "gptars' TARS walks). Same leg directions as step_forward.",
         # one label per keyframe that moves (pauses skipped): the Step timing sliders
         "phases": ["Start from standing", "1. Body up", "2a. Start the swing forward",
-                   "2b. Finish the swing (catch)", "3. Steady push", "4a. Set the body down",
+                   "2b. Finish the swing (catch)", "3. Steady push", "4a. Push the body down flat",
                    "4b. Lift the legs high", "4c. Legs swing forward (in the air)",
                    "4d. Legs down in front"],
         "steps": [(50, 50, 50, 50, 0.9),
@@ -65,7 +65,7 @@ MOVES = {
                   (85, 85, 33, 33, 0.9),    # 3. the thrust: push down to steady him out front
                                             #    (its own move, so its Step timing slider works)
                   ("pause", 0.3),           #    and hold it, so he's settled
-                  (55, 55, 30, 30, 0.6),    # 4a. set the body down gently on its base
+                  (45, 45, 30, 30, 0.7),    # 4a. the legs push the body down flat on its base
                   (25, 25, 30, 30, 0.8),    # 4b. lift the legs high, well off the floor
                   (25, 25, 50, 50, 0.8),    # 4c. swing them forward through the air
                   (50, 50, 50, 50, 0.7)],   # 4d. bring them down in front: standing again
