@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.88.1 (2026-12-28)
+
+- CASE's body, fixed: outer walls 130 mm (was 144), exactly two legs side by side. The first
+  widening went by bounding boxes, and a leg's 79 mm box includes its hub and end caps; its
+  walls are 65 mm. Both chassis now move out 10 mm a side (was 17), so CASE keeps stock legs.
+- CASE's lower chassis base and TPU foot pad widened to match (130 and 129.6 mm): the middle
+  stays, the corner screw holes move out with the walls (cad/case-body/make_case_base.py).
+- README status brought up to date.
+
 ## 0.88.0 (2026-12-27)
 
 - Sensor switches in Endurance (home page, Sensors): tick or untick tilt, floor and front for

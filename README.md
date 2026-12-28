@@ -20,11 +20,11 @@ legs. He's built to be more than a talking box:
   personality (the quiet, earnest one). They share a chat window with separate chats (TARS,
   CASE, Both, Live), know who's who, and take turns answering.
 
-> **Status (December 2026):** the head and brain run every day on the real hardware: Pi 4,
-> camera, speaker and mic, "Hey TARS", the voice, both minds, the chat window and the tray.
-> The legs, the twin screens, the distance and tilt sensors and the battery reading are
-> written and tested in simulation, and being fitted now. CASE's brain is built; his body
-> isn't yet.
+> **Status (December 2026):** TARS runs every day on the real hardware: Pi 4, legs and
+> walking, camera, speaker and mic, "Hey TARS", the voice, the twin screens, the tilt and
+> front distance sensors, both minds, the chat window and the tray. The floor sensor is
+> waiting on a replacement and the battery reading isn't fitted. CASE's brain is built; his
+> body (widened to exactly two legs, `cad/case-body`) is being printed.
 
 ## Build your own
 
