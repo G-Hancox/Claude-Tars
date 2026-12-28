@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.87.3 (2026-12-27)
+
+- The twin screens draw turned 180 degrees by default (screens_madctl 200), since the new lid
+  mounts them wires-down. Set screens_madctl to 8 in tars.json for the old way up.
+
 ## 0.87.2 (2026-12-27)
 
 - "Go ahead and shut down your body" (and "turn your body off for a while", "I'm going to shut

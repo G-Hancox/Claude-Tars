@@ -151,7 +151,8 @@ class Config:
     screens_spi_hz: int = 32000000
     screens_dc_gpio: int = 25       # pin 22
     screens_rst_gpio: int = 27      # pin 13
-    screens_madctl: int = 8         # panel orientation byte; 8 = upright portrait, 72 = mirrored
+    screens_madctl: int = 200       # panel orientation byte: 200 = turned 180 (the lid mounts them wires-down,
+                                    # Dec 27); 8 = the other way up, 72 = mirrored
     screens_invert: bool = False    # set true if the colours come out inverted
     screens_swap: bool = False      # set true if left and right are the wrong way round
     honesty: int = 90               # shown on the idle screen. 90 percent, as in the film.
