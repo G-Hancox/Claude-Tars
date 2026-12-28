@@ -1,4 +1,8 @@
-# CASE's legs: film proportions (in progress)
+# CASE's legs: film proportions
+
+**Dec 28: not needed any more.** CASE's body was widened instead, to exactly two legs (outer
+walls 130 mm = 2 x 65 mm, see `../case-body`), so his legs stay the stock TARS legs. The notes
+below are kept for the record.
 
 In the film TARS and CASE are four equal slabs, so each leg is half the body's width. Our
 TARS-AI V3 body is 124 mm wide and its legs are 79 mm: about a quarter too wide. For CASE the

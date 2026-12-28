@@ -1,10 +1,10 @@
-"""CASE's body, widened from the centre: the TARS-AI V3 upper and lower chassis, 124 -> 158 mm
-across, so each leg is about half the body's width, like the film.
+"""CASE's body, widened from the centre: the TARS-AI V3 upper and lower chassis, outer walls
+110 -> 130 mm across (bounding box 124 -> 144), so the body is exactly two legs wide, like the film.
   python make_case_chassis.py [folder with upper_chassis.stl and lower_chassis.stl]
 (default: ../tars/A. Required/B. Torso). Needs: pip install trimesh manifold3d
 
 How (Gabe's way, as in Tinkercad): lift out the few things that have to stay in the centre,
-cut each chassis in half down the middle, move each half out 17 mm (the walls and floor across
+cut each chassis in half down the middle, move each half out 10 mm (the walls and floor across
 the cut stretch to fill), then drop those things back in exactly where they sat. The floor
 around each one is rebuilt as it was at its edge, so pockets and holes keep their shape.
 Stays in the centre:
@@ -24,7 +24,9 @@ import numpy as np
 import trimesh
 
 CUT = -1.0       # the cut, just off the centre line: here only walls and floor cross it
-ADD = 17.0       # each half moves out this much (34 in all)
+ADD = 10.0       # each half moves out this much (20 in all): outer walls 110 -> 130 mm, the
+                 # same as two legs side by side (each leg's walls are 65 mm across; the 79 mm
+                 # of a leg's bounding box is its hub and end caps sticking out)
 # what stays put, as boxes ((x0, y0, z0), (x1, y1, z1)) in the squared-up part
 KEEP = {
     "upper_chassis": [((-58.0, -31.5, 2.5), (2.0, 31.5, 9.0)),     # C: plate and bosses, in its pocket
@@ -75,7 +77,7 @@ def widen(path, keep):
         box = cube(a, b)
         kept.append(whole ^ box)                 # lift it out
         rest = rest - box
-        # the floor beside it, as it was at the box's edge, stretched over the 17 mm gap
+        # the floor beside it, as it was at the box's edge, stretched over the gap
         for e, toward in ((b[1], 1), (a[1], -1)):
             lo, hi = sorted((e, e + toward * 0.1))
             strip = whole ^ cube((a[0], lo, a[2]), (b[0], hi, b[2]))
@@ -88,7 +90,7 @@ def widen(path, keep):
 
 
 def strip_out(whole, x, y_edge, toward, z):
-    """The part's cross-section at y_edge (0.1 mm of it), stretched over the 17 mm gap outward."""
+    """The part's cross-section at y_edge (0.1 mm of it), stretched over the gap outward."""
     lo, hi = sorted((y_edge, y_edge - toward * 0.1))
     s = whole ^ cube((x[0], lo, z[0]), (x[1], hi, z[1]))
     s = s.translate([0, -lo, 0]).scale([1, ADD / 0.1, 1])
@@ -116,6 +118,12 @@ def widen_lower(path):
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "tars", "A. Required", "B. Torso")
+    import make_case_base
+    for name in ("lower_chassis_base", "chassis_foot_pad (TPU)"):
+        m = make_case_base.widen_plate(os.path.join(src, name + ".stl"), ADD)
+        out = os.path.join(here, "case_" + name.replace(" (TPU)", "_TPU") + "_wide.stl")
+        m.export(out)
+        print(f"{os.path.basename(out)}: {[round(x, 1) for x in m.extents]} watertight={m.is_watertight}")
     for name in ("upper_chassis", "lower_chassis"):
         path = os.path.join(src, name + ".stl")
         m = widen(path, KEEP[name]) if name in KEEP else widen_lower(path)
