@@ -21,6 +21,17 @@ window and his self-check.
 
 
 
+## 0.88.0 (2026-12-27)
+
+- Sensor switches in Endurance (home page, Sensors): tick or untick tilt, floor and front for
+  each robot. One switched off is ignored: no stops from it, no readings, no blame. Kept on the
+  Pi (~/.claude_tars_sensor_use.json), so it lasts through restarts.
+- Each sensor is checked on its own: the self-check and Endurance show tilt, floor and front
+  separately, so a bad floor sensor is named ("answers but sees nothing...") and the front
+  one isn't blamed. Recalibrate skips the ones switched off.
+- His sensors tool and walk say which sensors are off or bad, and use the front one even
+  while the floor one isn't calibrated.
+
 ## 0.87.7 (2026-12-27)
 
 - Sensors report what each distance sensor really reads (or why the read failed) in /status, to find why they show nothing.

@@ -119,13 +119,11 @@ def checks(cfg, startup, legs=None, camera=None, speaker=None, mic=None, listene
         st = sensors.status()
         if st.get("error"):
             out.append(_c("distance and tilt sensors", PROBLEM, st["error"]))
-        elif st.get("missing"):
-            out.append(_c("distance and tilt sensors", PROBLEM,
-                          "tilt works; " + (startup.get("Distance sensors") or st["missing"])))
-        elif not st.get("calibrated"):
-            out.append(_c("distance and tilt sensors", PROBLEM, "working but not calibrated yet"))
         else:
-            out.append(_c("distance and tilt sensors", OK, "working and calibrated"))
+            # each sensor on its own line, so a bad one is named and the others aren't blamed
+            for k, label in (("tilt", "tilt sensor"), ("floor", "floor sensor"), ("ahead", "front sensor")):
+                p = (st.get("parts") or {}).get(k) or {"state": PROBLEM, "detail": "no report"}
+                out.append(_c(label, {"ok": OK, "off": OFF}.get(p["state"], PROBLEM), p["detail"]))
     if watcher is not None:
         err = watcher.status().get("error")
         out.append(_c("noticing changes", PROBLEM if err else OK, err or "glancing every couple of minutes"))

@@ -65,6 +65,8 @@ nav .foot{margin-top:auto;font:11px var(--mono);color:var(--faint);padding:8px;l
 dl{margin:14px 0 0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font:12px var(--mono)}dt{color:var(--dim)}dd{margin:0;text-align:right}
 .bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden}.bar b{display:block;height:100%;width:0;background:var(--amber);border-radius:3px;transition:width .6s}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.srow{display:grid;grid-template-columns:auto 70px 1fr;gap:8px;align-items:center;font-size:12px;padding:3px 0}
+.srow b{font-weight:600}.srow .st{font-size:11px;opacity:.85}.srow .ok{color:var(--green)}.srow .problem{color:var(--red)}.srow .off{opacity:.5}
 button{font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text);background:transparent;border:1px solid var(--line2);border-radius:4px;padding:10px 8px;cursor:pointer}
 button:hover{border-color:var(--amber);color:var(--amber2)}button:disabled{opacity:.35;cursor:default;border-color:var(--line2);color:var(--text)}
 button.warn{border-color:#5a2f26;color:var(--red)}button.warn:hover{border-color:var(--red)}
@@ -154,6 +156,12 @@ input:focus{border-color:var(--amber)}
         <button class="warn" data-a="shutdown" data-r="case" data-needs="case" data-ask="Shut CASE down?\n\nSomeone will have to switch him back on by hand.">Shut down…</button>
         <button data-a="robot_toggle" data-r="case" id="cbrain2">Brain on</button></div></div>
     </div></div>
+
+  <div class="frame" id="sensorsbox" data-page="home"><div class="label">Sensors</div>
+    <p class="hint" style="margin:0 0 8px;font-size:12px;opacity:.75">Untick one that's bad and he ignores it: no stops from it, no readings, no blame.</p>
+    <div id="sens_tars"></div>
+    <div id="sens_case" style="margin-top:10px"></div>
+    <div class="btns" style="margin-top:10px;grid-template-columns:1fr"><button id="senscheck">Check sensors</button></div></div>
 
   <div class="frame span3" id="training" data-page="voice"><div class="label"><span>Voice training · <span id="vname">CASE</span></span>
       <span class="seg"><button class="on" data-v="tars">TARS</button><button class="c" data-v="case">CASE</button></span></div>
@@ -533,6 +541,21 @@ $("lsave").onclick=async()=>{if(!Object.keys(lpending).length){toast("Nothing ch
   await legs("legs_save",{save:lpending});lpending={};drawLegs()};
 document.querySelectorAll('nav a[data-go="legs"]').forEach(a=>a.addEventListener("click",()=>legs("legs_get")));
 if(document.querySelector("#legs.shown"))setTimeout(()=>legs("legs_get"),300);
+const SENS=[["tilt","Tilt"],["floor","Floor"],["ahead","Front"]];
+function drawSensors(robot,j){const box=$("sens_"+robot);if(!box)return;box.innerHTML="";
+  const name=robot==="case"?"CASE":"TARS",h=el("div");h.style.cssText="font-size:12px;font-weight:600;color:var("+(robot==="case"?"--case2":"--amber")+")";
+  h.textContent=name;box.appendChild(h);
+  if(!j||!j.ok){const n=el("div","srow");n.textContent=(j&&j.message)||"not reachable";n.style.opacity=".6";box.appendChild(n);return}
+  SENS.forEach(([k,label])=>{const p=(j.parts||{})[k]||{},r=el("div","srow"),c=document.createElement("input");
+    c.type="checkbox";c.checked=(j.use||{})[k]!==false;c.title="Use the "+label.toLowerCase()+" sensor";
+    c.onchange=async()=>{const use={};use[k]=c.checked;const r2=await sensCall(robot,"sensors_use",{use});
+      if(r2)toast(r2.ok?(label+" sensor "+(c.checked?"on":"off: he ignores it")):r2.message,!r2.ok)};
+    const b=el("b");b.textContent=label;const st=el("span","st "+(p.state||""));st.textContent=p.detail||"";
+    r.append(c,b,st);box.appendChild(r)})}
+async function sensCall(robot,action,extra){try{const r=await fetch("/api/control/do",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({action,robot,...(extra||{})})});const j=await r.json();drawSensors(robot,j);return j}catch(e){drawSensors(robot,{ok:false,message:"the tray isn't answering"})}}
+function loadSensors(){sensCall("tars","sensors_get");sensCall("case","sensors_get")}
+$("senscheck").onclick=loadSensors;loadSensors();setInterval(()=>{if(!document.hidden)loadSensors()},15000);
 async function load(){try{const r=await fetch("/api/control/state");S=await r.json();draw()}catch(e){$("brainline").textContent="tray not answering"}}
 
 // Open at the size that shows everything (no bigger than the screen), once per window.

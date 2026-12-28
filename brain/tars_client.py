@@ -169,6 +169,10 @@ class Tars:
         on a flat floor). Takes effect at once."""
         return self._request("POST", "/calibrate_sensors", {}, timeout=15.0)
 
+    def sensors_use(self, **parts):
+        """Which sensors he trusts: tilt, floor, ahead (True/False). Takes effect at once."""
+        return self._request("POST", "/sensors_use", parts, timeout=10.0)
+
     def calibration(self):
         """Each leg joint's ends, assembly position and where it's held now."""
         return self._request("GET", "/calibration")

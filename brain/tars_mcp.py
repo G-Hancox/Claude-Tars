@@ -156,10 +156,16 @@ async def move(name: str, times: int = 1) -> str:
 def _sensor_line(st):
     """One short line from the Pi's sensors, or None when they aren't fitted."""
     s = (st or {}).get("sensors")
-    if not s or not s.get("calibrated"):
+    if not s:
         return None
-    bits = [f"in front {s['ahead_mm']} mm" if s.get("ahead_mm") is not None else "in front clear",
-            f"floor ahead {s['floor_mm']} mm" if s.get("floor_mm") is not None else "floor ahead not seen"]
+    use = s.get("use") or {}
+    bits = []
+    if use.get("ahead", True):
+        bits.append(f"in front {s['ahead_mm']} mm" if s.get("ahead_mm") is not None else "in front clear")
+    if use.get("floor", True):
+        bits.append(f"floor ahead {s['floor_mm']} mm" if s.get("floor_mm") is not None else "floor ahead not seen")
+    if not bits:
+        bits.append("distance sensors switched off: judge from the pictures")
     if s.get("edge"):
         bits.append("EDGE AHEAD")
     if s.get("fallen"):
@@ -410,11 +416,19 @@ async def sensors() -> str:
     st = (await _call(tars.status)).get("sensors")
     if not st:
         return "No sensors fitted yet: judge edges and distance from photos, and stay well back."
-    if not st.get("calibrated"):
-        return "Sensors are fitted but not calibrated yet (python3 -m tars.calibrate sensors on the Pi)."
-    parts = [f"floor ahead: {st['floor_mm']} mm" if st.get("floor_mm") is not None else "floor ahead: nothing seen",
+    use = st.get("use") or {}
+    off = "switched off (a bad sensor; ignore it and judge from pictures)"
+    parts = [("floor ahead: " + off) if use.get("floor") is False else
+             f"floor ahead: {st['floor_mm']} mm" if st.get("floor_mm") is not None else "floor ahead: nothing seen",
+             ("in front: " + off) if use.get("ahead") is False else
              f"in front: {st['ahead_mm']} mm" if st.get("ahead_mm") is not None else "in front: clear",
+             ("tilt: " + off) if use.get("tilt") is False else
              f"tilt: {st['tilt_deg']} degrees" if st.get("tilt_deg") is not None else "tilt: unknown"]
+    bad = [f"{k}: {p['detail']}" for k, p in (st.get("parts") or {}).items() if p.get("state") == "problem"]
+    if bad:
+        parts.append("PROBLEM, " + "; ".join(bad))
+    elif not st.get("calibrated"):
+        parts.append("the floor sensor isn't calibrated yet, so edges aren't caught (Recalibrate in Endurance)")
     if st.get("edge"):
         parts.append("EDGE AHEAD")
     if st.get("fallen"):

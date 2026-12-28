@@ -363,6 +363,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 "/sleep": self._sleep, "/wake": self._wake, "/restart": self._restart,
                 "/transcript": self._post_transcript,
                 "/calibrate_sensors": self._calibrate_sensors,
+                "/sensors_use": self._sensors_use,
                 "/calibrate_legs": self._calibrate_legs,
                 "/voice_upload": self._voice_upload, "/voice_use": self._voice_use,
                 "/wake_model": self._wake_model, "/debug": self._debug, "/fix": self._fix,
@@ -567,12 +568,23 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 cal = sensors.calibrate()
             except RuntimeError as e:
                 return self._send(503, {"error": str(e)})
-            if cal.get("floor_problem"):
+            if cal.get("floor_problem") and sensors.use.get("floor", True):
                 return self._send(503, {"error": "tilt calibrated, but " + cal["floor_problem"]})
-            if not sensors.ranges:
+            if not sensors.ranges and (sensors.use.get("floor", True) or sensors.use.get("ahead", True)):
                 why = (startup or {}).get("Distance sensors") or sensors.status()["missing"]
                 return self._send(503, {"error": "tilt calibrated, but " + why})
             self._send(200, {"calibrated": cal})
+
+        def _sensors_use(self):
+            """Which sensors to trust: {"tilt": true, "floor": false, "ahead": true}."""
+            if not sensors:
+                return self._send(503, {"error": "the sensors aren't running here"})
+            body = self._json()
+            try:
+                use = sensors.set_use(**{k: v for k, v in body.items()})
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            self._send(200, {"use": use})
 
         def _debug(self):
             """Debug mode on or off: {"on": true, "hours": 3}."""

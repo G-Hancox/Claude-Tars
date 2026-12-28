@@ -2099,3 +2099,57 @@ class MissingDistanceSensorTests(unittest.TestCase):
         s = Sensors(None, MockSensors(), calibration=os.path.join(tempfile.mkdtemp(), "c.json"))
         s.calibrate(samples=2)
         self.assertTrue(s.status()["missing"])
+
+
+class SensorSwitchTests(unittest.TestCase):
+    def make(self):
+        from tars.sensors import MockSensors, Sensors
+        import tempfile, os
+        d = tempfile.mkdtemp()
+        fake = MockSensors()
+        return Sensors(fake, fake, calibration=os.path.join(d, "c.json"),
+                       use_file=os.path.join(d, "u.json")), fake, d
+
+    def test_floor_off_means_no_edge_and_no_blame(self):
+        s, fake, d = self.make()
+        s.calibrate(samples=2)
+        fake.floor_mm = None                  # would be an edge
+        s.update()
+        self.assertTrue(s.edge())
+        s.set_use(floor=False)
+        s.update()
+        self.assertFalse(s.edge())
+        p = s.status()["parts"]
+        self.assertEqual(p["floor"]["state"], "off")
+        self.assertEqual(p["ahead"]["state"], "ok")
+        self.assertEqual(p["tilt"]["state"], "ok")
+        self.assertTrue(s.status()["calibrated"])
+
+    def test_switches_are_remembered(self):
+        from tars.sensors import Sensors
+        import os
+        s, fake, d = self.make()
+        s.set_use(ahead=False)
+        again = Sensors(fake, fake, calibration=os.path.join(d, "c.json"), use_file=os.path.join(d, "u.json"))
+        self.assertFalse(again.use["ahead"])
+        self.assertTrue(again.use["floor"])
+
+    def test_tilt_off_never_falls(self):
+        s, fake, d = self.make()
+        s.calibrate(samples=2)
+        s.set_use(tilt=False)
+        fake.up = (1.0, 0.0, 0.0)
+        for _ in range(5):
+            s.update()
+        self.assertFalse(s.fallen)
+
+    def test_floor_that_sees_nothing_is_named(self):
+        s, fake, d = self.make()
+        s.calibrate(samples=2)
+        fake.raw = {"floor": 8191, "ahead": 400}
+        for _ in range(25):
+            s.update()
+        p = s.status()["parts"]
+        self.assertEqual(p["floor"]["state"], "problem")
+        self.assertIn("sees nothing", p["floor"]["detail"])
+        self.assertEqual(p["ahead"]["state"], "ok")

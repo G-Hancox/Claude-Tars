@@ -22,6 +22,8 @@ import time
 
 FORWARD_MOVES = {"step_forward", "step_forward_lift", "step_forward_old", "walk_forward"}
 CALIBRATION = os.path.expanduser("~/.claude_tars_sensors.json")
+USE_FILE = os.path.expanduser("~/.claude_tars_sensor_use.json")   # which sensors to trust
+PARTS = ("tilt", "floor", "ahead")
 OUT_OF_RANGE = 2000            # mm; VL53L0X reads ~8190 when it sees nothing
 
 
@@ -150,7 +152,8 @@ def angle_between(a, b):
 
 class Sensors:
     def __init__(self, ranges=None, tilt=None, legs=None, speaker=None, edge_drop_mm=60,
-                 obstacle_mm=120, fall_deg=35, calibration=CALIBRATION, clock=time.monotonic):
+                 obstacle_mm=120, fall_deg=35, calibration=CALIBRATION, clock=time.monotonic,
+                 use_file=USE_FILE):
         self.ranges = ranges            # .read() -> (floor_mm, ahead_mm), None = nothing seen
         self.tilt = tilt                # .gravity() -> (x, y, z)
         self.legs = legs
@@ -161,6 +164,10 @@ class Sensors:
         self.calibration_file = calibration
         self.clock = clock
         self.floor_ref, self.up_ref = None, (0.0, 0.0, 1.0)
+        self.use_file = use_file
+        self.use = {k: True for k in PARTS}   # Endurance's checkboxes: a bad one is ignored
+        self.up_saved = False
+        self._blank = {"floor": 0, "ahead": 0}   # readings in a row that saw nothing at all
         self._load()
         self.floor_mm = self.ahead_mm = self.tilt_deg = None
         self.fallen = False
@@ -177,8 +184,84 @@ class Sensors:
                 cal = json.load(f)
             self.floor_ref = cal.get("floor_mm")
             self.up_ref = tuple(cal.get("up", self.up_ref))
+            self.up_saved = "up" in cal
         except (OSError, ValueError):
             pass
+        try:
+            with open(self.use_file, encoding="utf-8") as f:
+                saved = json.load(f)
+            self.use.update({k: bool(saved[k]) for k in PARTS if k in saved})
+        except (OSError, ValueError, TypeError):
+            pass
+
+    def set_use(self, **parts):
+        """Switch sensors on or off (tilt, floor, ahead). Off = ignored: no stops, no readings."""
+        for k, v in parts.items():
+            if k not in PARTS:
+                raise ValueError(f"unknown sensor {k!r}: use {', '.join(PARTS)}")
+            self.use[k] = bool(v)
+        if not self.use["tilt"]:
+            self.fallen, self._lean_since, self.tilt_deg = False, None, None
+        if not self.use["floor"]:
+            self.floor_mm = None
+        if not self.use["ahead"]:
+            self.ahead_mm = None
+        with open(self.use_file, "w", encoding="utf-8") as f:
+            json.dump(self.use, f, indent=2)
+        return dict(self.use)
+
+    def parts(self):
+        """Each sensor on its own: {"tilt"|"floor"|"ahead": {"state", "detail"}}, so a bad one
+        is named and the good ones aren't blamed. state: ok, problem or off."""
+        r = self.ranges
+        raw = getattr(r, "raw", {}) or {}
+        out = {}
+        if not self.use["tilt"]:
+            out["tilt"] = ("off", "switched off in Endurance (ignored)")
+        elif not self.tilt:
+            out["tilt"] = ("problem", "not answering (MPU-6050 at 0x68): check its VCC, GND, SDA and SCL")
+        elif not self.up_saved:
+            out["tilt"] = ("problem", "working, not calibrated yet (Recalibrate, standing upright)")
+        else:
+            out["tilt"] = ("ok", f"working and calibrated ({self.tilt_deg}° from upright)"
+                           if self.tilt_deg is not None else "working and calibrated")
+        for k, label in (("floor", "floor"), ("ahead", "front")):
+            board = getattr(r, k, r) if r else None   # a mock has no boards: it is both
+            if not self.use[k]:
+                out[k] = ("off", "switched off in Endurance (ignored)")
+            elif not r or board is None:
+                tip = (" and its XSHUT wire to GPIO17 (pin 11)" if k == "floor" else
+                       "; leave its XSHUT pin unconnected")
+                out[k] = ("problem", f"not answering: check its VIN, GND, SDA and SCL{tip}")
+            elif isinstance(raw.get(k), str):
+                out[k] = ("problem", raw[k])
+            elif self._blank[k] >= 20 and k == "floor":
+                out[k] = ("problem", "answers but sees nothing (no light coming back): peel off any film, "
+                                     "aim it down at the floor, or the board's laser is dead")
+            elif k == "floor" and self.floor_ref is None:
+                out[k] = ("problem", f"working ({self.floor_mm} mm), not calibrated yet (Recalibrate on a flat floor)")
+            elif k == "floor":
+                out[k] = ("ok", f"working and calibrated ({self.floor_mm} mm, normal {self.floor_ref} mm)")
+            else:
+                out[k] = ("ok", f"working ({self.ahead_mm} mm in front)" if self.ahead_mm is not None
+                          else "working (nothing in front)")
+        return {k: {"state": a, "detail": b} for k, (a, b) in out.items()}
+
+    def missing(self):
+        """Which switched-on sensor isn't there, in words ("" if none)."""
+        if self.use["tilt"] and not self.tilt:
+            tilt = "the tilt sensor isn't answering"
+        else:
+            tilt = ""
+        r = self.ranges
+        dist = ""
+        if self.use["floor"] or self.use["ahead"]:
+            if not r:
+                dist = "the distance sensors aren't answering"
+            elif ((self.use["ahead"] and getattr(r, "ahead", True) is None) or
+                  (self.use["floor"] and getattr(r, "floor", True) is None)):
+                dist = getattr(r, "missing", "")
+        return "; ".join(x for x in (tilt, dist) if x)
 
     def calibrate(self, samples=20):
         """Standing upright on a flat floor: remember the floor distance and which way is up.
@@ -193,30 +276,42 @@ class Sensors:
     def _calibrate(self, samples):
         floors, ups = [], []
         for _ in range(samples):
-            if self.ranges:
+            if self.ranges and self.use["floor"]:
                 f, _ = self.ranges.read()
                 if f is not None:
                     floors.append(f)
-            if self.tilt:
+            if self.tilt and self.use["tilt"]:
                 ups.append(self.tilt.gravity())
             time.sleep(0.03)
         cal = {}
-        if self.ranges and not floors:          # keep the tilt part; say why the floor part failed
+        try:                                   # keep what's saved for a part that's switched off
+            with open(self.calibration_file, encoding="utf-8") as f:
+                cal = {k: v for k, v in json.load(f).items() if k in ("floor_mm", "up")}
+        except (OSError, ValueError):
+            pass
+        if self.ranges and self.use["floor"] and not floors:          # keep the tilt part; say why the floor part failed
             cal["floor_problem"] = (getattr(self.ranges, "missing", "") or
                                     "the floor sensor didn't see the floor; check its angle and wiring")
         if floors:
             self.floor_ref = cal["floor_mm"] = round(statistics.median(floors))
         if ups:
             self.up_ref = cal["up"] = tuple(round(sum(v[i] for v in ups) / len(ups), 4) for i in range(3))
+            self.up_saved = True
         with open(self.calibration_file, "w", encoding="utf-8") as f:
             json.dump({k: v for k, v in cal.items() if k != "floor_problem"}, f, indent=2)
         return cal
 
     # -- reading and judging -----------------------------------------------------------------------
     def update(self):
-        if self.ranges:
-            self.floor_mm, self.ahead_mm = self.ranges.read()
-        if self.tilt:
+        if self.ranges and (self.use["floor"] or self.use["ahead"]):
+            f, a = self.ranges.read()
+            self.floor_mm = f if self.use["floor"] else None
+            self.ahead_mm = a if self.use["ahead"] else None
+            raw = getattr(self.ranges, "raw", {}) or {}
+            for k in self._blank:
+                r = raw.get(k)
+                self._blank[k] = self._blank[k] + 1 if isinstance(r, int) and r >= OUT_OF_RANGE else 0
+        if self.tilt and self.use["tilt"]:
             self.tilt_deg = round(angle_between(self.tilt.gravity(), self.up_ref), 1)
             now = self.clock()
             if self.tilt_deg > self.fall_deg:
@@ -234,7 +329,7 @@ class Sensors:
             self.legs.stop()
 
     def edge(self):
-        if not self.ranges or self.floor_ref is None:
+        if not self.ranges or not self.use["floor"] or self.floor_ref is None:
             return False
         return self.floor_mm is None or self.floor_mm > self.floor_ref + self.edge_drop_mm
 
@@ -243,7 +338,7 @@ class Sensors:
             return "I've tipped over"
         if self.edge():
             return "there's an edge ahead"
-        if self.ranges and self.ahead_mm is not None and self.ahead_mm < self.obstacle_mm:
+        if self.ranges and self.use["ahead"] and self.ahead_mm is not None and self.ahead_mm < self.obstacle_mm:
             return f"something's in the way ({self.ahead_mm} mm ahead)"
         return None
 
@@ -271,9 +366,9 @@ class Sensors:
 
     def status(self):
         return {"floor_mm": self.floor_mm, "ahead_mm": self.ahead_mm, "tilt_deg": self.tilt_deg,
-                "edge": self.edge(), "fallen": self.fallen, "calibrated": self.floor_ref is not None,
-                "missing": getattr(self.ranges, "missing", "") if self.ranges else
-                           "the distance sensors aren't answering",
+                "edge": self.edge(), "fallen": self.fallen,
+                "calibrated": self.floor_ref is not None if self.use["floor"] else True,
+                "missing": self.missing(), "use": dict(self.use), "parts": self.parts(),
                 "raw": getattr(self.ranges, "raw", None),
                 "stopped_for": self.stopped_for, "error": self.error}
 

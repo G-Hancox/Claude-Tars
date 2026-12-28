@@ -284,6 +284,20 @@ def do(state, body):
     elif a in ("body_sleep", "body_wake", "body_update", "reboot", "shutdown", "recalibrate"):
         what = {"body_sleep": "sleep", "body_wake": "wake", "body_update": "update"}.get(a, a)
         state.body_action(body.get("robot") if body.get("robot") in ("tars", "case") else "tars", what, ask=yes)
+    elif a in ("sensors_get", "sensors_use"):
+        key = body.get("robot") if body.get("robot") in ("tars", "case") else "tars"
+        try:
+            b = state.body(key)
+            if a == "sensors_use":
+                b.sensors_use(**{k: bool(v) for k, v in (body.get("use") or {}).items()
+                                 if k in ("tilt", "floor", "ahead")})
+            s = (b.status() or {}).get("sensors") or {}
+        except Exception as e:  # noqa: BLE001 - body off, or sensors not running
+            return {"ok": False, "message": f"couldn't reach his sensors: {e}"}
+        if not s:
+            return {"ok": False, "message": "his sensors aren't running"}
+        return {"ok": True, "message": "saved: he ignores the ones switched off" if a == "sensors_use" else "",
+                "use": s.get("use") or {}, "parts": s.get("parts") or {}}
     elif a == "voice_here":
         import tars_pc_voice
         on = not tars_pc_voice.settings("tars")["voice_here"]
