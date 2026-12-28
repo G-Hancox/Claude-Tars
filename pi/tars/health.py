@@ -76,7 +76,8 @@ def checks(cfg, startup, legs=None, camera=None, speaker=None, mic=None, listene
         out.append(_c("camera", PROBLEM, startup.get("Camera", "didn't start")))
     elif test_camera and hasattr(camera, "peek"):
         ok = bool(camera.peek())
-        out.append(_c("camera", OK if ok else PROBLEM, "took a test picture" if ok else "no picture came back"))
+        out.append(_c("camera", OK if ok else PROBLEM, "took a test picture" if ok else
+                      "no picture came back" + (f": {camera.last_error}" if getattr(camera, "last_error", None) else "")))
     else:
         out.append(_c("camera", OK, "ready (on when a picture's wanted)"))
     # sound

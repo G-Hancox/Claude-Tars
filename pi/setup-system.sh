@@ -115,10 +115,21 @@ for PKG in python3-spidev python3-gpiozero python3-lgpio; do
   dpkg -s "$PKG" >/dev/null 2>&1 || { timeout 300 apt-get install -y -q "$PKG" >/dev/null 2>&1 \
     && echo "setup: installed $PKG"; }
 done
-# The small offline speech model, so "Hey TARS, fix your Wi-Fi" works with no PC (selfcheck.py).
-# Tried once a day until it's in; needs the internet, gives up quickly without it.
 HOMED=$(getent passwd "$USER_NAME" | cut -d: -f6)
 VENV="$HOMED/tars-venv"
+# The distance and tilt sensors (fitted in the twin-screen lid): I2C on, and their libraries.
+if [ -f "$BOOTCFG" ] && ! grep -q "^dtparam=i2c_arm=on" "$BOOTCFG"; then
+  echo "dtparam=i2c_arm=on" >> "$BOOTCFG"
+  echo "setup: turned I2C on in $BOOTCFG; it takes effect after a reboot"
+fi
+dpkg -s python3-smbus2 >/dev/null 2>&1 || { timeout 300 apt-get install -y -q python3-smbus2 >/dev/null 2>&1 \
+  && echo "setup: installed python3-smbus2"; }
+if [ -x "$VENV/bin/python3" ] && ! "$VENV/bin/python3" -c "import adafruit_vl53l0x, board, smbus2" 2>/dev/null; then
+  sudo -u "$USER_NAME" timeout 240 "$VENV/bin/pip" install -q adafruit-circuitpython-vl53l0x adafruit-blinka smbus2 >/dev/null 2>&1 \
+    && echo "setup: installed the sensor libraries"
+fi
+# The small offline speech model, so "Hey TARS, fix your Wi-Fi" works with no PC (selfcheck.py).
+# Tried once a day until it's in; needs the internet, gives up quickly without it.
 VOSK_DIR="$HOMED/tars-voice/vosk"
 MARK="$HOMED/.claude_tars_vosk_try"
 if [ -x "$VENV/bin/python3" ] && [ ! -d "$VOSK_DIR" ] && [ "$(cat "$MARK" 2>/dev/null)" != "$(date +%F)" ]; then

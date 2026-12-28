@@ -1315,7 +1315,7 @@ class HealthTests(unittest.TestCase):
         from tars.camera import OnDemandCamera
         cam = OnDemandCamera(lambda: MockCamera(fps=20), settle_s=0.05)
         legs = Legs(MockPCA9685(), Config(positions_file=""))
-        server = make_server(legs, "127.0.0.1", 0, camera=cam, cfg=Config(),
+        server = make_server(legs, "127.0.0.1", 0, camera=cam, cfg=Config(sensors_enabled=False),
                              startup={"Speaker": "no sound card", "Screen": "no /dev/fb1"})
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:

@@ -74,8 +74,9 @@ class Config:
     watch_threshold: float = 0.15
     camera_hflip: bool = False
     camera_vflip: bool = False
-    # Distance and tilt sensors (see sensors.py). Off until they're fitted and calibrated.
-    sensors_enabled: bool = False
+    # Distance and tilt sensors (see sensors.py). On: they're fitted in the twin-screen lid
+    # (Dec 27). If one isn't answering, the self-check says so and the rest carries on.
+    sensors_enabled: bool = True
     vl53_xshut_gpio: int = 17        # the floor sensor's XSHUT pin
     edge_drop_mm: int = 60           # floor this much further than normal = an edge
     obstacle_mm: int = 120           # anything closer ahead blocks forward moves

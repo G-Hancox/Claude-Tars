@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.87.4 (2026-12-27)
+
+- Sensors on by default (they're fitted in the twin-screen lid): sensors_enabled defaults to true,
+  and the Pi's setup turns I2C on and installs their libraries (smbus2, the VL53L0X driver,
+  Blinka) by itself. Then Recalibrate sensors in the tray, standing on a flat floor.
+- The camera says why it didn't take a picture: "wouldn't start (...)" or "started but sent
+  nothing", in his log and in the self-check, instead of a bare "no picture came back". It also
+  tries setting the camera up again on the next look, instead of staying stuck.
+
 ## 0.87.3 (2026-12-27)
 
 - The twin screens draw turned 180 degrees by default (screens_madctl 200), since the new lid

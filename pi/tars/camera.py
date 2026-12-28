@@ -131,7 +131,14 @@ class OnDemandCamera:
         self._last = None                  # (number, time.time(), jpeg)
         self._count = 0
         self._running = True
+        self.last_error = None             # why the last picture didn't come, in words
         threading.Thread(target=self._reaper, daemon=True).start()
+
+    def _failed(self, why):
+        """Keep (and log, once per new reason) why no picture came."""
+        if why != self.last_error:
+            print(f"Camera: {why}", flush=True)
+        self.last_error = why
 
     # -- state ------------------------------------------------------------------------------
     @property
@@ -171,7 +178,11 @@ class OnDemandCamera:
         isn't kept as his last picture."""
         try:
             cam = self._ensure_on()
-        except Exception:  # noqa: BLE001 - shut down, or the camera wouldn't start
+        except Exception as e:  # noqa: BLE001 - shut down, or the camera wouldn't start
+            with self._lock:
+                self._cam = None           # try setting it up again next time
+            self._failed(f"wouldn't start ({e}). Usually the ribbon: power off, reseat both ends, "
+                         "blue side as marked")
             return None
         wait = self._opened_at + self.settle_s - self.clock()
         if wait > 0:
@@ -179,7 +190,9 @@ class OnDemandCamera:
         last_id, _ = cam.frames.latest()
         got = cam.frames.wait_frame(last_id, timeout)
         if not got:
+            self._failed(f"started but sent no picture in {timeout:.0f} s (a loose ribbon does this)")
             return None
+        self.last_error = None
         with self._lock:
             self._last_use = self.clock()
             if record:
