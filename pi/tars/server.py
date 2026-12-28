@@ -567,6 +567,8 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 cal = sensors.calibrate()
             except RuntimeError as e:
                 return self._send(503, {"error": str(e)})
+            if cal.get("floor_problem"):
+                return self._send(503, {"error": "tilt calibrated, but " + cal["floor_problem"]})
             if not sensors.ranges:
                 why = (startup or {}).get("Distance sensors") or sensors.status()["missing"]
                 return self._send(503, {"error": "tilt calibrated, but " + why})

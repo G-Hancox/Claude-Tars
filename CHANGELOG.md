@@ -21,6 +21,11 @@ window and his self-check.
 
 
 
+## 0.87.6 (2026-12-27)
+
+- Recalibrate keeps whatever part works: the tilt sensor is saved even when the floor sensor
+  gives no reading, and it says why the floor part didn't take.
+
 ## 0.87.5 (2026-12-27)
 
 - Distance sensors: found even if the front one kept its moved address (0x30) from an earlier

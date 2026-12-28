@@ -195,16 +195,16 @@ class Sensors:
             if self.tilt:
                 ups.append(self.tilt.gravity())
             time.sleep(0.03)
-        if self.ranges and not floors:
-            raise RuntimeError(getattr(self.ranges, "missing", "") or
-                               "the floor sensor didn't see the floor; check its angle and wiring")
         cal = {}
+        if self.ranges and not floors:          # keep the tilt part; say why the floor part failed
+            cal["floor_problem"] = (getattr(self.ranges, "missing", "") or
+                                    "the floor sensor didn't see the floor; check its angle and wiring")
         if floors:
             self.floor_ref = cal["floor_mm"] = round(statistics.median(floors))
         if ups:
             self.up_ref = cal["up"] = tuple(round(sum(v[i] for v in ups) / len(ups), 4) for i in range(3))
         with open(self.calibration_file, "w", encoding="utf-8") as f:
-            json.dump(cal, f, indent=2)
+            json.dump({k: v for k, v in cal.items() if k != "floor_problem"}, f, indent=2)
         return cal
 
     # -- reading and judging -----------------------------------------------------------------------
