@@ -108,16 +108,21 @@ class RangeSensors:
             raise RuntimeError(self.missing)
 
     def read(self):
-        return self._mm(self.floor), self._mm(self.ahead)
+        return self._mm(self.floor, "floor"), self._mm(self.ahead, "ahead")
 
-    @staticmethod
-    def _mm(sensor):
+    def _mm(self, sensor, name):
+        """mm, or None. What the sensor really said goes in self.raw, for the self-check."""
+        if not hasattr(self, "raw"):
+            self.raw = {}
         if sensor is None:
+            self.raw[name] = "not answering"
             return None
         try:
             v = sensor.range
-        except OSError:
+        except Exception as e:  # noqa: BLE001 - OSError, timeout, anything from the driver
+            self.raw[name] = f"read failed: {e!r}"
             return None
+        self.raw[name] = v
         return None if v <= 0 or v >= OUT_OF_RANGE else v
 
 
@@ -269,6 +274,7 @@ class Sensors:
                 "edge": self.edge(), "fallen": self.fallen, "calibrated": self.floor_ref is not None,
                 "missing": getattr(self.ranges, "missing", "") if self.ranges else
                            "the distance sensors aren't answering",
+                "raw": getattr(self.ranges, "raw", None),
                 "stopped_for": self.stopped_for, "error": self.error}
 
     # -- running ---------------------------------------------------------------------------------

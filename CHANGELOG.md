@@ -21,6 +21,10 @@ window and his self-check.
 
 
 
+## 0.87.7 (2026-12-27)
+
+- Sensors report what each distance sensor really reads (or why the read failed) in /status, to find why they show nothing.
+
 ## 0.87.6 (2026-12-27)
 
 - Recalibrate keeps whatever part works: the tilt sensor is saved even when the floor sensor
