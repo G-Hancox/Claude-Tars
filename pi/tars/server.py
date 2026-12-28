@@ -563,7 +563,13 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                                                  "(sensors_enabled is false in tars.json)"})
             if legs.status().get("moving"):
                 raise Busy("he's moving; wait until he's standing still")
-            cal = sensors.calibrate()
+            try:
+                cal = sensors.calibrate()
+            except RuntimeError as e:
+                return self._send(503, {"error": str(e)})
+            if not sensors.ranges:
+                why = (startup or {}).get("Distance sensors") or sensors.status()["missing"]
+                return self._send(503, {"error": "tilt calibrated, but " + why})
             self._send(200, {"calibrated": cal})
 
         def _debug(self):

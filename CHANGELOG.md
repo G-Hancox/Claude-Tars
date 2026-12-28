@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.87.5 (2026-12-27)
+
+- Distance sensors: found even if the front one kept its moved address (0x30) from an earlier
+  start, and if one is missing the other still works. The self-check says which one isn't
+  answering, what's on the I2C bus, and which wires to check.
+- Recalibrate no longer says "sensors recalibrated" when only the tilt sensor was there: it says
+  the tilt part worked and why the distance part didn't.
+
 ## 0.87.4 (2026-12-27)
 
 - Sensors on by default (they're fitted in the twin-screen lid): sensors_enabled defaults to true,

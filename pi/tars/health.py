@@ -119,6 +119,9 @@ def checks(cfg, startup, legs=None, camera=None, speaker=None, mic=None, listene
         st = sensors.status()
         if st.get("error"):
             out.append(_c("distance and tilt sensors", PROBLEM, st["error"]))
+        elif st.get("missing"):
+            out.append(_c("distance and tilt sensors", PROBLEM,
+                          "tilt works; " + (startup.get("Distance sensors") or st["missing"])))
         elif not st.get("calibrated"):
             out.append(_c("distance and tilt sensors", PROBLEM, "working but not calibrated yet"))
         else:

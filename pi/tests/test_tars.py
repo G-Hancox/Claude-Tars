@@ -2083,3 +2083,19 @@ class FasterThanOneTests(unittest.TestCase):
         config_mod.save_legs(path, {"move_speeds": {"step_forward_lift": [2.0] * n}})
         with self.assertRaises(ValueError):
             config_mod.save_legs(path, {"move_speeds": {"step_forward_lift": [2.5] * n}})
+
+
+class MissingDistanceSensorTests(unittest.TestCase):
+    def test_says_which_one(self):
+        from tars.sensors import describe_missing
+        self.assertEqual(describe_missing(object(), object(), 17, [0x29, 0x30]), "")
+        self.assertIn("front", describe_missing(None, object(), 17, [0x29, 0x68]))
+        self.assertIn("GPIO17", describe_missing(object(), None, 17, [0x30, 0x68]))
+        self.assertIn("0x68", describe_missing(None, None, 17, [0x68]))
+
+    def test_tilt_only_is_not_called_fine(self):
+        from tars.sensors import MockSensors, Sensors
+        import tempfile, os
+        s = Sensors(None, MockSensors(), calibration=os.path.join(tempfile.mkdtemp(), "c.json"))
+        s.calibrate(samples=2)
+        self.assertTrue(s.status()["missing"])

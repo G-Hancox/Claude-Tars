@@ -27,6 +27,35 @@ OUT_OF_RANGE = 2000            # mm; VL53L0X reads ~8190 when it sees nothing
 
 # ---- hardware -----------------------------------------------------------------------------------
 
+def i2c_addresses(bus=1):
+    """Which addresses answer on the I2C bus (like i2cdetect)."""
+    from smbus2 import SMBus
+    found = []
+    with SMBus(bus) as b:
+        for addr in range(0x08, 0x78):
+            try:
+                b.read_byte(addr)
+                found.append(addr)
+            except OSError:
+                pass
+    return found
+
+
+def describe_missing(ahead, floor, xshut_gpio, found):
+    """In words, which distance sensor isn't answering and what to check. "" if both are."""
+    seen = ", ".join(f"0x{a:02x}" for a in found) or "nothing"
+    if ahead and floor:
+        return ""
+    if not ahead and not floor:
+        return (f"neither distance sensor is answering (on the I2C bus: {seen}). Check their "
+                "VIN to 3.3 V, GND, SDA to pin 3 and SCL to pin 5")
+    if not ahead:
+        return (f"the front distance sensor isn't answering (on the I2C bus: {seen}). Check its "
+                "VIN, GND, SDA and SCL wires; leave its XSHUT pin unconnected")
+    return (f"the floor distance sensor isn't answering (on the I2C bus: {seen}). Check its "
+            f"VIN, GND, SDA and SCL wires, and its XSHUT wire to GPIO{xshut_gpio} (pin 11)")
+
+
 class MPU6050:
     """Just the accelerometer, which is all tilt needs."""
     ADDR, PWR_MGMT_1, ACCEL_XOUT_H = 0x68, 0x6B, 0x3B
@@ -49,7 +78,7 @@ class MPU6050:
 class RangeSensors:
     """The two VL53L0X distance sensors (pip install adafruit-circuitpython-vl53l0x)."""
 
-    def __init__(self, xshut_gpio=17):
+    def __init__(self, xshut_gpio=17, bus=1):
         import board
         import busio
         import digitalio
@@ -58,19 +87,33 @@ class RangeSensors:
         self._xshut = digitalio.DigitalInOut(getattr(board, f"D{xshut_gpio}"))
         self._xshut.switch_to_output(value=False)        # floor sensor off for a moment
         time.sleep(0.05)
-        self.ahead = adafruit_vl53l0x.VL53L0X(i2c)       # the only one answering at 0x29
-        self.ahead.set_address(0x30)
+        self.ahead = self.floor = None
+        # The front one answers at 0x29, or still at 0x30 if it was moved there earlier and
+        # hasn't lost power since (a restart of the code doesn't power it off).
+        for addr in (0x30, 0x29):
+            if addr in i2c_addresses(bus):
+                self.ahead = adafruit_vl53l0x.VL53L0X(i2c, address=addr)
+                if addr == 0x29:
+                    self.ahead.set_address(0x30)
+                break
         self._xshut.value = True                         # floor sensor back on, at 0x29
         time.sleep(0.05)
-        self.floor = adafruit_vl53l0x.VL53L0X(i2c)
+        if 0x29 in i2c_addresses(bus):
+            self.floor = adafruit_vl53l0x.VL53L0X(i2c)
         for s in (self.ahead, self.floor):
-            s.measurement_timing_budget = 33000          # ~30 readings a second
+            if s:
+                s.measurement_timing_budget = 33000      # ~30 readings a second
+        self.missing = describe_missing(self.ahead, self.floor, xshut_gpio, i2c_addresses(bus))
+        if not self.ahead and not self.floor:
+            raise RuntimeError(self.missing)
 
     def read(self):
         return self._mm(self.floor), self._mm(self.ahead)
 
     @staticmethod
     def _mm(sensor):
+        if sensor is None:
+            return None
         try:
             v = sensor.range
         except OSError:
@@ -153,7 +196,8 @@ class Sensors:
                 ups.append(self.tilt.gravity())
             time.sleep(0.03)
         if self.ranges and not floors:
-            raise RuntimeError("the floor sensor didn't see the floor; check its angle and wiring")
+            raise RuntimeError(getattr(self.ranges, "missing", "") or
+                               "the floor sensor didn't see the floor; check its angle and wiring")
         cal = {}
         if floors:
             self.floor_ref = cal["floor_mm"] = round(statistics.median(floors))
@@ -223,6 +267,8 @@ class Sensors:
     def status(self):
         return {"floor_mm": self.floor_mm, "ahead_mm": self.ahead_mm, "tilt_deg": self.tilt_deg,
                 "edge": self.edge(), "fallen": self.fallen, "calibrated": self.floor_ref is not None,
+                "missing": getattr(self.ranges, "missing", "") if self.ranges else
+                           "the distance sensors aren't answering",
                 "stopped_for": self.stopped_for, "error": self.error}
 
     # -- running ---------------------------------------------------------------------------------
