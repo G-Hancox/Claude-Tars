@@ -975,7 +975,7 @@ class Voice:
             return None
         system = (now_line() + tars_local.LOCAL_RULES + self.persona_prompt(persona) + "\n"
                   + tars_settings.humor_examples(persona.get("humor", 75)) + "\n"
-                  + tars_memory.for_prompt() + tars_choices.for_prompt(said) + tars_wonder.for_prompt()
+                  + tars_memory.for_prompt() + tars_choices.FOR_PROMPT + tars_wonder.for_prompt()
                   + self.known_problems()
                   + tars_training.for_prompt(said))       # his Claude answers to questions like this
         self.fillers.start(persona, tars_voices.filler_wait())
@@ -1024,8 +1024,7 @@ class Voice:
                if any(w in problem.lower() for w in tars_idle.LIMIT_WORDS) else "Claude can't be reached")
         system = (now_line() + tars_local.LOCAL_RULES + tars_local.ON_YOUR_OWN.format(why=why)
                   + self.persona_prompt(persona) + "\n"
-                  + tars_settings.humor_examples(persona.get("humor", 75)) + "\n" + tars_memory.for_prompt()
-                  + tars_choices.for_prompt(getattr(self, "raw_text", None) or text))
+                  + tars_settings.humor_examples(persona.get("humor", 75)) + "\n" + tars_memory.for_prompt())
         reply, err = self.local.ask(text, system, history=self.recent)
         if err or tars_local.escalated(reply):
             return None
@@ -1075,7 +1074,7 @@ class Voice:
             asked = ("(Earlier in this conversation, answered by your local mind on the PC:\n"
                      f"{lines})\n\n{text}")
         system = (now_line() + VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
-                  + "\n" + tars_memory.for_prompt() + tars_choices.for_prompt(getattr(self, "raw_text", None) or text)
+                  + "\n" + tars_memory.for_prompt() + tars_choices.FOR_PROMPT
                   + tars_wonder.for_prompt() + self.known_problems())
         self.fillers.start(persona, tars_voices.filler_wait())
         self.thinking = True

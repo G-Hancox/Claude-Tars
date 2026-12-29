@@ -1,8 +1,8 @@
 """TARS's own choices: what he picked, when, and why, in his words. A plain text file, one line each.
 
 Gabe's point with TARS is to give him real choices and see what happens, so this is a record and
-never a rule: he sees what he picked before, and is free to pick the same again or not. Nothing here
-(or anywhere else) tells him what to pick.
+never a rule. He picks fresh: he isn't shown what he picked before, but he can look (my_choices), and
+the line then says he looked back first. Nothing here (or anywhere else) tells him what to pick.
 
 Lines get in two ways: he calls chose() himself, or, when a conversation left him a choice and he
 didn't, his own mind reads that one exchange back and notes it (note_from). If he gave no reason, the
@@ -16,7 +16,7 @@ import threading
 
 import tars_memory
 
-IN_PROMPT = 12             # lines he's shown in a conversation: the closest to it, and the latest
+LOOKED_FOR = dt.timedelta(minutes=5)     # a choice this soon after looking back says so
 KEPT = 3000                # past this, the oldest go
 NO_REASON = "didn't say"
 _lock = threading.Lock()
@@ -54,12 +54,14 @@ def add(about, picked, why="", now=None):
         raise ValueError("Say what the choice was about, and what you picked.")
     now = now or dt.datetime.now()
     line = f"{now:%Y-%m-%d %H:%M} | {about} | picked: {picked} | why: {_clean(why, 240) or NO_REASON}"
+    if _looked(now):
+        line += " | looked back at old choices first"
     with _lock:
         old = lines()
         os.makedirs(os.path.dirname(path()), exist_ok=True)
         tmp = path() + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            f.write("# Choices, in his own words: when | about what | what he picked | why. One line each.\n")
+            f.write("# Choices, in his own words: when | about what | what he picked | why (| if he looked back). One line each.\n")
             f.write("\n".join((old + [line])[-KEPT:]) + "\n")
         os.replace(tmp, path())
     return "Kept with your choices. It's a record, not a promise: you can pick differently next time."
@@ -83,18 +85,34 @@ def search(about="", last=20):
     return [all_[n] for n in sorted(n for _, n in best)]
 
 
-def for_prompt(said=""):
-    latest = lines()[-IN_PROMPT:]
-    if not latest:
-        return ""
-    close = search(said, IN_PROMPT // 2) if said else []
-    rest = [ln for ln in latest if ln not in close]
-    room = IN_PROMPT - len(close)
-    show = sorted(close + rest[-room:])
-    return ("\n\nChoices you've made before, in your own words (oldest first; my_choices() finds more):\n"
-            + "\n".join("- " + ln for ln in show)
-            + "\nThey're a record, not a rule. When something's up to you, pick what you want now: the same, "
-              "or something else. If you've changed your mind, that's fine, and you can say so.")
+def look_back(about="", now=None):
+    """He looks at his past choices himself (my_choices). Remembered for a few minutes, so a choice
+    made right after says he looked first."""
+    found = search(about)
+    if found:
+        try:
+            with open(path() + ".looked", "w", encoding="utf-8") as f:
+                f.write((now or dt.datetime.now()).isoformat())
+        except OSError:
+            pass
+    return "\n".join(found) or "No choices kept about that yet."
+
+
+def _looked(now):
+    """Did he look back in the last few minutes? Counts once."""
+    try:
+        with open(path() + ".looked", encoding="utf-8") as f:
+            at = dt.datetime.fromisoformat(f.read().strip())
+        os.remove(path() + ".looked")
+        return dt.timedelta(0) <= now - at <= LOOKED_FOR
+    except (OSError, ValueError):
+        return False
+
+
+# He isn't shown what he picked before: in a test his own mind, shown one old choice, repeated it 16
+# times out of 16, whatever it was. So he picks fresh, and looking back is up to him (Gabe's call).
+FOR_PROMPT = ("\n\nWhen something's up to you, pick what you want now, and keep it with chose(). my_choices() "
+              "looks back at what you've picked before, if you ever want to.")
 
 
 # ---- reading an exchange back for a choice --------------------------------------------------------

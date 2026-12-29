@@ -414,7 +414,7 @@ class Idle:
         else:
             recent_text = "This is your first idle moment."
         system = (self.voice.persona_prompt(persona) + "\n" + tars_memory.for_prompt()
-                  + tars_choices.for_prompt() + tars_wonder.for_prompt(self.now()))
+                  + tars_choices.FOR_PROMPT + tars_wonder.for_prompt(self.now()))
         other = self.other_robot()
         if has_screen:
             options = ("- say something out loud,\n- ask G a question out loud (something you saw or wondered\n"

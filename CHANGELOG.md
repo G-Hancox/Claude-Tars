@@ -26,8 +26,9 @@ window and his self-check.
 - He remembers his own choices: what it was about, what he picked and why, one line each in a plain
   text file (choices.txt in his folder, backed up with the rest). He keeps them himself with chose(),
   or his own mind reads the exchange back afterwards; if he gave no reason, it says so.
-- He sees his past choices when he talks, as a record and not a rule: nothing tells him to stick
-  with them, or what to pick. my_choices() finds older ones. CASE keeps his own.
+- He picks fresh: his past choices aren't put in front of him (shown one, his own mind just repeated
+  it). He can look back with my_choices() whenever he wants, and a choice made right after says so.
+  Nothing tells him what to pick. CASE keeps his own.
 
 ## 0.91.0 (2026-12-28)
 

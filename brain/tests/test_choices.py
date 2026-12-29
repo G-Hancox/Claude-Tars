@@ -41,17 +41,19 @@ class ChoiceTests(unittest.TestCase):
         self.assertIn("picked: couch | why: didn't say", got[2])                  # never a made-up reason
         self.assertRaises(ValueError, ch.add, "x", "")
 
-    def test_he_sees_the_ones_that_fit_and_the_latest_and_isnt_told_to_stick(self):
-        self.assertEqual(ch.for_prompt("anything"), "")
+    def test_he_picks_fresh_but_can_look_back_and_the_line_says_so(self):
+        self.assertIn("No choices", ch.look_back("overnight", now=T))
         ch.add("keep the body on overnight, or off", "on", now=T)
-        for n in range(40):
-            ch.add(f"thing {n}", "that", now=T + dt.timedelta(hours=n + 1))
-        p = ch.for_prompt("do you want your body powered on tonight?")
-        self.assertIn("body on overnight", p)
-        self.assertIn("thing 39", p)
-        self.assertEqual(p.count("\n- "), ch.IN_PROMPT)
-        self.assertIn("a record, not a rule", p)
-        self.assertEqual(len(ch.search("overnight")), 1)
+        ch.add("couch or chair", "couch", now=T)
+        self.assertNotIn("looked back", " ".join(ch.lines()))
+        self.assertNotIn("overnight", ch.FOR_PROMPT)                # not put in front of him
+        self.assertIn("picked: on", ch.look_back("body on tonight?", now=T))
+        ch.add("body on or off", "off", now=T + dt.timedelta(minutes=2))
+        ch.add("tea or coffee", "tea", now=T + dt.timedelta(minutes=3))
+        self.assertEqual(["looked back" in ln for ln in ch.lines()], [False, False, True, False])
+        ch.look_back("", now=T)
+        ch.add("red or blue", "red", now=T + dt.timedelta(hours=1))
+        self.assertNotIn("looked back", ch.lines()[-1])             # long ago doesn't count
 
     def test_reading_an_exchange_back(self):
         m = Mind('```json\n{"choice": true, "about": "body on or off tonight", "picked": "off", "why": ""}\n```',

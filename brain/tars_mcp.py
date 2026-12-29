@@ -575,8 +575,8 @@ async def drop_lesson(text: str) -> str:
 @mcp.tool()
 async def chose(about: str, picked: str, why: str = "") -> str:
     """Keep a choice you just made, when something was up to you: what it was about (with the options),
-    what you picked, and your own reason if you have one. You see your past choices in later
-    conversations. They're a record, not a rule: you can always pick differently."""
+    what you picked, and your own reason if you have one. It's a record, not a rule: you can always
+    pick differently next time."""
     return tars_choices.add(about, picked, why)
 
 
@@ -584,7 +584,7 @@ async def chose(about: str, picked: str, why: str = "") -> str:
 async def my_choices(about: str = "") -> str:
     """Look back at choices you've made: the ones about something ("staying on at night"), or your
     latest if you leave it empty."""
-    return "\n".join(tars_choices.search(about)) or "No choices kept about that yet."
+    return tars_choices.look_back(about)
 
 
 @mcp.tool()
