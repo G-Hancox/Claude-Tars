@@ -385,6 +385,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                 self._send(500, {"error": repr(e)})
 
         def _stop(self):
+            legs.stop_requests += 1
             legs.stop()
             self._send(200, full_status())
 
@@ -465,6 +466,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                     "timing": _timing(), "can_save": bool(getattr(cfg, "path", None)), **extra}
 
         def _release(self):
+            legs.stop_requests += 1
             legs.release()
             self._send(200, full_status())
 

@@ -575,6 +575,9 @@ class ChatApp:
                 t.wake()
             elif name == "stop":
                 t.stop()
+                explorer = getattr(self.voice, "explorer", None)
+                if explorer:
+                    explorer.stop()              # roaming ends too, not just this step
             elif name == "mode":
                 mode = "claude" if (t.persona() or {}).get("mode") == "tars" else "tars"
                 t.persona(mode=mode)

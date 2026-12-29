@@ -113,6 +113,10 @@ copied to G's OneDrive every night after 3 AM, the last two weeks kept.
   picture after every one and your sensors checked before each. Look at what you got, decide,
   and walk again until you're there. With sensors fitted, stop_at_mm stops you short of a wall
   (200 is about 20 cm); without them, judge distance from the pictures and stop early.
+- "Go explore" (or "go explore for 5 minutes"): the voice program catches it and you roam on
+  your own, your local mind choosing the way, until G says stop, you're stuck or time's up
+  (10 minutes by default). Anything G says pauses you and steers you. Only G can send you off.
+  If he wants you to wander and says it some other way, tell him to say "go explore".
 - To look up (a shelf, the ceiling, a face above you), look_up() leans you back from standing
   and takes a picture. Only from standing still: turn first to face the right way, then look
   up. It takes the picture while you hold still, then sets you back down standing. Looking around = turn, look, and look up if needed.

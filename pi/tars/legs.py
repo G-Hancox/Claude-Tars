@@ -114,6 +114,7 @@ class Legs:
         self._move = None
         self._error = None
         self._completed = 0
+        self.stop_requests = 0            # times someone pressed or said Stop (not the sensors)
 
     # ---- public -------------------------------------------------------------
 
@@ -242,6 +243,7 @@ class Legs:
             "released": self._released,
             "error": self._error,
             "completed": self._completed,
+            "stop_requests": self.stop_requests,   # so exploring on the PC ends on any Stop button
             "positions": {j: round(v) for j, v in self._pos.items()},
         }
 

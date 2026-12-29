@@ -48,6 +48,7 @@ import tars_wonder
 import tars_settings
 import tars_transcript
 import tars_threads
+import tars_explore
 from tars_client import Tars, TarsError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -380,6 +381,8 @@ class Voice:
         self.chat = tars_robot.KEY     # which chat this is (tars_threads): his own, both, live
         self.chats = {}                # the other chats' conversations, kept while he's in this one
         self.thread_hint = None        # (text, chat, when) from the chat window: what's coming next
+        self.explorer = tars_explore.Explorer(tars, self.local, self.explore_say, tars_robot.NAME,
+                                              done=self.explored)
 
     # -- separate chats ----------------------------------------------------------------------
     def hint_chat(self, text, chat, note=None, who=None, turn=0, claude_turns=0):
@@ -389,8 +392,45 @@ class Voice:
         self.thread_hint = (" ".join(str(text).split()), chat, self.clock(), note, who, turn, claude_turns)
 
     def hush(self):
-        """Interrupt from the chat window: stop the robots' back-and-forth."""
+        """Interrupt from the chat window: stop the robots' back-and-forth (and his roaming)."""
         self.hushed_at = self.clock()
+        self.explorer.stop()
+
+    # -- exploring (tars_explore) ------------------------------------------------------------
+    def explore_say(self, line):
+        """Something he says while he's out walking: out loud, in his usual voice."""
+        line = spoken(split_emotion(line)[0])
+        if not line:
+            return
+        print(f"TARS:   {line}", flush=True)
+        try:
+            self.say_as("replies", line, tars_voices.get("replies"))
+        except TarsError:
+            tars_transcript.write(tars_robot.NAME, line, "said")
+
+    def explored(self, reason, line, notes):
+        """He's back from exploring: remember what he saw, so "what did you find?" works."""
+        if not notes:
+            return
+        saw = "; ".join(notes[-10:])
+        try:
+            tars_memory.seen_add("Exploring: " + saw)
+        except Exception as e:  # noqa: BLE001 - a note is never worth an error
+            print(f"(couldn't note what he saw: {e!r})", flush=True)
+        with self.lock:
+            self.recent = (self.recent + [("go explore", f"I went exploring and saw: {saw}. {line or ''}".strip())]
+                           )[-tars_local.HISTORY_TURNS:]
+
+    def explore_command(self, t):
+        """ "Go explore" sends him off; while he's out, any kind of "stop" ends it."""
+        if self.explorer.active():
+            if tars_explore.wants_stop(t):
+                self.explorer.stop()
+                return "Stopping."
+        minutes = tars_explore.wants(t)
+        if minutes is None:
+            return None
+        return self.explorer.start(minutes, self.current_persona().get("humor", 75))
 
     def use_chat(self, text, how=None):
         """Switch to the chat this message belongs to: out loud is "live"; typed goes to the chat
@@ -451,10 +491,19 @@ class Voice:
         got = lv.get(kind)
         return f"{name}, {value if got is None else got} percent. Confirmed."
 
+    def robot_said(self, text):
+        """The other robot's message (group chat), not G's: the chat window said who it's from."""
+        hint = self.thread_hint
+        return bool(hint and hint[4] and hint[0] == " ".join(str(text).split()))
+
     def local_command(self, text):
         t = re.sub(r"[^a-z0-9 ]", "", text.lower()).strip()
         t = re.sub(r"^(hey|ok|okay) (tars|case|claude) ", "", t)
         asked, self.shutdown_asked = self.shutdown_asked, None
+        if not self.robot_said(text):               # CASE can't send him off, only G
+            line = self.explore_command(t)
+            if line:
+                return line, None
         if asked is not None and self.clock() - asked < 20:
             if re.fullmatch(r"(yes|yeah|yep|confirm|confirmed|do it|affirmative)( (shut down|please))?", t):
                 self.tars.shutdown()
@@ -462,6 +511,7 @@ class Voice:
             if re.fullmatch(r"(no|nope|cancel|never mind|nevermind|negative)", t):
                 return "Staying on.", None
         if re.fullmatch(r"((tars|case|claude) )?(go to sleep|sleep mode|go to sleep mode|take a nap|nap time|sleep)( now)?( please)?", t):
+            self.explorer.stop()
             self.tars.say(f"Going to sleep. Say {tars_robot.WAKE} to wake me.")
             self.tars.sleep()
             return None, None   # he's said his goodbye
@@ -918,7 +968,8 @@ class Voice:
                           run_tool=lambda n, a: tars_local_tools.run(n, a, url),
                           on_tool=lambda n: self.fillers.tool("mcp__tars__" + n))
                 reply, problem, used = self.local.ask_with_tools(text, system, **kw)
-                if not problem and not used and tars_local.claims_action(reply) \
+                if not problem and (tars_local.claims_travel(reply, used)
+                                    or not used and tars_local.claims_action(reply)) \
                         and not tars_local.escalated(reply) and not getattr(self, "from_robot", None):
                     # it said it did something without doing it: one more try, told so
                     print(f"(local mind claimed without a tool: {reply[:60]}; asking it again)", flush=True)
@@ -1141,6 +1192,19 @@ class Voice:
             return self._handle(text, how)
 
     def _handle(self, text, how=None):
+        """One message. Said while he's exploring: "stop" ends it at once; anything else holds
+        him still while he answers, and what G said steers him when he carries on."""
+        t = re.sub(r"[^a-z0-9 ]", "", str(text).lower())
+        if not self.explorer.active() or (not self.robot_said(text) and tars_explore.wants_stop(t)):
+            return self._answer(text, how)
+        hint = None if self.robot_said(text) else text
+        self.explorer.pause()
+        try:
+            return self._answer(text, how)
+        finally:                                    # a voice reply leaves the mic open a while
+            self.explorer.resume(9.0 if how == "voice" else 2.0, hint)
+
+    def _answer(self, text, how=None):
         self.last_handled = self.clock()
         print(f"\nYou:    {text}", flush=True)
         local = self.local_command(text)
@@ -1155,6 +1219,9 @@ class Voice:
             note = HOW_NOTES["voice"] if self.chat == "live" else HOW_NOTES.get(how, "")
             if self.from_robot:
                 note = f"[{self.from_robot} said this to you in the group chat, not G.] "
+            if self.explorer.active():
+                note += ("[You're out exploring on your own and have stopped to answer. You'll carry on "
+                         "by yourself afterwards, following what's said here, so don't ask to continue.] ")
             self.raw_text = text
             try:
                 reply, emotion = self.ask_claude(ctx + note + getattr(self, "speaker_note", "") + text)
@@ -1535,7 +1602,10 @@ def run_session(tars, voice, after, stop_when_off=False):
                 voice.quiet_check()          # the conversation went quiet: diary it
                 voice.ask_urgent()           # something he badly wants to know: ask it
                 voice.check_self()           # something broke, or the battery's low: say so
-                voice.idle.tick(last_voice_turn_s_ago=voice.clock() - voice.last_handled)
+                if voice.explorer.active():
+                    voice.last_handled = voice.clock()     # busy walking: no idle moments
+                else:
+                    voice.idle.tick(last_voice_turn_s_ago=voice.clock() - voice.last_handled)
                 if voice.dream:
                     voice.dream.tick(busy=bool(voice.session))
                 if getattr(voice, "wake_trainer", None):

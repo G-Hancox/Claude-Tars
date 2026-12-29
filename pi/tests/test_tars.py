@@ -2161,3 +2161,17 @@ class SensorSwitchTests(unittest.TestCase):
         self.assertEqual(p["floor"]["state"], "problem")
         self.assertIn("sees nothing", p["floor"]["detail"])
         self.assertEqual(p["ahead"]["state"], "ok")
+
+
+class StopCountTests(unittest.TestCase):
+    def test_a_pressed_stop_is_counted_but_a_sensors_isnt(self):
+        legs = Legs(MockPCA9685(), Config(positions_file=""))
+        server = make_server(legs, "127.0.0.1", 0, cfg=Config())
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        legs.stop()                                             # what the sensors do
+        self.assertEqual(legs.status()["stop_requests"], 0)
+        req = urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}/stop", data=b"{}",
+                                     method="POST", headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            self.assertEqual(json.loads(r.read())["legs"]["stop_requests"], 1)

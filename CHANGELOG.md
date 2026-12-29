@@ -21,6 +21,20 @@ window and his self-check.
 
 
 
+## 0.90.0 (2026-12-28)
+
+- Explore mode: say "go explore" (or "go explore for 5 minutes") once and he roams by himself:
+  look, pick a way, walk, look again, with a line now and then about what he finds. It ends when
+  G says stop (or presses any Stop button), when he's stuck, slipping, in the dark or has lost his
+  front sensor, or after 10 minutes (30 at most). Anything else G says holds him still while he
+  answers, then steers him. He won't step toward something within 25 cm, a picture with stairs or
+  a drop in it, or in the dark, and won't start without his front sensor. His own mind does it
+  all; Claude's never used. CASE can't send him off.
+- He no longer asks "is it clear?" before walking: G asking is the go-ahead.
+- He's caught when he says he's moving or has got somewhere without walking ("I'm moving toward
+  the door", "I've crossed the threshold"), even if he took a look first, and is told to do it.
+- The brain's tests use their own ports, so running them can't stop the real robots.
+
 ## 0.89.1 (2026-12-28)
 
 - Updates repair themselves (pi/update-code.sh). A power cut in the middle of an update had left
