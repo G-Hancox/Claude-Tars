@@ -45,6 +45,7 @@ import tars_sounds
 import tars_idle
 import tars_memory
 import tars_choices
+import tars_inner
 import tars_wonder
 import tars_settings
 import tars_transcript
@@ -59,7 +60,7 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__watch,mcp__tars__sensors,mcp__tars__move,mcp__tars__walk,mcp__tars__look_up,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,mcp__tars__levels,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__heard_wrong,mcp__tars__pronounce,mcp__tars__people,mcp__tars__learn_voice,mcp__tars__learn_face,mcp__tars__forget_person,mcp__tars__rename_person,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__group_message,mcp__tars__shared_picture,mcp__tars__answered,mcp__tars__chose,mcp__tars__my_choices,mcp__tars__seen,mcp__tars__diagnose,"
+           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__heard_wrong,mcp__tars__pronounce,mcp__tars__people,mcp__tars__learn_voice,mcp__tars__learn_face,mcp__tars__forget_person,mcp__tars__rename_person,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__group_message,mcp__tars__shared_picture,mcp__tars__answered,mcp__tars__chose,mcp__tars__my_choices,mcp__tars__my_project,mcp__tars__seen,mcp__tars__diagnose,"
            "WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
             "yourself: take a look() around first if you're curious (your call), then greet G with "
@@ -425,6 +426,14 @@ class Voice:
                 print(f"(diary: {thoughts['diary']})", flush=True)
             if thoughts.get("wonder"):
                 tars_wonder.add(thoughts["wonder"], EXPLORE_WONDER, "left over from exploring")
+            if thoughts.get("progress"):
+                tars_inner.project_note(thoughts["progress"])
+            if thoughts.get("project"):
+                print(f"(his own project: {tars_inner.project_start(thoughts['project'], thoughts.get('project_why'))})", flush=True)
+            other = self.explorer.other
+            if other and thoughts.get(f"to_{other.lower()}") and not (
+                    self.idle and tars_idle.in_quiet_hours(tars_idle.dt.datetime.now(), self.idle.settings)):
+                tars_threads.post_group(f"{other}, {thoughts[f'to_{other.lower()}']}")
         except Exception as e:  # noqa: BLE001
             print(f"(couldn't keep his thoughts on it: {e!r})", flush=True)
         if went:
@@ -445,6 +454,7 @@ class Voice:
             minutes = int(float((args or {}).get("minutes") or tars_explore.DEFAULT_MINUTES))
         except (TypeError, ValueError):
             minutes = tars_explore.DEFAULT_MINUTES
+        self.explorer.other = self.idle.other_robot() if getattr(self, "idle", None) else None
         line = self.explorer.start(max(1, min(tars_explore.MAX_MINUTES, minutes)),
                                    self.current_persona().get("humor", 75), wait_s=5.0)
         return f"{line} (Tell G that in a few words. You walk by yourself from here: no more walk() calls.)", []
@@ -455,10 +465,22 @@ class Voice:
             if tars_explore.wants_stop(t):
                 self.explorer.stop()
                 return "Stopping."
-        minutes = tars_explore.wants(t, self.explorer.just_explored())
+        asked, self.asked_to_go = getattr(self, "asked_to_go", None), None      # only G's very next words answer it
+        minutes, wanted = tars_explore.wants(t, self.explorer.just_explored()), None
+        if minutes is None and asked and self.clock() - asked[1] < ASKED_TO_GO_S and tars_explore.YES.match(t):
+            minutes, wanted = tars_explore.DEFAULT_MINUTES, asked[0]
         if minutes is None:
             return None
-        return self.explorer.start(minutes, self.current_persona().get("humor", 75))
+        self.explorer.other = self.idle.other_robot() if self.idle else None
+        line = self.explorer.start(minutes, self.current_persona().get("humor", 75))
+        if wanted and self.explorer.active():
+            self.explorer.wanted = wanted
+        return line
+
+    def note_asked_to_go(self, said):
+        """He asked G if he may go exploring: a "yes" straight after sends him. He never just goes."""
+        if said and tars_explore.ASKS_TO_GO.search(said):
+            self.asked_to_go = (" ".join(said.split())[:200], self.clock())
 
     def use_chat(self, text, how=None):
         """Switch to the chat this message belongs to: out loud is "live"; typed goes to the chat
@@ -988,7 +1010,7 @@ class Voice:
             return None
         system = (now_line() + tars_local.LOCAL_RULES + self.persona_prompt(persona) + "\n"
                   + tars_settings.humor_examples(persona.get("humor", 75)) + "\n"
-                  + tars_memory.for_prompt() + tars_choices.FOR_PROMPT + tars_wonder.for_prompt()
+                  + tars_memory.for_prompt() + tars_choices.FOR_PROMPT + tars_inner.for_prompt() + tars_wonder.for_prompt()
                   + self.known_problems()
                   + tars_training.for_prompt(said))       # his Claude answers to questions like this
         his = tars_choices.up_to_him(said) and not getattr(self, "from_robot", None)
@@ -1092,7 +1114,7 @@ class Voice:
                      f"{lines})\n\n{text}")
         system = (now_line() + VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
                   + "\n" + tars_memory.for_prompt() + tars_choices.FOR_PROMPT
-                  + tars_wonder.for_prompt() + self.known_problems())
+                  + tars_inner.for_prompt() + tars_wonder.for_prompt() + self.known_problems())
         self.fillers.start(persona, tars_voices.filler_wait())
         self.thinking = True
         try:
@@ -1266,6 +1288,7 @@ class Voice:
             finally:
                 self.raw_text = None
             reply = not_their_lines(reply)
+            self.took_in(text, reply)
             if reply and quiet(reply):
                 print("TARS:   (nothing to add)", flush=True)
                 return None, None
@@ -1294,6 +1317,14 @@ class Voice:
             self.keep_listening()
         self.pass_on_group(reply)
         return reply, emotion
+
+    def took_in(self, text, reply):
+        """What an exchange with G leaves behind: a kind word, or him having asked to go out."""
+        if self.from_robot:
+            return
+        if tars_inner.WELL_DONE.search(text):
+            tars_inner.felt("G said something kind to you", 1)
+        self.note_asked_to_go(reply)
 
     def keep_choice(self, text, reply, kept, before=()):
         """If that left him a choice and he didn't note it himself, his own mind reads the exchange
@@ -1402,6 +1433,7 @@ class Voice:
                 pass                              # older body code: just the wake word, as before
 
 
+ASKED_TO_GO_S = 10 * 60  # a yes this long after he asked to go still counts
 EXPLORE_WONDER = 4       # how badly he wants to know something left over from a walk (tars_wonder)
 CLAUDE_ROBOT_TURNS = 6   # robot-to-robot turns Claude may answer per conversation (their own minds: no limit)
 SAFETY_TURNS = 500       # only so a stuck loop can't run forever unnoticed

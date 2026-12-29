@@ -306,7 +306,7 @@ class CuriousTests(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
-        for p in (mock.patch.dict(os.environ, {"TARS_HOUSE_FOLDER": self.dir}),):
+        for p in (mock.patch.dict(os.environ, {"TARS_HOUSE_FOLDER": self.dir, "TARS_INNER_FOLDER": self.dir}),):
             p.start()
             self.addCleanup(p.stop)
         self.e = ex.Explorer(None, Mind("It has brass corners."), lambda s: None)
@@ -324,7 +324,7 @@ class CuriousTests(unittest.TestCase):
         self.look([("trunk", "middle", True)], after="trunk", ahead=300)
         self.assertEqual(self.e.visits, [("the trunk", "what's in it", "It has brass corners.", True)])
         self.assertIsNone(self.e.after)
-        when, thing, why, found = tars_house.visits()[0]
+        when, thing, why, found, guess = tars_house.visits()[0]
         self.assertEqual((thing, why, found), ("the trunk", "why: what's in it", "found: It has brass corners."))
 
     def test_near_for_a_few_looks_counts_as_a_look(self):

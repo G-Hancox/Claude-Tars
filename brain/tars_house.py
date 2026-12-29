@@ -25,39 +25,40 @@ def _folder(name):
 
 
 def visits():
-    """[(when, thing, why, found)], oldest first."""
+    """[(when, thing, why, found, guess)], oldest first. guess: what he expected and how that went, or ""."""
     try:
         with open(_folder("explored.txt"), encoding="utf-8") as f:
             rows = [ln.strip().split(" | ") for ln in f if ln.strip() and not ln.startswith("#")]
     except OSError:
         return []
-    return [tuple(r) for r in rows if len(r) == 4]
+    return [tuple(r) if len(r) == 5 else (*r, "") for r in rows if len(r) in (4, 5)]
 
 
 def _clean(text, most):
     return " ".join(str(text or "").replace("|", "/").split())[:most]
 
 
-def add_visit(thing, why, found, now=None):
+def add_visit(thing, why, found, now=None, guess="", right=""):
     now = now or dt.datetime.now()
     row = (f"{now:%Y-%m-%d %H:%M}", _clean(thing, 60), "why: " + (_clean(why, 160) or "didn't say"),
-           "found: " + (_clean(found, 200) or "didn't say"))
+           "found: " + (_clean(found, 200) or "didn't say"),
+           f"guessed: {_clean(guess, 120)} ({right or 'never found out'})" if guess else "")
     rows = (visits() + [row])[-MAX_VISITS:]
     path = _folder("explored.txt")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".tmp", "w", encoding="utf-8") as f:
-        f.write("# What he went to see on his own, in his words: when | what | why | what he found.\n")
-        f.writelines(" | ".join(r) + "\n" for r in rows)
+        f.write("# What he went to see on his own, in his words: when | what | why | what he found | what he'd guessed.\n")
+        f.writelines(" | ".join(x for x in r if x) + "\n" for r in rows)
     os.replace(path + ".tmp", path)
 
 
 def visits_for_prompt(n=8):
     out, had = [], set()
-    for when, thing, _, found in reversed(visits()):
+    for when, thing, _, found, guess in reversed(visits()):
         if thing.lower() in had:
             continue
         had.add(thing.lower())
-        out.append(f"{thing} ({when[:10]}, {found})")
+        out.append(f"{thing} ({when[:10]}, {found}{', not what you expected' if '(wrong)' in guess else ''})")
         if len(out) == n:
             break
     return "; ".join(reversed(out))

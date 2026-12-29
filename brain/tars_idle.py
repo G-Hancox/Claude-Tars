@@ -22,6 +22,7 @@ import subprocess
 import tars_memory
 import tars_presence
 import tars_choices
+import tars_inner
 import tars_wonder
 import tars_settings
 from tars_client import TarsError
@@ -50,7 +51,7 @@ CLAUDE_TIMEOUT_S = 180
 # A look if he wants one, plus his own memory. Saying or showing is done by this program, once.
 ALLOWED = ("mcp__tars__look,mcp__tars__watch,mcp__tars__sensors,mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__chose,mcp__tars__my_choices,mcp__tars__seen,mcp__tars__diagnose,mcp__tars__shared_picture,mcp__tars__group_message,mcp__tars__look_up")
+           "mcp__tars__drop_filler,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__answered,mcp__tars__chose,mcp__tars__my_choices,mcp__tars__my_project,mcp__tars__seen,mcp__tars__diagnose,mcp__tars__shared_picture,mcp__tars__group_message,mcp__tars__look_up")
 DENIED = ("Bash,Edit,Write,NotebookEdit,Read,Glob,Grep,WebSearch,WebFetch,Task,"
           "mcp__tars__move,mcp__tars__stop,mcp__tars__say,mcp__tars__show,mcp__tars__listen,"
           "mcp__tars__personality,mcp__tars__list_moves,mcp__tars__shut_down")
@@ -62,7 +63,7 @@ LOCAL_NOTE = ("(This moment runs on your own local mind. You can look(), note wh
               "showing is done for you from your CHOICE lines, so don't call tools for that.)\n\n")
 # The tools his own mind gets in an idle moment: looking and his memory, nothing that acts.
 IDLE_LOCAL_TOOLS = ("look", "sensors", "seen", "people", "remember", "recall", "forget", "diary",
-                    "read_diary", "chose", "my_choices", "wonder", "wondering", "answered", "lesson", "lessons",
+                    "read_diary", "chose", "my_choices", "my_project", "wonder", "wondering", "answered", "lesson", "lessons",
                     "fillers", "add_filler", "drop_filler", "diagnose",
                     "becoming", "who_i_am_becoming", "drop_becoming")
 SEES = re.compile(r"\b(i (can )?see|in front of me|the room|on (my )?camera|i'?m (looking|watching))\b", re.I)
@@ -414,7 +415,7 @@ class Idle:
         else:
             recent_text = "This is your first idle moment."
         system = (self.voice.persona_prompt(persona) + "\n" + tars_memory.for_prompt()
-                  + tars_choices.FOR_PROMPT + tars_wonder.for_prompt(self.now()))
+                  + tars_choices.FOR_PROMPT + tars_inner.for_prompt(self.now()) + tars_wonder.for_prompt(self.now()))
         other = self.other_robot()
         if has_screen:
             options = ("- say something out loud,\n- ask G a question out loud (something you saw or wondered\n"
@@ -435,6 +436,9 @@ class Idle:
                                       f"  yourself with picture=true or sensors_too=true, then choose nothing),\n"
                                       "- or do nothing at all.")
             choices = choices.replace(" or nothing", ", chat or nothing")
+        options = options.replace("- or do nothing at all.",
+                                  "- ask G if you can go exploring (that's an ask: say what you want to see and why, as a\n"
+                                  "  question like \"Can I go look at ...?\"; you only go if he says yes),\n- or do nothing at all.")
         senses = ("Use your senses first, every time: look() through your camera before you choose "
                   "(it's quick, and nothing is saved), and check sensors() if they're fitted.")
         here = self.presence_line()
@@ -592,6 +596,8 @@ class Idle:
         try:
             if choice == "ask" or (choice == "say" and text.rstrip().endswith("?")):
                 self.tars.say(text)
+                if hasattr(self.voice, "note_asked_to_go"):
+                    self.voice.note_asked_to_go(text)
                 tars_wonder.add(text, URGENCY_OF_AN_IDLE_ASK, why, self.now(), asked=True)
             elif choice == "say":
                 self.tars.say(text)

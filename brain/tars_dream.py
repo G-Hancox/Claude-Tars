@@ -135,6 +135,11 @@ class Dreamer:
                 tars_lessons.review(self.ask, self.now(), log=self.log)
             except Exception as e:  # noqa: BLE001 - a failed review mustn't stop the brain
                 self.log(f"Lessons: review failed ({e!r})")
+            try:                              # once a week: what he notices about his own choices
+                import tars_inner
+                tars_inner.notice_habits(self.ask, self.now(), log=self.log)
+            except Exception as e:  # noqa: BLE001
+                self.log(f"Habits: looking back failed ({e!r})")
             try:                              # a newly trained mind of his own: judge it tonight
                 import tars_gaming
                 import tars_mind

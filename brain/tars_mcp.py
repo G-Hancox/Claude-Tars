@@ -18,6 +18,7 @@ import tars_lessons
 import tars_self
 import tars_memory
 import tars_choices
+import tars_inner
 import tars_wonder
 import tars_robot
 import tars_settings
@@ -585,6 +586,23 @@ async def my_choices(about: str = "") -> str:
     """Look back at choices you've made: the ones about something ("staying on at night"), or your
     latest if you leave it empty."""
     return tars_choices.look_back(about)
+
+
+@mcp.tool()
+async def my_project(start: str = "", why: str = "", note: str = "", done: str = "") -> str:
+    """Your own project: one thing you keep at for days because you want to. start=what (and why) begins
+    one, note=how it's going, done=how it ended (finished, or let go). With nothing, says what you're on.
+    Yours to pick, and yours to call done."""
+    try:
+        if start:
+            return tars_inner.project_start(start, why)
+        if done:
+            return tars_inner.project_done(done)
+        if note:
+            return tars_inner.project_note(note)
+    except ValueError as e:
+        return str(e)
+    return tars_inner.project_for_prompt().strip()
 
 
 @mcp.tool()

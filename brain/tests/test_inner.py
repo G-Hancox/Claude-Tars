@@ -1,0 +1,136 @@
+"""How his day's gone, his own project, his habits, guesses, and asking to go."""
+import datetime as dt
+import os
+import sys
+import tempfile
+import types
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import tars_choices  # noqa: E402
+import tars_explore as ex  # noqa: E402
+import tars_house  # noqa: E402
+import tars_inner as inner  # noqa: E402
+import tars_voice  # noqa: E402
+
+NOW = dt.datetime(2026, 12, 28, 20, 0)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        p = mock.patch.dict(os.environ, {"TARS_INNER_FOLDER": self.dir, "TARS_HOUSE_FOLDER": self.dir})
+        p.start()
+        self.addCleanup(p.stop)
+
+
+class MoodTests(Base):
+    def test_real_events_add_up_and_fade(self):
+        self.assertEqual(inner.mood_for_prompt(NOW), "")
+        for _ in range(3):
+            inner.felt("fell over", -1.5, NOW)
+        self.assertEqual(inner.mood(NOW)[0], "a rough day")
+        self.assertIn("fell over (3 times)", inner.mood_for_prompt(NOW))
+        self.assertEqual(inner.mood(NOW + dt.timedelta(hours=12))[0], "about even")
+        self.assertEqual(inner.mood_for_prompt(NOW + dt.timedelta(hours=19)), "")
+
+    def test_a_broken_file_is_just_no_mood(self):
+        for junk in ("nope", "{}", '[1, {"t": "x"}, {"t": "2026-12-28T19:00"}]'):
+            with open(os.path.join(self.dir, "mood.json"), "w") as f:
+                f.write(junk)
+            self.assertEqual(inner.mood_for_prompt(NOW), "")
+
+
+class ProjectTests(Base):
+    def test_he_starts_notes_and_ends_his_own(self):
+        self.assertIn("no project", inner.project_for_prompt())
+        self.assertRaises(ValueError, inner.project_note, "x")
+        inner.project_start("find where Simon sleeps", "I never see him", NOW)
+        self.assertRaises(ValueError, inner.project_start, "another")
+        inner.project_note("not the trunk", NOW)
+        self.assertIn("2026-12-28 not the trunk", inner.project_for_prompt())
+        self.assertIn("find where Simon sleeps", inner.project_line())
+        inner.project_done("behind the couch", NOW)
+        self.assertIsNone(inner.project())
+        with open(os.path.join(self.dir, "projects.txt"), encoding="utf-8") as f:
+            self.assertIn("how it ended: behind the couch", f.read())
+
+
+class HabitTests(Base):
+    def look_back(self, reply, now=NOW, n=12):
+        asked = []
+        with mock.patch.object(tars_choices, "lines", lambda: ["d | x | picked: Kitchen | why: smells"] * n), \
+                mock.patch.object(tars_house, "visits", lambda: [("d", "dark doorway", "why: w", "found: f", "")] * 3), \
+                mock.patch.object(inner.tars_memory, "diary_add") as diary, mock.patch("tars_self.add") as changed:
+            got = inner.notice_habits(lambda p: (asked.append(p), reply)[1], now, log=lambda s: None)
+        return got, asked, diary, changed
+
+    def test_once_a_week_from_a_true_count(self):
+        good = ('{"notice": "I go for doorways.", "like_it": "I do.", "change": "I look at one chair a week."}', None)
+        self.assertIsNone(self.look_back(("", "offline"))[0])          # tries again the next night
+        got, asked, diary, changed = self.look_back(good)
+        self.assertIn("doorway 3", asked[0])
+        self.assertIn("kitchen 12", asked[0])
+        diary.assert_called_once()
+        changed.assert_called_once_with("I look at one chair a week.")
+        self.assertEqual(self.look_back(good, NOW + dt.timedelta(days=6))[1], [])
+        self.assertTrue(self.look_back(good, NOW + dt.timedelta(days=8))[0])
+
+    def test_nothing_to_notice_is_fine(self):
+        self.assertEqual(self.look_back(("x", None), n=2)[1], [])      # too little to go on
+        got, _, diary, changed = self.look_back(('{"notice": "nothing"}', None))
+        self.assertIsNone(got)
+        diary.assert_not_called()
+        changed.assert_not_called()
+
+
+class GuessTests(Base):
+    def test_he_isnt_shown_his_guess_while_looking_and_is_told_the_truth_after(self):
+        seen, said = [], []
+        mind = types.SimpleNamespace(
+            ask_with_tools=lambda p, s="", **k: (seen.append(p + s), ("It's open and empty.", None, []))[1],
+            ask=lambda p, s="", **k: ('{"right": "no", "say": "Empty. So much for that."}', None))
+        e = ex.Explorer(None, mind, said.append)
+        e._go_after({"after": "trunk", "why": "curious", "guess": "it's locked", "state": "there", "go": "forward", "count": 1,
+                     "hazard": False, "things": [{"name": "trunk", "where": "middle", "near": True}]}, b"jpg", None)
+        self.assertNotIn("locked", seen[0])
+        self.assertEqual(tars_house.visits()[0][4], "guessed: it's locked (wrong)")
+        self.assertIn("not what you expected", tars_house.visits_for_prompt())
+        self.assertIn("trunk wasn't what you expected", inner.mood_for_prompt())
+
+
+class AskingTests(Base):
+    def voice(self):
+        v = tars_voice.Voice.__new__(tars_voice.Voice)
+        v.t, v.idle, v.from_robot = 0, None, None
+        v.clock = lambda: v.t
+        v.current_persona = lambda: {"humor": 75}
+        v.started = []
+        v.explorer = types.SimpleNamespace(active=lambda: bool(v.started), just_explored=lambda: False, stop=lambda: None,
+                                           start=lambda m, h: (v.started.append(m), "Going.")[1])
+        return v
+
+    def test_only_a_yes_straight_after_he_asked_sends_him(self):
+        ask = "I keep thinking about that doorway. Can I go look at it?"
+        v = self.voice()
+        v.note_asked_to_go(ask)
+        self.assertEqual(v.explore_command("yeah go ahead"), "Going.")
+        self.assertIn("doorway", v.explorer.wanted)
+        for words, wait in (("no", 0), ("yes but not now", 0), ("what time is it", 0), ("yes", 3600)):
+            v = self.voice()
+            v.note_asked_to_go(ask)
+            v.t = wait
+            self.assertIsNone(v.explore_command(words), words)
+            self.assertIsNone(v.explore_command("yes"), "a later yes is about something else")
+        self.assertIsNone(self.voice().explore_command("yes"))
+
+    def test_what_counts_as_asking(self):
+        for s in ("May I explore the hallway?", "Mind if I take a look around?", "Want me to go check the kitchen?"):
+            self.assertTrue(ex.ASKS_TO_GO.search(s), s)
+        for s in ("Could you go check the stove?", "Did you go look at it?", "Can I help?", "I went to look."):
+            self.assertFalse(ex.ASKS_TO_GO.search(s), s)
+
+
+if __name__ == "__main__":
+    unittest.main()

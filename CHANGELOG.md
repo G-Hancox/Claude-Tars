@@ -21,6 +21,16 @@ window and his self-check.
 
 
 
+## 0.94.0 (2026-12-28)
+
+- Exploring: he guesses what he'll find before he gets there, looks without being reminded of the guess, then
+  finds out if he was right. Kept in explored.txt.
+- A project of his own: one thing he keeps at for days. He picks it, notes it and ends it.
+- How his day's gone: real events (falls, good looks, a kind word) add up and fade over hours. How it shows is his.
+- He can ask to go exploring. Only G's yes straight after sends him.
+- After a trip he can send the other robot a line about something he saw, and they can argue it out.
+- Once a week, overnight, he looks at a true count of his own choices and says what he notices.
+
 ## 0.93.0 (2026-12-28)
 
 - Exploring has a point to it now, and it's his: each look he says what catches his eye, picks one

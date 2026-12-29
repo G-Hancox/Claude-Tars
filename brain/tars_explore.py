@@ -21,6 +21,7 @@ import threading
 import time
 
 import tars_house
+import tars_inner
 import tars_wonder
 from tars_client import TarsError
 
@@ -86,10 +87,11 @@ What you go after is up to you. Nobody has told you what's interesting. Out of w
 one thing or place you want a proper look at, and go for it until you've had it, or drop it if it isn't
 worth it, or something in view pulls you more. If nothing does, go where you can see more, and say so.
 "why" is your real reason, plain and serious, about that thing. No jokes in it.
+"guess" is what you honestly expect to find when you see it up close: something that could turn out wrong.
 Turn left or right to bring it to the middle; go forward when it's in the middle. Don't go back and forth.
 Reply with only one line of JSON:
-{{"after": "the one you're going for", "why": "why that one", "state": "new" or "going" or "there" or
-"drop", "go": "forward" or "left" or "right", "count": 1 to 4, "say": "a short spoken line with dry humor
+{{"after": "the one you're going for", "why": "why that one", "guess": "what you expect to find",
+"state": "new" or "going" or "there" or "drop", "go": "forward" or "left" or "right", "count": 1 to 4, "say": "a short spoken line with dry humor
 ({humor} percent) if there's something new worth saying, else empty"}}
 "there" is only for when it's near and you've had your look. Never say you've reached or entered a room."""
 
@@ -97,10 +99,22 @@ CLOSE_LOOK = """You are {name}, a robot exploring G's home. You went to look at 
 In one plain sentence, say what you notice about it now that you couldn't have known from far away. Only
 what is really in the picture. If it isn't in the picture, or there's nothing to add, say just: nothing."""
 
+CHECK = """You guessed something, then you looked. Compare the two, strictly. "yes" only if what was seen really
+shows the guess was right, "no" if it shows something else, "can't tell" if it doesn't settle it.
+Reply with only JSON: {{"right": "yes" or "no" or "can't tell", "say": "one short spoken line about it, in {name}'s
+voice (dry humor, {humor} percent), only if you were wrong or it's worth saying, else empty"}}"""
+
 REFLECT = """You are {name}, a robot with dry humor, {humor} percent, back from exploring G's home on your own.
 Look back on it honestly. Use only what's in the list: nothing else happened.
 Reply with only JSON: {{"diary": "one or two sentences for your diary: what you went after, what you made
-of it, and whether you'd do it differently. Don't add times, places or things that aren't in the list", "wonder": "something you're left wanting to know, or empty"}}"""
+of it, and whether you'd do it differently. Don't add times, places or things that aren't in the list", "wonder": "something you're left wanting to know, or empty"{more}}}"""
+
+
+# He asks to go ("can I go look at that doorway?"), and G's yes or no to it
+ASKS_TO_GO = re.compile(r"\b((can|may|could|should) i|(mind|okay|ok|alright|all right) if i|let me|want me to|permission)\b[^.?!]*"
+                        r"\b(explor\w*|wander|roam|go (have|take|for|look|see|check|over|back|out|into|and)|take a (walk|look around))\b[^.!]*\?", re.I)
+YES = re.compile(r"^((yes|yeah|yep|yup|sure|ok|okay|alright|fine|absolutely|of course|go|go ahead|go for it|do it|have at it|"
+                 r"knock yourself out|be my guest|please|please do|you can|you may|tars|case|bud|buddy|man|then|on|have fun|be careful) ?)+$")
 
 
 def tidy(t):
@@ -172,7 +186,7 @@ def parse(reply):
         count = int(d.get("count") or 1)
     except (TypeError, ValueError):
         count = 1
-    return {"after": _line(d, "after", 60), "why": _line(d, "why", 160),
+    return {"after": _line(d, "after", 60), "why": _line(d, "why", 160), "guess": _line(d, "guess", 120),
             "state": d.get("state") if d.get("state") in ("new", "going", "there", "drop") else "going",
             "go": d["go"], "count": max(1, count), "say": _line(d, "say", 200)}
 
@@ -194,6 +208,7 @@ class Explorer:
         self.thread = None
         self.pauses, self.resume_at = 0, 0.0
         self.ended_at, self.humor = None, 75
+        self.other = None                   # the other robot's name, if he's around to compare notes with
         self.reset()
 
     def reset(self):
@@ -205,6 +220,7 @@ class Explorer:
         self.after = None                   # what he's going for: {"thing", "why", "looks", "missing", "near"}
         self.visits = []                    # what he's had a look at: (thing, why, found, got there)
         self.trip, self.place, self.wonders, self.reflection = None, "", [], {}
+        self.project, self.wanted = "", None
 
     # -- from the conversation ---------------------------------------------------------------
     def active(self):
@@ -242,6 +258,7 @@ class Explorer:
         try:
             self.trip = tars_house.Trip()
             self.wonders = [w["q"] for w in tars_wonder.current()[:3]]
+            self.project = tars_inner.project_line()
         except Exception as e:  # noqa: BLE001 - he can explore without remembering
             print(f"(exploring without his memory of the house: {e!r})", flush=True)
         self.thread = threading.Thread(target=self._run, daemon=True)
@@ -372,7 +389,8 @@ class Explorer:
         if not now:
             if not thing or state == "drop" or not any(alike(t["name"], thing) for t in pick["things"]):
                 return                      # nothing, or something that isn't there: just walk on
-            now = self.after = {"thing": thing, "why": pick["why"], "looks": 0, "missing": 0, "near": 0}
+            now = self.after = {"thing": thing, "why": pick["why"], "guess": pick["guess"],
+                                "looks": 0, "missing": 0, "near": 0}
         now["looks"] += 1
         here = [t for t in pick["things"] if alike(t["name"], now["thing"])]
         now["missing"] = 0 if here else now["missing"] + 1
@@ -383,7 +401,7 @@ class Explorer:
                 f"You came to see: {now['thing']}. Your reason: {now['why'] or 'none given'}",
                 CLOSE_LOOK.format(name=self.name), images=[base64.b64encode(jpeg).decode()])[:2]
             found = "" if problem or str(found).strip(" .").lower() == "nothing" else " ".join(str(found).split())[:200]
-            self._had(now, found, True)
+            self._had(now, found, True, self._check(now["guess"], found))
         elif state == "drop":
             self._had(now, "didn't want to any more", False)
         elif now["missing"] >= LOST_LOOKS:
@@ -396,12 +414,34 @@ class Explorer:
             if where != "middle":
                 pick["count"] = 1
 
-    def _had(self, now, found, got):
+    def _check(self, guess, found):
+        """Was he right? Asked apart from the look itself: he's never told his guess while looking, or
+        he'd see what he expected."""
+        if not guess or not found:
+            return ""
+        reply, problem = self.mind.ask(f"Your guess: {guess}\nWhat was seen: {found}",
+                                       CHECK.format(name=self.name, humor=self.humor))
+        d = None if problem else _json(reply)
+        right = {"yes": "right", "no": "wrong"}.get(str((d or {}).get("right")).strip().lower(), "")
+        if d and right:
+            self._say(_line(d, "say", 200))
+        return right
+
+    def _had(self, now, found, got, right=""):
         self.after = None
+        if got:
+            tars_inner.felt(f"got a proper look at {now['thing']}", 1)
+            if right == "wrong":
+                tars_inner.felt(f"{now['thing']} wasn't what you expected", 0.5)
+        elif "lost" in found or "couldn't" in found:
+            tars_inner.felt("lost something you were going for", -0.5)
+        if now["guess"] and right:
+            found += f" (you'd guessed: {now['guess']}: {right})"
         self.visits.append((now["thing"], now["why"], found, got))
         print(f"(exploring: {'had a look at' if got else 'let go of'} {now['thing']}: {found or 'nothing noted'})", flush=True)
         try:
-            tars_house.add_visit(now["thing"], now["why"], found if got else f"let it go, {found}")
+            tars_house.add_visit(now["thing"], now["why"], found.split(" (you'd guessed:")[0] if got else f"let it go, {found}",
+                                 guess=now["guess"] if got else "", right=right)
         except OSError as e:
             print(f"(couldn't note that visit: {e})", flush=True)
 
@@ -409,6 +449,7 @@ class Explorer:
         """Tipped over (the Pi has let his legs go limp and asked for a hand). Once G has stood
         him up and had time to let go, carry on without being told. Returns why not, or None."""
         self.tipped_on = self.last_move or self.tipped_on
+        tars_inner.felt("fell over", -1.5)
         print(f"(exploring: tipped over during {self.last_move}; waiting to be stood up)", flush=True)
         t0, up = self.clock(), None
         while not self.stopping.is_set():
@@ -426,6 +467,7 @@ class Explorer:
             elif now - up >= UPRIGHT_S and not self.pauses:
                 self.until += now - t0          # lying on the floor doesn't use up his time
                 self.turns = self.slips = 0
+                tars_inner.felt("G stood you back up", 0.5)
                 self.last_said = "Thanks for the hand. Carrying on."
                 self.say_line(self.last_said)
                 self.said_at = self.clock()
@@ -526,6 +568,10 @@ class Explorer:
             told.append(f"What you've gone to see before, trips and all: {past}.")
         if self.wonders and not self.after:
             told.append("On your own wondering list, in case any of it's out here: " + "; ".join(self.wonders) + ".")
+        if self.project and not self.after:
+            told.append(self.project)
+        if self.wanted and not self.visits:
+            told.append(f"You asked G if you could go, and he said yes. What you'd said: \"{self.wanted}\"")
         if self.after:
             told.append(f"You're going for: {self.after['thing']} (your reason: {self.after['why'] or 'none given'}), "
                         f"{self.after['looks']} looks so far.")
@@ -589,6 +635,8 @@ class Explorer:
                 line += " " + told
         if line:
             self.say_line(line)
+        if reason in ("stuck", "slipping"):
+            tars_inner.felt("got stuck out exploring", -1)
         if seen and reason != "lost":
             self.reflection = self._reflect(seen, reason)
         if self.done:
@@ -598,13 +646,27 @@ class Explorer:
         """A line for his diary and maybe something new to wonder about, from what he went to see."""
         trip = f" You'd stood in {self.trip.known} of the spots before; {self.trip.fresh} views were new." \
             if self.trip and self.trip.known + self.trip.fresh else ""
+        more, keys = "", ["diary", "wonder"]
+        mine = tars_inner.project()
+        if mine:
+            trip += f" Your own project: {mine['what']}."
+            more += ', "progress": "what this trip showed about your project, or empty"'
+            keys.append("progress")
+        else:
+            more += (', "project": "something you want to keep at over the next days, if this left you with one, or empty", '
+                     '"project_why": "your real reason, or empty"')
+            keys += ["project", "project_why"]
+        if self.other:
+            more += (f', "to_{self.other.lower()}": "a line to {self.other}, the robot you share the house with: what you make of '
+                     'something you saw, that he might see differently, or empty"')
+            keys.append(f"to_{self.other.lower()}")
         reply, problem = self.mind.ask(f"What you went to see: {'; '.join(seen)}.{trip} It ended because: {reason}.",
-                                       REFLECT.format(name=self.name, humor=self.humor))
+                                       REFLECT.format(name=self.name, humor=self.humor, more=more))
         m = None if problem else re.search(r"\{.*\}", str(reply), re.S)
         try:
             d = json.loads(m.group(0)) if m else {}
         except ValueError:
             return {}
-        return {k: " ".join(d[k].split())[:400] for k in ("diary", "wonder")
+        return {k: " ".join(d[k].split())[:400] for k in keys
                 if isinstance(d, dict) and isinstance(d.get(k), str)
                 and d[k].strip(" .").lower() not in ("", "empty", "none", "nothing")}

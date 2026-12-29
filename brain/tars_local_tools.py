@@ -12,7 +12,7 @@ import os
 LOCAL_TOOLS = ("look", "watch", "move", "walk", "look_up", "stop", "list_moves", "sensors", "diagnose", "levels", "voice", "personality", "sounds",
                "play_sound", "show", "remember", "recall", "forget", "diary", "read_diary", "search_memory",
                "seen", "wonder", "wondering", "answered", "group_message", "shared_picture", "lesson", "lessons", "drop_lesson",
-               "chose", "my_choices", "becoming", "who_i_am_becoming", "drop_becoming",
+               "chose", "my_choices", "my_project", "becoming", "who_i_am_becoming", "drop_becoming",
                "fillers", "add_filler", "drop_filler", "filler_timing", "heard_wrong", "pronounce", "people", "learn_voice",
                "learn_face", "forget_person", "rename_person")
 
