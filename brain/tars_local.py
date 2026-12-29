@@ -24,6 +24,7 @@ DEFAULT_MODEL = "gemma4:12b-it-qat"
 ESCALATE = "[ask claude]"
 CHAT_TIMEOUT_S = 60
 NIGHT_TIMEOUT_S = 600
+LOAD_TIMEOUT_S = 120
 RETRY_AFTER_S = 60          # Ollama not answering: try again after this long
 HISTORY_TURNS = 8           # how many recent exchanges the local mind sees
 MAX_TOOL_ROUNDS = 4         # tool calls in a row before giving up and asking Claude
@@ -232,6 +233,21 @@ class Local:
 
     def ready(self):
         return settings()["on"] and self.clock() >= self.down_until
+
+    def load(self, timeout=LOAD_TIMEOUT_S):
+        """Put the model on the graphics card, with nothing to answer yet. Does nothing when it's
+        switched off or G is gaming."""
+        cfg = settings()
+        if not cfg["on"]:
+            return False
+        t0 = self.clock()
+        out = self._call_chat({"model": cfg["model"], "stream": False, "keep_alive": "30m", "messages": [],
+                               "options": {"num_ctx": 16384}}, timeout, cfg["model"])
+        if isinstance(out, str):
+            print(f"(his mind isn't loaded yet: {out})", flush=True)
+            return False
+        print(f"(his mind is ready: {round(self.clock() - t0, 1)} s)", flush=True)
+        return True
 
     def chat(self, messages, system="", think=False, timeout=CHAT_TIMEOUT_S, model=None):
         """Returns (reply, None) or (None, what went wrong)."""

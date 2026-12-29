@@ -31,6 +31,9 @@ window and his self-check.
 - After a trip he can send the other robot a line about something he saw, and they can argue it out.
 - Once a week, overnight, he looks at a true count of his own choices and says what he notices.
 
+- Quicker hello: his mind and hearing load while his body is still starting (a cold load was 45 s), and he
+  no longer thinks his own greeting over as if it were a big choice.
+
 ## 0.93.0 (2026-12-28)
 
 - Exploring has a point to it now, and it's his: each look he says what catches his eye, picks one

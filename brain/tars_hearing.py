@@ -12,6 +12,7 @@ import json
 import os
 import tars_robot  # noqa: E402
 import re
+import threading
 
 FILE = os.environ.get("TARS_HEARING_FILE",
                       tars_robot.shared("hearing.json"))
@@ -21,6 +22,7 @@ BASE_WORDS = ["Hey TARS", "TARS", "G", "Claude", "Gemma", "humor", "honesty", "p
 MAX_FIXES = 200
 _model = None
 _where = None
+_loading = threading.Lock()
 
 
 def _load():
@@ -195,6 +197,11 @@ def _gpu_ok():
 
 
 def model():
+    with _loading:                         # two asking at once: load it once
+        return _load_model()
+
+
+def _load_model():
     global _model, _where
     if _model is None:
         print("Loading speech-to-text (first time can take a minute)...", flush=True)

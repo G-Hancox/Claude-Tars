@@ -327,6 +327,15 @@ class CuriousTests(unittest.TestCase):
         when, thing, why, found, guess = tars_house.visits()[0]
         self.assertEqual((thing, why, found), ("the trunk", "why: what's in it", "found: It has brass corners."))
 
+    def test_he_bears_round_to_it_instead_of_turning_and_turning(self):
+        self.assertEqual(self.look([("trunk", "left", False)], after="trunk")["go"], "left")
+        self.e.turns = 1
+        self.assertEqual(self.look([("trunk", "left", False)], after="trunk", go="left")["go"], "forward")
+
+    def test_a_picture_on_the_wall_is_seen_from_as_near_as_he_gets(self):
+        self.look([("picture", "middle", False)], after="picture", ahead=ex.CLEAR_MM)
+        self.assertTrue(self.e.visits[0][3])
+
     def test_near_for_a_few_looks_counts_as_a_look(self):
         for _ in range(ex.NEAR_LOOKS):
             self.look([("trunk", "middle", True)], after="trunk")

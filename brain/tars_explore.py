@@ -397,7 +397,9 @@ class Explorer:
         now["missing"] = 0 if here else now["missing"] + 1
         near, blocked = any(t["near"] for t in here), ahead is not None and ahead <= 2 * CLEAR_MM
         now["near"] = now["near"] + 1 if near else 0
-        if here and (state == "there" and (near or blocked) or near and blocked or now["near"] >= NEAR_LOOKS):
+        # as near as he can get: it's straight ahead with something in the way (a picture on a wall)
+        facing = blocked and any(t["where"] == "middle" for t in here)
+        if here and (state == "there" and (near or blocked) or near and blocked or facing or now["near"] >= NEAR_LOOKS):
             found, problem = self.mind.ask_with_tools(
                 f"You came to see: {now['thing']}. Your reason: {now['why'] or 'none given'}",
                 CLOSE_LOOK.format(name=self.name), images=[base64.b64encode(jpeg).decode()])[:2]
@@ -411,9 +413,10 @@ class Explorer:
             self._had(now, "couldn't get to it", False)
         elif here and not pick["hazard"]:   # it's in view and he wants it: the legs do the steering
             where = here[0]["where"]
-            pick["go"] = "forward" if where == "middle" else where
-            if where != "middle":
-                pick["count"] = 1
+            # Turning is what tips him over (Dec 29: turning at nearly every look, down on the first), so
+            # he bears round to it: a turn, then a step, never turn after turn.
+            pick["go"] = "forward" if where == "middle" or self.turns else where
+            pick["count"] = 1 if where != "middle" else pick["count"]
 
     def _check(self, guess, found):
         """Was he right? Asked apart from the look itself: he's never told his guess while looking, or

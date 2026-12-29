@@ -1013,7 +1013,9 @@ class Voice:
                   + tars_memory.for_prompt() + tars_choices.FOR_PROMPT + tars_inner.for_prompt() + tars_wonder.for_prompt()
                   + self.known_problems()
                   + tars_training.for_prompt(said))       # his Claude answers to questions like this
-        his = tars_choices.up_to_him(said) and not getattr(self, "from_robot", None)
+        # only what someone really said to him: his hello says "your call" too, and he sat thinking
+        # that over for half a minute at every power-on (Dec 29)
+        his = tars_choices.up_to_him(getattr(self, "raw_text", None) or "") and not getattr(self, "from_robot", None)
         if his:                            # his own pick: he thinks it over first, instead of blurting
             system += tars_choices.THINK_IT_OVER
             print("(up to him: thinking it over)", flush=True)
@@ -1434,6 +1436,7 @@ class Voice:
 
 
 ASKED_TO_GO_S = 10 * 60  # a yes this long after he asked to go still counts
+WARM_WAIT_S = 90
 EXPLORE_WONDER = 4       # how badly he wants to know something left over from a walk (tars_wonder)
 CLAUDE_ROBOT_TURNS = 6   # robot-to-robot turns Claude may answer per conversation (their own minds: no limit)
 SAFETY_TURNS = 500       # only so a stuck loop can't run forever unnoticed
@@ -1540,10 +1543,41 @@ def restart_running_copy():
     return _tell_running_copy(b"restart")
 
 
-def wait_for_tars(tars, quiet=False, meanwhile=None):
+def warm_up():
+    """Get his mind and his hearing onto the graphics card before anyone's waiting on them. After a
+    day off, his mind took 45 s to load, and that was the wait for his hello (Dec 29). Runs on its own."""
+    def go():
+        try:
+            tars_local.MIND.load()
+        except Exception as e:  # noqa: BLE001 - then it loads at the first question, as before
+            print(f"(couldn't get his mind ready early: {e!r})", flush=True)
+        try:
+            import tars_hearing
+            tars_hearing.model()
+        except Exception as e:  # noqa: BLE001
+            print(f"(couldn't get his hearing ready early: {e!r})", flush=True)
+    t = threading.Thread(target=go, daemon=True)
+    t.start()
+    return t
+
+
+def pi_is_up(url, timeout=1.0):
+    """The Pi's on the network, though his program may not be answering yet: he's being switched on."""
+    import socket
+    from urllib.parse import urlparse
+    try:
+        with socket.create_connection((urlparse(url).hostname, 22), timeout=timeout):
+            return True
+    except ConnectionRefusedError:
+        return True
+    except OSError:
+        return False
+
+
+def wait_for_tars(tars, quiet=False, meanwhile=None, waking=None):
     """Block until TARS answers. Returns the latest heard id. `meanwhile` runs between tries
     (the nightly memory tidy doesn't need his body)."""
-    said = False
+    said = woken = False
     while True:
         try:
             after, _, _ = tars.next_heard(10**9, wait=0)   # skip anything said before we started
@@ -1557,12 +1591,15 @@ def wait_for_tars(tars, quiet=False, meanwhile=None):
                     tars_pc_voice.note_body(False, tars)
                 except Exception:  # noqa: BLE001
                     pass
+            if waking and not woken and pi_is_up(tars.url):
+                woken = True
+                waking()
             if meanwhile:
                 try:
                     meanwhile()
                 except Exception as err:  # noqa: BLE001 - keep waiting
                     print(f"({err})", flush=True)
-            time.sleep(20 if quiet else 5)
+            time.sleep(5 if woken or not quiet else 20)
 
 
 def main(argv=None):
@@ -1619,7 +1656,9 @@ def main(argv=None):
             voice.quiet_check()
             voice.ask_urgent()           # body's off: it shows in the chat window instead
             voice.dream.tick()
-        after = wait_for_tars(tars, quiet=always, meanwhile=meanwhile if always else None)
+        warm = []
+        after = wait_for_tars(tars, quiet=always, meanwhile=meanwhile if always else None,
+                              waking=lambda: warm.append(warm_up()))
         if always and not first:
             # He's just been switched on again: pick up any new code first, as the Pi does.
             import tars_start
@@ -1655,8 +1694,12 @@ def main(argv=None):
                 print(f"(Couldn't open the chat window: {e})", flush=True)
         print(f"Ready. Say \"Hey TARS\", or type in \"Ask something\" on the phone page. Ctrl+C to quit.\n"
               f"Mode: {voice.current_persona().get('mode')}.  {voice.idle.status_line()}", flush=True)
+        if always and not warm:
+            warm.append(warm_up())
         if "--no-greeting" not in argv and fresh:
             try:
+                for t in warm:
+                    t.join(WARM_WAIT_S)                # his mind first, then his hello
                 voice.greet()
             except TarsError as e:
                 print(f"(Couldn't say hello: {e})", flush=True)

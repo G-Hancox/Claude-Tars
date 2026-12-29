@@ -132,5 +132,42 @@ class AskingTests(Base):
             self.assertFalse(ex.ASKS_TO_GO.search(s), s)
 
 
+class StartTests(unittest.TestCase):
+    """Dec 29: his hello took a minute (a cold mind, and he thought his own greeting over)."""
+
+    def test_only_what_was_said_to_him_gets_thought_over(self):
+        for raw, thinks in ((None, False), ("do you want your body on tonight?", True), ("hello", False)):
+            v = tars_voice.Voice(mock.Mock(url="http://127.0.0.1:9"))
+            v.raw_text, v.fillers, got = raw, mock.Mock(), {}
+            v.local = mock.Mock(ready=lambda: True)
+            v.local.ask_with_tools = lambda *a, **k: (got.update(k), ("Hello.", None, []))[1]
+            v.ask_local((raw or tars_voice.GREETING), {"mode": "tars", "humor": 75, "honesty": 90})
+            self.assertEqual((bool(got), bool(got.get("think"))), (True, thinks), raw)
+
+    def test_his_mind_loads_while_the_pi_is_still_starting(self):
+        tries, woke = [], []
+        def heard(*a, **k):
+            tries.append(1)
+            if len(tries) < 4:
+                raise tars_voice.TarsError("off")
+            return 7, None, None
+        up = iter([False, True])
+        with mock.patch.object(tars_voice, "pi_is_up", lambda url: next(up)), \
+                mock.patch.object(tars_voice.time, "sleep", lambda s: None):
+            got = tars_voice.wait_for_tars(mock.Mock(next_heard=heard, url="http://x"), quiet=True, waking=lambda: woke.append(1))
+        self.assertEqual((got, woke), (7, [1]))
+
+    def test_loading_sends_no_question_and_respects_the_off_switch(self):
+        import tars_local
+        m, sent = tars_local.Local(), []
+        m.post = lambda path, body, timeout: (sent.append(body), {"done": True})[1]
+        with mock.patch.object(tars_local, "settings", lambda *a: {"on": True, "model": "m"}):
+            self.assertTrue(m.load())
+        self.assertEqual((sent[0]["messages"], sent[0]["options"]["num_ctx"]), ([], 16384))
+        with mock.patch.object(tars_local, "settings", lambda *a: {"on": False, "model": "m"}):
+            self.assertFalse(m.load())
+        self.assertEqual(len(sent), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
