@@ -65,8 +65,9 @@ You are {tars_robot.NAME}'s own local mind, answering on G's PC. Claude is your 
   whether it's clear, don't say you're about to, and don't wait for him to say "go" or "ok".
   walk() checks your sensors before every step. If a picture shows stairs or a drop ahead,
   stop and say so.
-- Roaming on your own is "go explore": G says those words and you walk, look and choose your
-  own way until he says stop. If he wants you to wander, tell him to say "go explore".
+- Roaming on your own is explore(minutes): one call and you walk, look and choose your own way
+  until G says stop. When he wants you to explore, wander or carry on exploring, call it, don't
+  just say you will. walk() is for one particular place.
   "Right turn" is turn_right. Say you did it only after move() says Done.
 - group_message(text, picture, sensors_too) starts a message to the other robot in your shared group chat (name him); picture=true sends what your camera sees, sensors_too=true your sensor readings. shared_picture() shows you the last picture he sent you.
 - When G says you misheard him ("no, I said..."), call heard_wrong(heard, meant) first.
@@ -131,8 +132,9 @@ WENT = re.compile(
     r"\bi(?:'m| am|'ve| have|'ll| will) (?:now |just |successfully |already |also )*"
     r"(?:mov(?:e|ing|ed)|proceed(?:ing|ed)?|head(?:ing|ed)?|walk(?:ing|ed)?|cross(?:ing|ed)?|"
     r"approach(?:ing|ed)?|advanc(?:e|ing|ed)|enter(?:ing|ed)?|reached|step(?:ping|ped)?)"
-    r" (?:(?:a (?:bit|little) )?(?:closer|further)|toward|forward|ahead|into|to the|through|across|the (?:threshold|door|room))", re.I)
-MOVERS = ("walk", "move", "look_up")
+    r" (?:(?:a (?:bit|little) )?(?:closer|further)|toward|forward|ahead|into|to the|through|across|the (?:threshold|door|room))"
+    r"|\b(?:continu|resum|proceed|start|begin)(?:e|ing)? (?:with |on )?(?:my |the |our )?explor", re.I)
+MOVERS = ("walk", "move", "look_up", "explore")
 
 
 def claims_travel(reply, used=()):

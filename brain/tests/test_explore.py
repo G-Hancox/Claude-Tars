@@ -185,7 +185,7 @@ class ExploreTests(unittest.TestCase):
         self.assertEqual(set(b.moves), {"turn_left"})
 
     def test_falling_sleeping_and_a_dead_sensor_end_it(self):
-        for change, why in (("fallen", "fell"), ("asleep", "stopped")):
+        for change, why in (("asleep", "stopped"),):
             b = Body()
             b.on_step = lambda n: n == 2 and setattr(b, change, True)
             self.go(b, Mind(FWD))
@@ -194,6 +194,44 @@ class ExploreTests(unittest.TestCase):
         b.on_step = lambda n: n == 2 and setattr(b, "front", "problem")
         self.go(b, Mind(FWD))
         self.assertEqual((len(b.moves), self.ended[0][0]), (2, "sensor"))
+
+    def test_tipped_over_he_waits_for_a_hand_then_carries_on_by_himself(self):
+        b = Body()
+        b.on_step = lambda n: n == 2 and setattr(b, "fallen", True)
+        e = self.go(b, Mind({**LEFT, "go": "right"}, {**LEFT, "go": "right", "count": 3}, {**LEFT, "go": "right"}), wait=False)
+        while not b.fallen:
+            time.sleep(0.001)
+        n, until = len(b.moves), e.until
+        t = self.t
+        while self.t < t + 30:
+            time.sleep(0.001)
+        self.assertEqual(len(b.moves), n)                   # not a twitch while he's down
+        b.fallen, stood = False, self.t
+        while len(b.moves) == n:
+            time.sleep(0.001)
+        self.assertGreaterEqual(self.t - stood, ex.UPRIGHT_S)   # time for G to let go
+        self.assertIn("Carrying on", " ".join(self.said))
+        self.assertGreater(e.until, until + 25)             # lying down doesn't use up his time
+        self.assertEqual(b.moves[n], "turn_left")           # a right turn tipped him: go left
+        e.stop()
+        e.thread.join(5)
+
+    def test_nobody_stands_him_up(self):
+        b = Body()
+        b.on_step = lambda n: setattr(b, "fallen", True)
+        self.go(b, Mind(FWD))
+        self.assertEqual((len(b.moves), self.ended[0][0]), (1, "fell"))
+
+    def test_stop_while_hes_down_means_he_stays_put(self):
+        b = Body()
+        b.on_step = lambda n: setattr(b, "fallen", True)
+        e = self.go(b, Mind(FWD), wait=False)
+        while not b.fallen:
+            time.sleep(0.001)
+        e.stop()
+        b.fallen = False
+        e.thread.join(5)
+        self.assertEqual(len(b.moves), 1)
 
     def test_losing_him_ends_it(self):
         b = Body()
@@ -259,6 +297,17 @@ class WordsTests(unittest.TestCase):
                      ("go on and explore for 500 minutes", 30)):
             self.assertEqual(ex.wants(t), m, t)
 
+    def test_what_g_really_typed(self):
+        for t, m in (("contine your exploring", 10), ("continue your exploring", 10), ("continue exploring tars", 10),
+                     ("those are twere the wood is joined no cables keep ewxploring for the next 5 mins", 5),
+                     ("you can explore and talk at the same time there is no need to stop and wait for an reply", 10)):
+            self.assertEqual(ex.wants(t), m, t)
+        for t in ("ok continue", "keep going bud", "continue"):
+            self.assertEqual(ex.wants(t, just_explored=True), 10, t)
+            self.assertIsNone(ex.wants(t), t)               # not out of the blue
+        for t in ("continue the print", "go ahead and order it", "keep going with the story"):
+            self.assertIsNone(ex.wants(t, just_explored=True), t)
+
     def test_what_doesnt(self):
         for t in ("dont go explore", "did you go explore", "im about to let him go explore for a bit",
                   "before you go explore check your battery", "how do you explore", "what did you explore",
@@ -281,6 +330,12 @@ class NoMoreFibbingTests(unittest.TestCase):
             self.assertTrue(tars_local.claims_action(s), s)
             self.assertTrue(tars_local.claims_travel(s, ["look", "seen"]), s)     # a look isn't a walk
             self.assertFalse(tars_local.claims_travel(s, ["walk"]), s)
+
+    def test_saying_hes_exploring_isnt_exploring(self):
+        for s in ("I am continuing my exploration of the living area.", "Proceeding with the exploration.",
+                  "I will continue my exploration and provide updates as I move."):
+            self.assertTrue(tars_local.claims_travel(s), s)
+            self.assertFalse(tars_local.claims_travel(s, ["explore"]), s)
 
     def test_plain_talk_is_fine(self):
         for s in ("I'm moving on from that joke.", "Good morning, Gabe.", "The tree has been moved.",
@@ -315,6 +370,14 @@ class VoiceTests(unittest.TestCase):
         self.assertTrue(self.v.explorer.active())
         self.assertEqual(self.v.handle("ok, that's enough", "typed")[0], "Stopping.")
         self.assertFalse(self.v.explorer.active())
+
+    def test_his_mind_can_send_him_off_but_not_for_case(self):
+        self.v.from_robot = "CASE"
+        self.assertIn("only G", self.v.run_tool("explore", {})[0])
+        self.assertFalse(self.v.explorer.active())
+        self.v.from_robot = None
+        self.v.run_tool("explore", {"minutes": "5"})
+        self.assertTrue(self.v.explorer.active())
 
     def test_case_cant_send_him_off(self):
         self.v.hint_chat("TARS, go explore", "both", who="CASE")

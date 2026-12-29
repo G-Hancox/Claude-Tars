@@ -21,6 +21,16 @@ window and his self-check.
 
 
 
+## 0.90.1 (2026-12-28)
+
+- Exploring survives a tip-over: he waits up to 3 minutes for someone to stand him up, gives them
+  6 seconds to let go, then carries on by himself. The turn that tipped him is avoided for the rest
+  of that outing, and he stands still a moment between moves. (Both of tonight's tips were on right
+  turns, and each one quietly ended exploring.)
+- "Continue your exploring", "keep ewxploring", "you can explore", and "ok continue" just after an
+  outing all send him off now, and his own mind can start it too, however G words it.
+- Saying "I'm continuing my exploration" without doing it is caught.
+
 ## 0.90.0 (2026-12-28)
 
 - Explore mode: say "go explore" (or "go explore for 5 minutes") once and he roams by himself:

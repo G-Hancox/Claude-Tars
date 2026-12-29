@@ -5,10 +5,13 @@ the model, decide what's safe. The robot walks one step at a time, so a "stop" l
   - the front sensor must be working, or he won't start; close to something, he turns instead
   - never a step forward on a picture too dark to see, or one with stairs or a drop in it
   - the Pi still refuses or cuts short any step at an edge, an obstacle or a fall
+  - tipped over: he waits for G to stand him up, then carries on by himself, and goes easy on the
+    kind of turn that tipped him
   - anything G says pauses him; he answers, takes it as a hint, then carries on
 Claude is never used here: a long walk mustn't eat G's plan.
 """
 import base64
+import difflib
 import json
 import re
 import threading
@@ -24,17 +27,36 @@ SLIP_BURSTS, SLIP_MM = 4, 15    # walks in a row that got no closer to what's in
 DARK_LOOKS = 3
 SAY_EVERY_S = 20
 STEP_TIMEOUT_S = 60
+SETTLE_S = 0.4              # stand still this long between moves, so a wobble doesn't build up
+HELP_WAIT_S = 180           # tipped over: how long to wait for a hand
+UPRIGHT_S = 6               # and how long he must be upright (hands clear) before he walks on
+AGAIN_S = 5 * 60            # "continue" this soon after exploring means explore some more
 
 NUMBERS = {"a": 1, "one": 1, "two": 2, "three": 3, "five": 5, "ten": 10, "fifteen": 15,
            "twenty": 20, "thirty": 30}
-GO = re.compile(r"^(?P<before>.*?)\b(?:(?:go|keep|start|continue|resume)(?: on| out| and| off| back to)*"
+GO = re.compile(r"^(?P<before>.*?)\b(?:(?:go|keep|start|continue|resume|carry on|you can|can you|please|just|now)"
+                r"(?: on| out| and| off| back to| ahead| with| your| the| just| now)*"
                 r" (?:explor(?:e|ing)|roam(?:ing)?|wander(?:ing)?)|(?:^|(?<=please )|(?<=tars )|(?<=case ))explore)\b")
 # "don't go explore", "did you go explore", "I'm about to let him go explore": not an order
 NOT_AN_ORDER = re.compile(r"\b(dont|do not|not|never|cant|cannot|wont|before|after|when|until|if|did|have|"
                           r"were|was|why|how|what|he|him|she|her|they|them|about to|used to|stop|quit|im|ill|i (?:will|am|can|might|may|should))\b")
+AGAIN = re.compile(r"^((ok|okay|yes|yeah|yep|alright|good|thanks|thank you|please|just|tars|case) )*"
+                   r"(continue|resume|carry on|keep (going|walking|moving|at it))"
+                   r"( (please|tars|case|bud|buddy|man|now|on|then))*$")
+# Typed in a hurry or misheard: "ewxploring", "contine". Real words that only look close are left.
+FIXES = ("explore", "exploring", "continue")
+REAL = {"explored", "explorer", "explorers", "explores", "explode", "exploding", "continued",
+        "continues", "contain", "imploring", "deploring"}
 STOP = re.compile(r"\b(stop|halt|freeze|abort)\b")
 STOP_SHORT = re.compile(r"\b(whoa|woah|enough|hold (it|up|on)|wait|quit|come back|thats far)\b")
 DONT_STOP = re.compile(r"\b(dont|do not|never|without) (stop|quit|wait|halt)")
+
+TOOL = {"type": "function", "function": {
+    "name": "explore",
+    "description": "Roam on your own: you keep walking and looking by yourself for some minutes, talking as "
+                   "you go, until G says stop. Call it whenever G wants you to explore, wander, look around "
+                   "the place, or to carry on exploring (\"go ahead\", \"keep going\"), instead of walk().",
+    "parameters": {"type": "object", "properties": {"minutes": {"type": "integer"}}, "required": []}}}
 
 SYSTEM = """You are {name}, a small walking robot exploring G's home on your own. {mood}
 Each time you get what your camera sees right now, and pick your next move. A step is only a few
@@ -48,12 +70,26 @@ Reply with only one line of JSON:
 Only describe what is really in the picture. Never say in "say" that you've reached or entered somewhere."""
 
 
-def wants(t):
-    """Minutes to explore for if this (lowercase, no punctuation) is G sending him off, else None."""
+def tidy(t):
+    """Fix the few words that matter here when they're typed or heard a bit wrong."""
+    out = []
+    for w in t.split():
+        near = [] if w in FIXES or w in REAL or len(w) < 6 else difflib.get_close_matches(w, FIXES, 1, 0.8)
+        out.append(near[0] if near else w)
+    return " ".join(out)
+
+
+def wants(t, just_explored=False):
+    """Minutes to explore for if this (lowercase, no punctuation) is G sending him off, else None.
+    just_explored: he was out exploring a moment ago, so a bare "continue" means that."""
+    t = tidy(t)
+    if just_explored and AGAIN.match(t):
+        return DEFAULT_MINUTES
     m = GO.search(t)
-    if not m or NOT_AN_ORDER.search(m.group("before")) or len(m.group("before").split()) > 8:
+    before = m.group("before").split() if m else []
+    if not m or len(before) > 15 or NOT_AN_ORDER.search(" ".join(before[-6:])):
         return None
-    n = re.search(r"\bfor (?:about |like )?(\d+|" + "|".join(NUMBERS) + r") (?:more )?min", t)
+    n = re.search(r"\bfor (?:about |like |the next |another )*(\d+|" + "|".join(NUMBERS) + r") (?:more )?min", t)
     if not n:
         return DEFAULT_MINUTES
     n = n.group(1)
@@ -96,20 +132,24 @@ class Explorer:
         self.stopping = threading.Event()
         self.thread = None
         self.pauses, self.resume_at = 0, 0.0
+        self.ended_at = None
         self.reset()
 
     def reset(self):
         self.notes, self.hints, self.path = [], [], []
         self.said_at, self.last_said = -1e9, ""
         self.turns = self.slips = self.dark = self.misses = self.interrupted = 0
-        self.turning = "left"
+        self.turning, self.tipped_on, self.last_move = "left", None, None
         self.stops_seen, self.stepping, self.reason = None, False, None
 
     # -- from the conversation ---------------------------------------------------------------
     def active(self):
         return bool(self.thread and self.thread.is_alive() and not self.stopping.is_set())
 
-    def start(self, minutes=DEFAULT_MINUTES, humor=75):
+    def just_explored(self):
+        return self.ended_at is not None and self.clock() - self.ended_at < AGAIN_S
+
+    def start(self, minutes=DEFAULT_MINUTES, humor=75, wait_s=0.0):
         """Set off. Returns the line to say, whether or not he can go."""
         if self.active():
             return "Already on it."
@@ -134,6 +174,7 @@ class Explorer:
         self.stops_seen = (st.get("legs") or {}).get("stop_requests")
         self.stopping.clear()
         self.until, self.humor = self.clock() + minutes * 60, humor
+        self.resume_at = self.clock() + wait_s
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
         return (f"Going exploring for {minutes} minute{'' if minutes == 1 else 's'}. Say stop any time."
@@ -191,6 +232,8 @@ class Explorer:
                     print(f"(exploring: {e})", flush=True)
                     why = "lost" if failures >= 3 else None
                     self.sleep(2)
+                if why == "fell":
+                    why = self._get_up()
                 if why:
                     self.reason = self.reason or why
                     break
@@ -243,8 +286,39 @@ class Explorer:
             return why or self._slipping(before)
         if self.turns:                      # already turning: don't dither left, right, left
             go = self.turning
+        count = min(MAX_TURNS, pick["count"])
+        if self.tipped_on == "turn_" + go:  # that turn tipped him over: go round the other way
+            go, count = ("left" if go == "right" else "right"), 1
         self.turning = go
-        return self._walk("turn_" + go, min(MAX_TURNS, pick["count"]), seen)
+        return self._walk("turn_" + go, count, seen)
+
+    def _get_up(self):
+        """Tipped over (the Pi has let his legs go limp and asked for a hand). Once G has stood
+        him up and had time to let go, carry on without being told. Returns why not, or None."""
+        self.tipped_on = self.last_move or self.tipped_on
+        print(f"(exploring: tipped over during {self.last_move}; waiting to be stood up)", flush=True)
+        t0, up = self.clock(), None
+        while not self.stopping.is_set():
+            now = self.clock()
+            if now - t0 > HELP_WAIT_S:
+                return "fell"
+            try:
+                fallen = (self.tars.status().get("sensors") or {}).get("fallen")
+            except TarsError:
+                fallen = True
+            if fallen:
+                up = None
+            elif up is None:
+                up = now
+            elif now - up >= UPRIGHT_S and not self.pauses:
+                self.until += now - t0          # lying on the floor doesn't use up his time
+                self.turns = self.slips = 0
+                self.last_said = "Thanks for the hand. Carrying on."
+                self.say_line(self.last_said)
+                self.said_at = self.clock()
+                return None
+            self.sleep(0.3)
+        return "stopped"
 
     def _over(self, st):
         s, legs = st.get("sensors") or {}, st.get("legs") or {}
@@ -267,7 +341,7 @@ class Explorer:
                 if self.stopping.is_set() or self.pauses or seen != self.interrupted \
                         or self.clock() >= self.until:
                     return None
-                self.stepping = True
+                self.stepping, self.last_move = True, move
                 try:
                     self.tars.start_move(move, 1)
                 except TarsError as e:
@@ -290,6 +364,7 @@ class Explorer:
             why = self._over(st)
             if why:
                 return why
+            self.sleep(SETTLE_S)
             if move == "step_forward":
                 self.turns = 0
                 self.path.append("forward")
@@ -337,7 +412,8 @@ class Explorer:
         self.say_line(line)
 
     # -- afterwards --------------------------------------------------------------------------
-    ENDINGS = {"time": "Time's up.", "stuck": "I'm stuck. I can't find a way out of here.",
+    ENDINGS = {"time": "Time's up.",
+               "fell": "Nobody's come to stand me up, so I'll call it a day for exploring.", "stuck": "I'm stuck. I can't find a way out of here.",
                "slipping": "My feet are going but I'm not. I think I'm stuck on something.",
                "dark": "It's too dark for me to see where I'm going, so I've stopped.",
                "sensor": "My front sensor's quit, so I've stopped.",
@@ -347,6 +423,7 @@ class Explorer:
 
     def _finish(self):
         reason, notes = self.reason or "stopped", []
+        self.ended_at = self.clock()
         for n in self.notes:
             if n not in notes:
                 notes.append(n)

@@ -421,13 +421,27 @@ class Voice:
             self.recent = (self.recent + [("go explore", f"I went exploring and saw: {saw}. {line or ''}".strip())]
                            )[-tars_local.HISTORY_TURNS:]
 
+    def run_tool(self, name, args):
+        """His own mind's tools: the body's (tars_local_tools), plus explore(), which lives here."""
+        if name != "explore":
+            return tars_local_tools.run(name, args, self.tars.url)
+        if getattr(self, "from_robot", None):
+            return "error: only G can send you exploring.", []
+        try:
+            minutes = int(float((args or {}).get("minutes") or tars_explore.DEFAULT_MINUTES))
+        except (TypeError, ValueError):
+            minutes = tars_explore.DEFAULT_MINUTES
+        line = self.explorer.start(max(1, min(tars_explore.MAX_MINUTES, minutes)),
+                                   self.current_persona().get("humor", 75), wait_s=5.0)
+        return f"{line} (Tell G that in a few words. You walk by yourself from here: no more walk() calls.)", []
+
     def explore_command(self, t):
         """ "Go explore" sends him off; while he's out, any kind of "stop" ends it."""
         if self.explorer.active():
             if tars_explore.wants_stop(t):
                 self.explorer.stop()
                 return "Stopping."
-        minutes = tars_explore.wants(t)
+        minutes = tars_explore.wants(t, self.explorer.just_explored())
         if minutes is None:
             return None
         return self.explorer.start(minutes, self.current_persona().get("humor", 75))
@@ -964,8 +978,8 @@ class Voice:
         try:
             if getattr(self, "local_tools", True):
                 url = self.tars.url
-                kw = dict(history=self.recent, tools=tars_local_tools.schemas(url),
-                          run_tool=lambda n, a: tars_local_tools.run(n, a, url),
+                kw = dict(history=self.recent, tools=tars_local_tools.schemas(url) + [tars_explore.TOOL],
+                          run_tool=self.run_tool,
                           on_tool=lambda n: self.fillers.tool("mcp__tars__" + n))
                 reply, problem, used = self.local.ask_with_tools(text, system, **kw)
                 if not problem and (tars_local.claims_travel(reply, used)
