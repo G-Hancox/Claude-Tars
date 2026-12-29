@@ -30,6 +30,19 @@ PICKED = re.compile(r"\b(i('d| would) (rather|prefer|like|choose|pick|go with|ta
                     r"|i('m| am) (perfectly )?content)\b", re.I)
 
 
+# G handing him a decision of his own (narrower than ASKED: this one makes him slower)
+UP_TO_HIM = re.compile(r"\b(do you (want|wanna|prefer)|would you (rather|prefer|like to)|what do you (want|prefer)"
+                       r"|what would you (like|want|pick|choose|rather)|which (one )?(would|do) you"
+                       r"|your (choice|call|pick)|up to you|you (decide|choose|pick)|your favou?rite)\b", re.I)
+THINK_IT_OVER = ("\n\nThis one is up to you. Before you answer, weigh the options as yourself, whichever order they "
+                 "were said in: what each would be like for you, and what you actually care about. Then say what you "
+                 "picked and your real reason, short. Having no preference is a fine answer if it's true.")
+
+
+def up_to_him(said):
+    return bool(UP_TO_HIM.search(str(said)))
+
+
 def path():
     return os.environ.get("TARS_CHOICES_FILE") or os.path.join(tars_memory.FOLDER, "choices.txt")
 

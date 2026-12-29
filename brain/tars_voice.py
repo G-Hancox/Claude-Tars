@@ -418,6 +418,19 @@ class Voice:
             tars_memory.seen_add("Exploring: " + saw)
         except Exception as e:  # noqa: BLE001 - a note is never worth an error
             print(f"(couldn't note what he saw: {e!r})", flush=True)
+        thoughts, went = self.explorer.reflection, self.explorer.visits
+        try:
+            if thoughts.get("diary"):
+                tars_memory.diary_add("Exploring: " + thoughts["diary"])
+                print(f"(diary: {thoughts['diary']})", flush=True)
+            if thoughts.get("wonder"):
+                tars_wonder.add(thoughts["wonder"], EXPLORE_WONDER, "left over from exploring")
+        except Exception as e:  # noqa: BLE001
+            print(f"(couldn't keep his thoughts on it: {e!r})", flush=True)
+        if went:
+            saw += ". What I went to look at: " + "; ".join(
+                f"{t} (because {w or 'I felt like it'}; {'found' if got else 'let it go'}: {f or 'nothing much'})"
+                for t, w, f, got in went[-6:])
         with self.lock:
             self.recent = (self.recent + [("go explore", f"I went exploring and saw: {saw}. {line or ''}".strip())]
                            )[-tars_local.HISTORY_TURNS:]
@@ -978,12 +991,16 @@ class Voice:
                   + tars_memory.for_prompt() + tars_choices.FOR_PROMPT + tars_wonder.for_prompt()
                   + self.known_problems()
                   + tars_training.for_prompt(said))       # his Claude answers to questions like this
+        his = tars_choices.up_to_him(said) and not getattr(self, "from_robot", None)
+        if his:                            # his own pick: he thinks it over first, instead of blurting
+            system += tars_choices.THINK_IT_OVER
+            print("(up to him: thinking it over)", flush=True)
         self.fillers.start(persona, tars_voices.filler_wait())
         self.thinking = True
         try:
             if getattr(self, "local_tools", True):
                 url = self.tars.url
-                kw = dict(history=self.recent, tools=tars_local_tools.schemas(url) + [tars_explore.TOOL],
+                kw = dict(**({"think": True} if his else {}), history=self.recent, tools=tars_local_tools.schemas(url) + [tars_explore.TOOL],
                           run_tool=self.run_tool,
                           on_tool=lambda n: self.fillers.tool("mcp__tars__" + n))
                 reply, problem, used = self.local.ask_with_tools(text, system, **kw)
@@ -1385,6 +1402,7 @@ class Voice:
                 pass                              # older body code: just the wake word, as before
 
 
+EXPLORE_WONDER = 4       # how badly he wants to know something left over from a walk (tars_wonder)
 CLAUDE_ROBOT_TURNS = 6   # robot-to-robot turns Claude may answer per conversation (their own minds: no limit)
 SAFETY_TURNS = 500       # only so a stuck loop can't run forever unnoticed
 

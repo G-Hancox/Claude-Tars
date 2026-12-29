@@ -71,6 +71,12 @@ class ChoiceTests(unittest.TestCase):
         for said, reply in (("what time is it", "Nine."), ("turn left", "Done."), ("do you want a hat", None)):
             self.assertFalse(ch.worth_reading(said, reply), said)
 
+    def test_only_a_choice_of_his_own_is_thought_over(self):
+        for said in ("do you want your body on tonight?", "would you rather walk or sit", "it's up to you", "whats your favourite room"):
+            self.assertTrue(ch.up_to_him(said), said)
+        for said in ("turn left", "what time is it", "should i order the sensor", "go explore"):
+            self.assertFalse(ch.up_to_him(said), said)
+
     def keep(self, mind, kept=0, robot=None):
         me = types.SimpleNamespace(from_robot=robot, local=mind)
         t = tars_voice.Voice.keep_choice(me, "do you want to stay on?", "I'd rather stay on.", kept, [("hi", "hey")])

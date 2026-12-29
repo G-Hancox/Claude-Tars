@@ -21,6 +21,19 @@ window and his self-check.
 
 
 
+## 0.93.0 (2026-12-28)
+
+- Exploring has a point to it now, and it's his: each look he says what catches his eye, picks one
+  thing, says why, and keeps going for it until he's had a close look or drops it. Nothing tells him
+  what's interesting (he used to be told "head for open floor and doorways").
+- He remembers the house: what he went to see, why and what he found is in explored.txt, and his own
+  eyes compare every look with all the earlier ones, so he knows a view he's had before from a new one.
+  Memory by looks, not a map. Fingerprints only, no pictures, on the PC.
+- Things on his wondering list come along. After a trip he writes what he made of it in his diary, and
+  can add something new to wonder about.
+- When G leaves something up to him, he thinks it over before answering instead of saying the first
+  thing that comes (a few seconds slower, only for those).
+
 ## 0.92.0 (2026-12-28)
 
 - He remembers his own choices: what it was about, what he picked and why, one line each in a plain

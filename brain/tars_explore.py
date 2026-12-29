@@ -8,6 +8,9 @@ the model, decide what's safe. The robot walks one step at a time, so a "stop" l
   - tipped over: he waits for G to stand him up, then carries on by himself, and goes easy on the
     kind of turn that tipped him
   - anything G says pauses him; he answers, takes it as a hint, then carries on
+What he goes after is his own pick: each look he says what catches his eye, what he's going for and why,
+and he's held to it until he's had his look or drops it. What he found goes in explored.txt, and his
+own eyes tell him whether he's been here before (tars_house). Nothing tells him what to like.
 Claude is never used here: a long walk mustn't eat G's plan.
 """
 import base64
@@ -17,6 +20,8 @@ import re
 import threading
 import time
 
+import tars_house
+import tars_wonder
 from tars_client import TarsError
 
 DEFAULT_MINUTES, MAX_MINUTES = 10, 30
@@ -26,6 +31,10 @@ STUCK_TURNS = 14            # this many turns without one step forward: he's box
 SLIP_BURSTS, SLIP_MM = 4, 15    # walks in a row that got no closer to what's in front: slipping
 DARK_LOOKS = 3
 SAY_EVERY_S = 20
+AFTER_LOOKS = 12            # this many looks at going for one thing: he's told to look or let it go
+GIVE_UP_LOOKS = 18          # and this many: it's let go for him
+NEAR_LOOKS = 3              # it's been close for this many looks: that's his proper look
+LOST_LOOKS = 4              # not in view for this many looks: he's lost it
 STEP_TIMEOUT_S = 60
 SETTLE_S = 0.4              # stand still this long between moves, so a wobble doesn't build up
 HELP_WAIT_S = 180           # tipped over: how long to wait for a hand
@@ -58,16 +67,40 @@ TOOL = {"type": "function", "function": {
                    "the place, or to carry on exploring (\"go ahead\", \"keep going\"), instead of walk().",
     "parameters": {"type": "object", "properties": {"minutes": {"type": "integer"}}, "required": []}}}
 
-SYSTEM = """You are {name}, a small walking robot exploring G's home on your own. {mood}
-Each time you get what your camera sees right now, and pick your next move. A step is only a few
-centimetres and a turn is small. Be curious: head for open floor, doorways and things you
-haven't seen. Don't go back and forth.
-Set "hazard" to true if the way ahead has stairs, a step down, a ledge or drop, or a person or
-pet close in front. You can't sense drops, so if you aren't sure, say true.
+# Two steps, on purpose. Asked for everything at once and told what he was after, his own mind just
+# repeated it and "saw" it in every picture (17 looks in a row, three rooms, on his own pictures). So he
+# first says what's there, knowing nothing of what he wants; then he decides, from what's really there.
+LOOK = """You say what a small robot's camera sees, from close to the floor. Only what is really there.
+Set "hazard" to true if the way ahead has stairs, a step down, a ledge or drop, or a person or pet
+close in front. The robot can't sense drops, so if you aren't sure, say true.
 Reply with only one line of JSON:
-{{"see": "what's here, a few words", "hazard": false, "go": "forward" or "left" or "right",
-"count": 1 to 4, "say": "a short spoken line, only if there's something new worth saying, else empty"}}
-Only describe what is really in the picture. Never say in "say" that you've reached or entered somewhere."""
+{"see": "what's here, a few words", "hazard": false, "things": [{"name": "1 to 3 words",
+"where": "left" or "middle" or "right", "near": true or false}]}
+things: the 3 to 6 clearest things and places in view (a doorway, a trunk, a cat), not plain floor or
+wall. near: it's within a step or two, or fills much of the picture."""
+
+DECIDE = """You are {name}, a small walking robot exploring G's home on your own. You're told what your camera
+sees right now, and you pick your next move. A step is only a few centimetres and a turn is small, so
+getting to something takes many looks.
+What you go after is up to you. Nobody has told you what's interesting. Out of what's in view, pick the
+one thing or place you want a proper look at, and go for it until you've had it, or drop it if it isn't
+worth it, or something in view pulls you more. If nothing does, go where you can see more, and say so.
+"why" is your real reason, plain and serious, about that thing. No jokes in it.
+Turn left or right to bring it to the middle; go forward when it's in the middle. Don't go back and forth.
+Reply with only one line of JSON:
+{{"after": "the one you're going for", "why": "why that one", "state": "new" or "going" or "there" or
+"drop", "go": "forward" or "left" or "right", "count": 1 to 4, "say": "a short spoken line with dry humor
+({humor} percent) if there's something new worth saying, else empty"}}
+"there" is only for when it's near and you've had your look. Never say you've reached or entered a room."""
+
+CLOSE_LOOK = """You are {name}, a robot exploring G's home. You went to look at something up close, and this is it.
+In one plain sentence, say what you notice about it now that you couldn't have known from far away. Only
+what is really in the picture. If it isn't in the picture, or there's nothing to add, say just: nothing."""
+
+REFLECT = """You are {name}, a robot with dry humor, {humor} percent, back from exploring G's home on your own.
+Look back on it honestly. Use only what's in the list: nothing else happened.
+Reply with only JSON: {{"diary": "one or two sentences for your diary: what you went after, what you made
+of it, and whether you'd do it differently. Don't add times, places or things that aren't in the list", "wonder": "something you're left wanting to know, or empty"}}"""
 
 
 def tidy(t):
@@ -103,24 +136,52 @@ def wants_stop(t):
     return bool(STOP.search(t) or (len(t.split()) <= 8 and STOP_SHORT.search(t)))
 
 
-def parse(reply):
-    """His pick as a dict with safe values, or None if there's no sense in it."""
+def _json(reply):
     m = re.search(r"\{.*\}", str(reply or ""), re.S)
     try:
         d = json.loads(m.group(0)) if m else None
     except ValueError:
         d = None
-    if not isinstance(d, dict) or d.get("go") not in ("forward", "left", "right"):
+    return d if isinstance(d, dict) else None
+
+
+def _line(d, k, most):
+    return " ".join(str(d.get(k) or "").split())[:most]
+
+
+def parse_look(reply):
+    """What's in the picture, or None if there's no sense in it. No word on hazards counts as one."""
+    d = _json(reply)
+    if d is None or not (d.get("see") or d.get("things")):
+        return None
+    things = []
+    for t in d.get("things") if isinstance(d.get("things"), list) else []:
+        if isinstance(t, dict) and _line(t, "name", 40):
+            things.append({"name": _line(t, "name", 40), "near": t.get("near") is True,
+                           "where": t["where"] if t.get("where") in ("left", "middle", "right") else "middle"})
+    return {"see": _line(d, "see", 120), "things": things[:6],
+            "hazard": d.get("hazard", True) not in (False, None, "", "false", "False", "no")}
+
+
+def parse(reply):
+    """His pick as a dict with safe values, or None if there's no sense in it."""
+    d = _json(reply)
+    if d is None or d.get("go") not in ("forward", "left", "right"):
         return None
     try:
         count = int(d.get("count") or 1)
     except (TypeError, ValueError):
         count = 1
-    hazard = d.get("hazard")
-    return {"go": d["go"], "count": max(1, count),
-            "hazard": hazard not in (False, None, "", "false", "False", "no"),
-            "see": " ".join(str(d.get("see") or "").split())[:120],
-            "say": " ".join(str(d.get("say") or "").split())[:200]}
+    return {"after": _line(d, "after", 60), "why": _line(d, "why", 160),
+            "state": d.get("state") if d.get("state") in ("new", "going", "there", "drop") else "going",
+            "go": d["go"], "count": max(1, count), "say": _line(d, "say", 200)}
+
+
+def alike(a, b):
+    """The same thing in other words? ("the old trunk" / "wooden trunk")"""
+    a, b = (set(re.findall(r"[a-z]{3,}", x.lower())) - {"the", "and", "with", "wooden", "large", "small"}
+            for x in (a, b))
+    return bool(a & b)
 
 
 class Explorer:
@@ -132,7 +193,7 @@ class Explorer:
         self.stopping = threading.Event()
         self.thread = None
         self.pauses, self.resume_at = 0, 0.0
-        self.ended_at = None
+        self.ended_at, self.humor = None, 75
         self.reset()
 
     def reset(self):
@@ -141,6 +202,9 @@ class Explorer:
         self.turns = self.slips = self.dark = self.misses = self.interrupted = 0
         self.turning, self.tipped_on, self.last_move = "left", None, None
         self.stops_seen, self.stepping, self.reason = None, False, None
+        self.after = None                   # what he's going for: {"thing", "why", "looks", "missing", "near"}
+        self.visits = []                    # what he's had a look at: (thing, why, found, got there)
+        self.trip, self.place, self.wonders, self.reflection = None, "", [], {}
 
     # -- from the conversation ---------------------------------------------------------------
     def active(self):
@@ -175,6 +239,11 @@ class Explorer:
         self.stopping.clear()
         self.until, self.humor = self.clock() + minutes * 60, humor
         self.resume_at = self.clock() + wait_s
+        try:
+            self.trip = tars_house.Trip()
+            self.wonders = [w["q"] for w in tars_wonder.current()[:3]]
+        except Exception as e:  # noqa: BLE001 - he can explore without remembering
+            print(f"(exploring without his memory of the house: {e!r})", flush=True)
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
         return (f"Going exploring for {minutes} minute{'' if minutes == 1 else 's'}. Say stop any time."
@@ -267,6 +336,7 @@ class Explorer:
         self.dark = 0
         ahead = (st.get("sensors") or {}).get("ahead_mm")
         near = ahead is not None and ahead <= CLEAR_MM
+        self.place = self.trip.look(jpeg) if self.trip else ""
         pick = self._decide(jpeg, ahead)
         if self.stopping.is_set() or seen != self.interrupted:
             return None                     # G spoke while he was thinking: look afresh
@@ -276,6 +346,7 @@ class Explorer:
         self.misses = 0
         if pick["see"]:
             self.notes.append(pick["see"])
+        self._go_after(pick, jpeg, ahead)
         self._say(pick["say"])
         go = pick["go"]
         if go == "forward" and (near or pick["hazard"]):
@@ -284,13 +355,55 @@ class Explorer:
             before = ahead
             why = self._walk("step_forward", min(MAX_STEPS, pick["count"]), seen)
             return why or self._slipping(before)
-        if self.turns:                      # already turning: don't dither left, right, left
-            go = self.turning
+        if self.turns and (near or pick["hazard"] or not self.after or self.turns >= STUCK_TURNS // 2):
+            go = self.turning               # getting clear of something: don't dither left, right, left
         count = min(MAX_TURNS, pick["count"])
         if self.tipped_on == "turn_" + go:  # that turn tipped him over: go round the other way
             go, count = ("left" if go == "right" else "right"), 1
         self.turning = go
         return self._walk("turn_" + go, count, seen)
+
+    def _go_after(self, pick, jpeg, ahead):
+        """Keep track of what he's going for, from his own words, and note what came of it."""
+        thing, state, now = pick["after"], pick["state"], self.after
+        if now and thing and not alike(now["thing"], thing):
+            print(f"(exploring: changed his mind, {now['thing']} -> {thing})", flush=True)
+            now = self.after = None
+        if not now:
+            if not thing or state == "drop" or not any(alike(t["name"], thing) for t in pick["things"]):
+                return                      # nothing, or something that isn't there: just walk on
+            now = self.after = {"thing": thing, "why": pick["why"], "looks": 0, "missing": 0, "near": 0}
+        now["looks"] += 1
+        here = [t for t in pick["things"] if alike(t["name"], now["thing"])]
+        now["missing"] = 0 if here else now["missing"] + 1
+        near, blocked = any(t["near"] for t in here), ahead is not None and ahead <= 2 * CLEAR_MM
+        now["near"] = now["near"] + 1 if near else 0
+        if here and (state == "there" and (near or blocked) or near and blocked or now["near"] >= NEAR_LOOKS):
+            found, problem = self.mind.ask_with_tools(
+                f"You came to see: {now['thing']}. Your reason: {now['why'] or 'none given'}",
+                CLOSE_LOOK.format(name=self.name), images=[base64.b64encode(jpeg).decode()])[:2]
+            found = "" if problem or str(found).strip(" .").lower() == "nothing" else " ".join(str(found).split())[:200]
+            self._had(now, found, True)
+        elif state == "drop":
+            self._had(now, "didn't want to any more", False)
+        elif now["missing"] >= LOST_LOOKS:
+            self._had(now, "lost sight of it", False)
+        elif now["looks"] >= GIVE_UP_LOOKS:
+            self._had(now, "couldn't get to it", False)
+        elif here and not pick["hazard"]:   # it's in view and he wants it: the legs do the steering
+            where = here[0]["where"]
+            pick["go"] = "forward" if where == "middle" else where
+            if where != "middle":
+                pick["count"] = 1
+
+    def _had(self, now, found, got):
+        self.after = None
+        self.visits.append((now["thing"], now["why"], found, got))
+        print(f"(exploring: {'had a look at' if got else 'let go of'} {now['thing']}: {found or 'nothing noted'})", flush=True)
+        try:
+            tars_house.add_visit(now["thing"], now["why"], found if got else f"let it go, {found}")
+        except OSError as e:
+            print(f"(couldn't note that visit: {e})", flush=True)
 
     def _get_up(self):
         """Tipped over (the Pi has let his legs go limp and asked for a hand). Once G has stood
@@ -387,21 +500,52 @@ class Explorer:
         return "slipping" if self.slips >= SLIP_BURSTS else None
 
     def _decide(self, jpeg, ahead):
-        told = [f"In front of you: {'nothing within 2 metres' if ahead is None else f'something {ahead} mm away'}."]
+        reply, problem, _ = self.mind.ask_with_tools("What does the camera see?", LOOK,
+                                                     images=[base64.b64encode(jpeg).decode()])
+        look = None if problem else parse_look(reply)
+        if look is None:
+            print(f"(exploring: {problem or 'could not make out the picture: ' + str(reply)[:80]})", flush=True)
+            return None
+        told = [f"You see: {look['see']}."]
+        if look["things"]:
+            told.append("In view: " + "; ".join(
+                f"{t['name']} ({t['where']}{', near' if t['near'] else ''})" for t in look["things"]) + ".")
+        if look["hazard"]:
+            told.append("There may be a drop, or someone, right ahead: don't go forward.")
+        told += [f"In front of you: {'nothing within 2 metres' if ahead is None else f'something {ahead} mm away'}."]
         if ahead is not None and ahead <= CLEAR_MM:
             told.append("That's too close to walk forward: turn.")
         if self.path:
             told.append("Your last moves: " + ", ".join(self.path[-10:]) + ".")
         if self.notes:
             told.append("What you've seen so far: " + "; ".join(self.notes[-6:]) + ".")
+        if self.place:
+            told.append(self.place)
+        past = tars_house.visits_for_prompt()
+        if past:
+            told.append(f"What you've gone to see before, trips and all: {past}.")
+        if self.wonders and not self.after:
+            told.append("On your own wondering list, in case any of it's out here: " + "; ".join(self.wonders) + ".")
+        if self.after:
+            told.append(f"You're going for: {self.after['thing']} (your reason: {self.after['why'] or 'none given'}), "
+                        f"{self.after['looks']} looks so far.")
+            if self.after["missing"] or not any(alike(t["name"], self.after["thing"]) for t in look["things"]):
+                told.append("It isn't in view right now.")
+            if ahead is not None and ahead <= CLEAR_MM:
+                told.append("If that's it right in front of you, this is your close look: you can't get nearer.")
+            elif self.after["looks"] >= AFTER_LOOKS:
+                told.append("That's a long time. Have your look now or let it go.")
+        if self.visits and not self.after:
+            told.append(f"You've just finished with: {self.visits[-1][0]} ({self.visits[-1][2] or 'had your look'}).")
         if self.last_said:
             told.append(f"You last said: \"{self.last_said}\" Don't repeat it.")
         if self.hints:
             told.append("G told you while you've been exploring: " + " / ".join(self.hints) + ". Follow that.")
-        system = SYSTEM.format(name=self.name, mood=f"Dry humor, {self.humor} percent.")
-        reply, problem, _ = self.mind.ask_with_tools(" ".join(told) + " Where next?", system,
-                                                     images=[base64.b64encode(jpeg).decode()])
+        reply, problem = self.mind.ask(" ".join(told) + " Your next move?",
+                                       DECIDE.format(name=self.name, humor=self.humor))
         pick = None if problem else parse(reply)
+        if pick:
+            pick.update(look)
         print(f"(exploring: {pick or problem or 'no clear pick: ' + str(reply)[:80]})", flush=True)
         return pick
 
@@ -429,14 +573,38 @@ class Explorer:
                 notes.append(n)
         print(f"(exploring over: {reason}; {self.path.count('forward')} steps)", flush=True)
         line = self.ENDINGS.get(reason)     # G stopped him, he fell or he's gone: nothing to add
+        seen = [f"{t} (went because: {w or 'no reason given'}; {'found' if got else 'let it go'}: {f or 'nothing noted'})"
+                for t, w, f, got in self.visits]
+        if self.trip:
+            try:
+                self.trip.save()
+            except Exception as e:  # noqa: BLE001
+                print(f"(couldn't keep his memory of the house: {e!r})", flush=True)
         if line and reason == "time" and notes:
             told, problem = self.mind.ask(
-                "You've finished exploring. In one or two short spoken sentences, tell G the most "
-                "interesting thing you saw. Only things on this list: " + "; ".join(notes[-12:]),
+                "You've finished exploring. In one or two short spoken sentences, tell G what interested "
+                "you most and why. Only things on this list: " + "; ".join(seen or notes[-12:]),
                 f"You are {self.name}, a robot with dry humor, {self.humor} percent.")
             if told and not problem:
                 line += " " + told
         if line:
             self.say_line(line)
+        if seen and reason != "lost":
+            self.reflection = self._reflect(seen, reason)
         if self.done:
             self.done(reason, line, notes)
+
+    def _reflect(self, seen, reason):
+        """A line for his diary and maybe something new to wonder about, from what he went to see."""
+        trip = f" You'd stood in {self.trip.known} of the spots before; {self.trip.fresh} views were new." \
+            if self.trip and self.trip.known + self.trip.fresh else ""
+        reply, problem = self.mind.ask(f"What you went to see: {'; '.join(seen)}.{trip} It ended because: {reason}.",
+                                       REFLECT.format(name=self.name, humor=self.humor))
+        m = None if problem else re.search(r"\{.*\}", str(reply), re.S)
+        try:
+            d = json.loads(m.group(0)) if m else {}
+        except ValueError:
+            return {}
+        return {k: " ".join(d[k].split())[:400] for k in ("diary", "wonder")
+                if isinstance(d, dict) and isinstance(d.get(k), str)
+                and d[k].strip(" .").lower() not in ("", "empty", "none", "nothing")}

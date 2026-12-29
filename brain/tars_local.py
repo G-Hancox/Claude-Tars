@@ -255,7 +255,7 @@ class Local:
         return reply, None
 
     def ask_with_tools(self, prompt, system, history=(), tools=(), run_tool=None, on_tool=None,
-                       rounds=MAX_TOOL_ROUNDS, timeout=CHAT_TIMEOUT_S, follow_up=(), images=()):
+                       rounds=MAX_TOOL_ROUNDS, timeout=CHAT_TIMEOUT_S, follow_up=(), images=(), think=False):
         """Like ask(), but the model may call tools: run_tool(name, args) -> (text, images).
         Returns (reply, problem, [tool names used])."""
         msgs = []
@@ -266,7 +266,7 @@ class Local:
         used = []
         for _ in range(rounds + 1):
             msg, problem = self._send(msgs, system, tools=list(tools) if len(used) < rounds else None,
-                                      timeout=timeout)
+                                      timeout=timeout, think=think)
             if problem:
                 return None, problem, used
             calls = msg.get("tool_calls") or []

@@ -1,15 +1,19 @@
 """Exploring on his own: "go explore", what stops him, and what he won't walk into."""
+import importlib.util
 import io
 import json
 import os
 import sys
+import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import tars_explore as ex  # noqa: E402
+import tars_house  # noqa: E402
 import tars_local  # noqa: E402
 from tars_client import TarsError  # noqa: E402
 
@@ -72,9 +76,13 @@ class Mind:
         if self.wait:
             self.wait(len(self.prompts))
         p = self.picks.pop(0) if len(self.picks) > 1 else self.picks[0]
-        return (p if isinstance(p, str) else json.dumps(p)), None, []
+        self.last = p if isinstance(p, str) else json.dumps(p)
+        return self.last, None, []
 
     def ask(self, prompt, system="", **kw):
+        if "next move" in prompt:                      # the deciding half of a look: same card
+            self.decides = getattr(self, "decides", []) + [prompt]
+            return self.last, None
         return "The best part was a chair.", None
 
 
@@ -279,13 +287,102 @@ class ExploreTests(unittest.TestCase):
             time.sleep(0.001)
         e.stop()
         e.thread.join(5)
-        self.assertIn("try the kitchen", m.prompts[-1])
+        self.assertIn("try the kitchen", m.decides[-1])
 
     def test_he_doesnt_chatter(self):
         b = Body()
         m = Mind(*[{**FWD, "say": f"Thing {i}."} for i in range(200)])
         self.go(b, m, minutes=1)
         self.assertLessEqual(len([s for s in self.said if s.startswith("Thing")]), 4)
+
+
+def view(things, go="forward", after="", state="going", why="", hazard=False, say=""):
+    return {"see": "a room", "hazard": hazard, "go": go, "count": 2, "after": after, "state": state, "why": why, "say": say,
+            "things": [dict(zip(("name", "where", "near"), t)) for t in things]}
+
+
+class CuriousTests(unittest.TestCase):
+    """What he goes after is his pick; the code only holds him to what's really in view."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        for p in (mock.patch.dict(os.environ, {"TARS_HOUSE_FOLDER": self.dir}),):
+            p.start()
+            self.addCleanup(p.stop)
+        self.e = ex.Explorer(None, Mind("It has brass corners."), lambda s: None)
+
+    def look(self, *a, ahead=None, **k):
+        p = {**ex.parse_look(json.dumps(view(*a, **k))), **ex.parse(json.dumps(view(*a, **k)))}
+        self.e._go_after(p, jpeg(), ahead)
+        return p
+
+    def test_he_goes_for_what_he_picked_and_has_a_close_look(self):
+        p = self.look([("old trunk", "left", False), ("chair", "right", True)], after="the trunk", why="what's in it")
+        self.assertEqual((p["go"], p["count"]), ("left", 1))         # his pick, the legs steer
+        p = self.look([("trunk", "middle", False)], after="trunk", go="right")
+        self.assertEqual(p["go"], "forward")
+        self.look([("trunk", "middle", True)], after="trunk", ahead=300)
+        self.assertEqual(self.e.visits, [("the trunk", "what's in it", "It has brass corners.", True)])
+        self.assertIsNone(self.e.after)
+        when, thing, why, found = tars_house.visits()[0]
+        self.assertEqual((thing, why, found), ("the trunk", "why: what's in it", "found: It has brass corners."))
+
+    def test_near_for_a_few_looks_counts_as_a_look(self):
+        for _ in range(ex.NEAR_LOOKS):
+            self.look([("trunk", "middle", True)], after="trunk")
+        self.assertTrue(self.e.visits[0][3])
+
+    def test_he_cant_chase_what_isnt_there(self):
+        self.look([("chair", "middle", False)], after="a dragon")
+        self.assertIsNone(self.e.after)
+        self.look([("legs", "middle", False)], after="legs")
+        for _ in range(ex.LOST_LOOKS):
+            self.look([("sofa", "left", False)], after="legs", state="there")   # says so, but it's gone
+        self.assertEqual(self.e.visits[0][2:], ("lost sight of it", False))
+
+    def test_he_can_change_his_mind_or_drop_it(self):
+        self.look([("chair", "middle", False), ("cat", "left", False)], after="chair")
+        self.look([("chair", "middle", False), ("cat", "left", False)], after="cat")
+        self.assertEqual(self.e.after["thing"], "cat")
+        self.look([("cat", "left", False)], after="cat", state="drop")
+        self.assertEqual((self.e.after, self.e.visits[0][3]), (None, False))
+
+    def test_a_hazard_beats_what_he_wants(self):
+        p = self.look([("trunk", "middle", False)], after="trunk", go="left", hazard=True)
+        self.assertEqual((p["go"], p["hazard"]), ("left", True))
+        self.assertTrue(ex.parse_look('{"see": "a room"}')["hazard"])     # no word on it: say there is one
+
+    def test_afterwards_he_writes_down_what_he_made_of_it(self):
+        self.e.visits = [("trunk", "what's in it", "brass corners", True)]
+        self.e.mind.ask = lambda *a, **k: ('{"diary": "I went to see a trunk.", "wonder": "What\'s in it?"}', None)
+        self.assertEqual(self.e._reflect(["trunk"], "time"), {"diary": "I went to see a trunk.", "wonder": "What's in it?"})
+        self.e.mind.ask = lambda *a, **k: ('{"diary": "Hm.", "wonder": "empty"}', None)
+        self.assertEqual(self.e._reflect(["trunk"], "time"), {"diary": "Hm."})
+        self.e.mind.ask = lambda *a, **k: ("nope", None)
+        self.assertEqual(self.e._reflect(["trunk"], "time"), {})
+
+
+@unittest.skipUnless(importlib.util.find_spec("numpy"), "needs numpy")
+class HouseTests(unittest.TestCase):
+    def test_he_knows_a_view_hes_had_before_from_a_new_one(self):
+        import numpy as np
+        def spot(n):
+            v = np.zeros(512, np.float32)
+            v[n] = 1
+            return v
+        d = tempfile.mkdtemp()
+        with mock.patch.dict(os.environ, {"TARS_HOUSE_FOLDER": d}), mock.patch.object(tars_house.tars_sight, "network", lambda: None):
+            t = tars_house.Trip(see=spot)
+            self.assertIn("new to you", t.look(1))
+            self.assertIn("new to you", t.look(1))                   # a moment ago doesn't count
+            for n in range(2, 10):
+                t.look(n)
+            self.assertIn("before on this trip", t.look(1))
+            t.save()
+            t = tars_house.Trip(see=spot)
+            self.assertRegex(t.look(1), r"before \(on 20\d\d-")
+            self.assertIn("new to you", t.look(99))
+            self.assertEqual(tars_house.Trip(see=lambda j: 1 / 0).look(1), "")       # never stops him
 
 
 class WordsTests(unittest.TestCase):
