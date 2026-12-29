@@ -140,12 +140,17 @@ MOVES = {
 # Looking up: lean back from standing and hold it, so the camera points up. The only moves that
 # don't end standing ("holds"); any other move starts from standing, so it levels him first.
 MOVES["look_up"] = {
-    "about": "Lean back and hold it, so the camera looks up (from standing only). Any other move, "
-             "or stand, levels him again.",
-    "holds": True,
-    "phases": ["Start from standing", "1. Legs forward, body tips back", "2. Hold looking up"],
-    "steps": [(50, 50, 50, 50, 0.7), (60, 60, 38, 38, 0.5), (65, 65, 30, 30, 0.4)],
+    "about": "Look up from standing: lift, tilt the body back, hold while the camera looks, "
+             "rock back onto the body and set it down. Ends standing.",
+    # G's six steps (Dec 28). The hold is a keyframe at the same position as the tilt: it waits
+    # HOLD_S / its speed seconds (speed 0.5 = 4 s), and the picture is taken then.
+    "look_at": 3,                          # which keyframe that moves is the hold (0 = standing)
+    "phases": ["1. Standing", "2. Lift up", "3. Tilt the body out", "4. Hold for the look",
+               "5. Rotate back on the body", "6. Body to the ground"],
+    "steps": [(50, 50, 50, 50, 0.7), (90, 90, 50, 50, 0.6), (70, 70, 30, 30, 0.4),
+              (70, 70, 30, 30, 0.5), (90, 90, 50, 50, 0.4), (50, 50, 50, 50, 0.6)],
 }
+HOLD_S = 2.0       # a hold keyframe at speed 1 waits this long (speed 0.5: twice that)
 
 # "step_forward" (what he's asked to do by voice, chat and his own minds) runs G's tuned step,
 # step_forward_lift, with G's saved positions and speeds. The first step, kept for comparison:

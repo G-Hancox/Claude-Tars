@@ -450,10 +450,13 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
 
                 def built_in(n):
                     return [list(st[:4]) for st in MOVES[n]["steps"] if st[0] != "pause"]
+                def fits(n, saved):              # saved for an older version of the move: drop it
+                    return saved if saved and len(saved) == len(speeds_of(n)) else None
                 return {n: {"phases": MOVES[n]["phases"], "default": speeds_of(n),
-                            "now": mine.get(n) or speeds_of(n),
-                            "poses_default": built_in(n), "poses": poses.get(n) or built_in(n),
-                            "poses_mine": bool(poses.get(n))} for n in timed(None)}
+                            "now": fits(n, mine.get(n)) or speeds_of(n),
+                            "poses_default": built_in(n), "poses": fits(n, poses.get(n)) or built_in(n),
+                            "poses_mine": bool(fits(n, poses.get(n))),
+                            "hold_at": MOVES[n].get("look_at")} for n in timed(None)}
             return {"joints": legs.calibration(), "released": legs.status()["released"],
                     "names": CAL_NAMES, "hold_after_move": not getattr(cfg, "release_after_move", True),
                     "move_time_scale": getattr(cfg, "move_time_scale", 1.0),

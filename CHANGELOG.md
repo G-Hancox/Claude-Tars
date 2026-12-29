@@ -21,6 +21,16 @@ window and his self-check.
 
 
 
+## 0.89.0 (2026-12-28)
+
+- Look up in six steps, G's way: 1 standing, 2 lift up, 3 tilt the body out, 4 hold for the
+  look, 5 rotate back on the body, 6 body to the ground. It ends standing now instead of staying
+  leaned back. Each step has its own position and speed in Step timing → Look up; the hold's
+  speed sets how long he holds (speed 0.5 = 4 s), shown beside its slider.
+- look_up() takes its picture during the hold (the Pi says when he's holding still), then waits
+  until he's back down before carrying on.
+- Saved positions or speeds for the old 3-step look up are set aside, not used.
+
 ## 0.88.1 (2026-12-28)
 
 - CASE's body, fixed: outer walls 130 mm (was 144), exactly two legs side by side. The first

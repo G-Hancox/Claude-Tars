@@ -13,7 +13,7 @@ import os
 import threading
 import time
 
-from .moves import ALIASES, MOVES, STANCE
+from .moves import ALIASES, MOVES, STANCE, HOLD_S
 
 JOINTS = ("left_height", "right_height", "left_leg", "right_leg")
 FRAME_HZ = 100
@@ -238,6 +238,7 @@ class Legs:
         return {
             "moving": self.busy(),
             "move": self._move if self.busy() else None,
+            "looking": bool(getattr(self, "_looking", False)),   # holding still for a picture
             "released": self._released,
             "error": self._error,
             "completed": self._completed,
@@ -269,15 +270,24 @@ class Legs:
                 steps = reach(steps, getattr(self._cfg, "step_reach", 1.0))
             if name in WALKING:
                 steps = rock(steps, getattr(self._cfg, "step_height", 1.0))
+        look_at = MOVES[name].get("look_at")
         try:
             for _ in range(times):
+                k = -1                               # which keyframe that moves this is
                 for step in steps:
                     if self._abort.is_set():
                         break
                     if step[0] == "pause":
                         self._pause(step[1])
-                    else:
-                        self._keyframe(step[:4], step[4])
+                        continue
+                    k += 1
+                    self._keyframe(step[:4], step[4])
+                    if k == look_at:                 # hold still while the camera looks
+                        self._looking = True
+                        try:
+                            self._pause(HOLD_S / max(0.05, step[4]))
+                        finally:
+                            self._looking = False
                 if self._abort.is_set():
                     break
             if self._abort.is_set() and not self._hard:

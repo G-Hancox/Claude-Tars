@@ -1983,7 +1983,9 @@ class EveryPhaseMovesTests(unittest.TestCase):
         from tars.moves import MOVES, timed
         for name in timed(None):
             st = [s for s in MOVES[name]["steps"] if s[0] != "pause"]
-            for a, b, label in zip(st, st[1:], MOVES[name]["phases"][1:]):
+            for i, (a, b, label) in enumerate(zip(st, st[1:], MOVES[name]["phases"][1:]), 1):
+                if i == MOVES[name].get("look_at"):
+                    continue                 # the hold stays put on purpose: its speed is how long
                 self.assertNotEqual(a[:4], b[:4], f"{name}: {label} doesn't move, so its slider does nothing")
 
 
@@ -2051,15 +2053,21 @@ ServerTests.test_go_here_and_positions_in_calibration = _test_go_here_and_positi
 
 
 class LookUpTests(unittest.TestCase):
-    def test_look_up_holds_and_next_move_levels_him(self):
-        legs, pwm, cfg = make_legs(release_after_move=True)
+    def test_six_steps_holds_for_the_look_and_ends_standing(self):
+        from tars.moves import MOVES, HOLD_S
+        mv = MOVES["look_up"]
+        self.assertEqual(len(mv["phases"]), 6)
+        self.assertEqual(mv["look_at"], 3)
+        legs, pwm, cfg = make_legs(release_after_move=False)
+        seen, slept = [], []
+        real_pause = legs._pause
+        legs._pause = lambda s: (seen.append(legs.status()["looking"]), slept.append(s), real_pause(0))
         legs.start("look_up")
         self.assertTrue(wait_for(lambda: not legs.busy()))
-        self.assertFalse(legs.status()["released"])        # stays leaning back, not limp
-        lean = legs.status()["positions"]["left_leg"]
-        legs.start("stand")
-        self.assertTrue(wait_for(lambda: not legs.busy()))
-        self.assertNotEqual(lean, round(legs.percent_to_value("left_leg", 50)))
+        self.assertEqual(seen, [True])                          # one hold, flagged as looking
+        self.assertAlmostEqual(slept[0], HOLD_S / mv["steps"][3][4])
+        self.assertFalse(legs.status()["looking"])
+        self.assertEqual(legs.status()["positions"]["left_leg"], round(legs.percent_to_value("left_leg", 50)))
 
 
 class FasterThanOneTests(unittest.TestCase):

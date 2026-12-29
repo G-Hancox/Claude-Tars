@@ -236,18 +236,32 @@ async def walk(steps: int = 3, move: str = "step_forward", stop_at_mm: int = 0) 
 
 @mcp.tool()
 async def look_up() -> list:
-    """Lean back from standing and look up (ceilings, shelves, a face above you), then a
-    picture. You stay leaning until your next move or stand. Only from standing: turn first
-    to face the right way, then look up."""
+    """Look up from standing (ceilings, shelves, a face above you): you lift, tilt back, hold
+    still for a picture, then rock back and set your body down, ending standing. Only from
+    standing: turn first to face the right way, then look up."""
     st = await _call(tars.status)
     if st["legs"]["moving"]:
         raise ToolError("not while moving: wait until you're standing still")
-    await _call(tars.move, "look_up", 1)
-    jpeg = await _call(tars.snapshot)
+    await _call(tars.start_move, "look_up", 1)
+    jpeg, t0 = None, time.monotonic()
+    while time.monotonic() - t0 < 30:          # the picture is taken during the hold
+        await asyncio.sleep(0.15)
+        legs = (await _call(tars.status))["legs"]
+        if legs.get("looking"):
+            jpeg = await _call(tars.snapshot)
+            break
+        if not legs["moving"]:
+            break
+    while time.monotonic() - t0 < 40 and (await _call(tars.status))["legs"]["moving"]:
+        await asyncio.sleep(0.2)               # back down and standing before you go on
+    if jpeg is None:
+        jpeg = await _call(tars.snapshot)
+        note = "The move ended before the hold (stopped?), so this picture is from standing."
+    else:
+        note = "Looking up, taken during the hold. You're back down and standing now."
     import tars_motion
     dark = tars_motion.dark_note(jpeg)
-    return [Image(data=jpeg, format="jpeg"),
-            (dark + "\n" if dark else "") + "Looking up (leaning back). move('stand') or any move levels you again."]
+    return [Image(data=jpeg, format="jpeg"), (dark + "\n" if dark else "") + note]
 
 
 @mcp.tool()
