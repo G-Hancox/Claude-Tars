@@ -23,6 +23,9 @@ window and his self-check.
 
 ## 0.90.1 (2026-12-28)
 
+- Turns can't come too fast: he stands still for a second and a half after every turn before he
+  turns or walks again, whoever asked for it (exploring, walk(), the buttons). A few quick turns in
+  a row used to run back to back and rock him over. Exploring turns twice at most, then looks again.
 - Exploring survives a tip-over: he waits up to 3 minutes for someone to stand him up, gives them
   6 seconds to let go, then carries on by himself. The turn that tipped him is avoided for the rest
   of that outing, and he stands still a moment between moves. (Both of tonight's tips were on right

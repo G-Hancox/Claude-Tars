@@ -13,11 +13,14 @@ import os
 import threading
 import time
 
-from .moves import ALIASES, MOVES, STANCE, HOLD_S
+from .moves import ALIASES, MOVES, STANCE, HOLD_S, TRAVEL
 
 JOINTS = ("left_height", "right_height", "left_leg", "right_leg")
 FRAME_HZ = 100
 STOP_SPEED = 0.5
+# Turns in quick succession rock him until he goes over (G, Dec 28: both falls were on right
+# turns), so he stands still this long after a turn before he turns or walks again.
+TURN_SETTLE_S = 1.5
 
 
 class Busy(Exception):
@@ -114,6 +117,7 @@ class Legs:
         self._move = None
         self._error = None
         self._completed = 0
+        self._turned_at = None            # when his last turn ended
         self.stop_requests = 0            # times someone pressed or said Stop (not the sensors)
 
     # ---- public -------------------------------------------------------------
@@ -275,6 +279,10 @@ class Legs:
         look_at = MOVES[name].get("look_at")
         try:
             for _ in range(times):
+                if name in TRAVEL and self._turned_at is not None:
+                    self._pause(TURN_SETTLE_S - (time.monotonic() - self._turned_at))
+                    if self._abort.is_set():
+                        break
                 k = -1                               # which keyframe that moves this is
                 for step in steps:
                     if self._abort.is_set():
@@ -290,6 +298,8 @@ class Legs:
                             self._pause(HOLD_S / max(0.05, step[4]))
                         finally:
                             self._looking = False
+                if name.startswith("turn_"):         # stopped partway counts too: he's still rocking
+                    self._turned_at = time.monotonic()
                 if self._abort.is_set():
                     break
             if self._abort.is_set() and not self._hard:

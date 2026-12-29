@@ -2175,3 +2175,43 @@ class StopCountTests(unittest.TestCase):
                                      method="POST", headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=5) as r:
             self.assertEqual(json.loads(r.read())["legs"]["stop_requests"], 1)
+
+
+class TurnSettleTests(unittest.TestCase):
+    """Quick turns one after another rocked him over (Dec 28): he stands still in between."""
+
+    def pauses(self, *moves):
+        legs, _, _ = make_legs()
+        seen, real = [], legs._pause
+        legs._pause = lambda s: (seen.append(s), real(s))
+        for name, times in moves:
+            legs.start(name, times)
+            self.assertTrue(wait_for(lambda: not legs.busy()))
+        return [s for s in seen if s > 1.0]
+
+    def test_he_settles_between_turns(self):
+        self.assertEqual(len(self.pauses(("turn_right", 3))), 2)
+        self.assertEqual(len(self.pauses(("turn_right", 1), ("turn_left", 1))), 1)     # and across calls
+
+    def test_and_before_walking_off_after_one(self):
+        self.assertEqual(len(self.pauses(("turn_left", 1), ("step_forward", 2))), 2)
+
+    def test_steps_alone_arent_slowed(self):
+        self.assertEqual(self.pauses(("step_forward", 3)), [])
+
+    def test_a_turn_long_ago_costs_nothing(self):
+        legs, _, _ = make_legs()
+        legs._turned_at, seen = time.monotonic() - 60, []
+        legs._pause = seen.append
+        legs.start("turn_left", 1)
+        self.assertTrue(wait_for(lambda: not legs.busy()))
+        self.assertEqual([s for s in seen if s > 0], [])
+
+    def test_stop_while_settling_means_no_more_turns(self):
+        legs, _, _ = make_legs(scale=1.0)
+        legs._turned_at = time.monotonic()
+        legs.start("turn_left", 3)
+        time.sleep(0.1)
+        legs.stop()
+        self.assertTrue(wait_for(lambda: not legs.busy()))
+        self.assertEqual(legs.status()["completed"], 0)

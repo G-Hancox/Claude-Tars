@@ -21,7 +21,7 @@ from tars_client import TarsError
 
 DEFAULT_MINUTES, MAX_MINUTES = 10, 30
 CLEAR_MM = 250              # nearer than this in front: turn, don't step (the Pi's own limit is 120)
-MAX_STEPS, MAX_TURNS = 4, 3     # per decision, then look again
+MAX_STEPS, MAX_TURNS = 4, 2     # per decision, then look again
 STUCK_TURNS = 14            # this many turns without one step forward: he's boxed in
 SLIP_BURSTS, SLIP_MM = 4, 15    # walks in a row that got no closer to what's in front: slipping
 DARK_LOOKS = 3
