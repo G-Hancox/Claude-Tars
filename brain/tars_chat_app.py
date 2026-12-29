@@ -72,8 +72,9 @@ def sibling_on(key):
 
 
 def sight_list(limit=240):
-    """The Sight page's pictures (newest first), each with its name, or his guess once he has
-    a network (from cached fingerprints only, so the page never waits on the vision model)."""
+    """The Sight page's pictures (newest first), each with what G says is in it, what his own mind
+    sees in it, and what his network thinks once he has one (from cached fingerprints only, so the
+    page never waits on the vision model)."""
     import tars_sight
     labels = tars_sight.load_labels()
     ids = tars_sight.pics()[:limit]
@@ -82,12 +83,12 @@ def sight_list(limit=240):
     if net is not None:
         cache = tars_sight._load_cache()
         for i in ids:
-            if i not in labels and i in cache:
-                name, p = net.predict(cache[i])
-                if p >= tars_sight.SURE:
-                    guesses[i] = [name, round(p, 2)]
+            if i in cache:
+                guesses[i] = [[name, round(p, 2)] for name, p in net.predict(cache[i])]
+    seen = tars_sight.load_seen()
     return {**tars_sight.status(),
-            "items": [{"id": i, "label": labels.get(i), "guess": guesses.get(i)} for i in ids]}
+            "items": [{"id": i, "labels": labels.get(i, []), "guess": guesses.get(i, []),
+                       "seen": seen.get(i)} for i in ids]}
 
 
 def answer_note(question):
@@ -771,7 +772,9 @@ def make_server(app, port=PORT, host="127.0.0.1"):
                 import tars_sight
                 what = self.path.rsplit("/", 1)[-1]
                 if what == "label":
-                    tars_sight.label(body.get("id"), body.get("label"))
+                    tars_sight.label(body.get("id"), body.get("labels"))
+                elif what == "look":
+                    tars_sight.look_over_in_background([body["id"]] if body.get("id") else None)
                 elif what == "delete":
                     tars_sight.delete(body.get("id"))
                 elif what == "train":

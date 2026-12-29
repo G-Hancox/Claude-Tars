@@ -21,6 +21,15 @@ window and his self-check.
 
 
 
+## 0.91.0 (2026-12-28)
+
+- Sight: a picture can have several labels ("living room", "couch", "Simon"), not just one name.
+  Click it to open it big and say everything that's in it.
+- He says what he sees first: his own mind looks over new pictures on the PC (about half a second
+  each, nothing uploaded) and G taps the ones he got right, or "All correct" for the lot.
+- His network learns each thing separately, so one look can say "living room (91%), couch (80%)".
+  Names given so far are kept, and his old network works until "Train his network" is pressed.
+
 ## 0.90.1 (2026-12-28)
 
 - Turns can't come too fast: he stands still for a second and a half after every turn before he

@@ -33,8 +33,16 @@ input[type=text]{background:var(--bg);color:var(--text);border:1px solid var(--l
 .pic img{width:100%;height:100%;object-fit:cover;display:block}
 .pic.labeled{border-color:var(--green)}
 .pic .tag{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.75);border-radius:4px;padding:2px 7px;font-size:12px}
+.pic .tag{right:6px;width:fit-content;max-width:calc(100% - 12px)}
 .pic .tag.guess{color:var(--amber2)}
-.pic .tag.guess button{padding:0 5px;margin-left:5px;font-size:11px;border-color:var(--amber2)}
+.big{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;padding:16px;overflow:auto;z-index:5}
+.big.open{display:block}
+.big .box{max-width:760px;margin:0 auto;background:var(--panel);border:1px solid var(--line2);border-radius:6px;padding:14px 16px}
+.big img{width:100%;max-height:52vh;object-fit:contain;background:#000;border-radius:4px;display:block;margin:10px 0}
+.big .label{margin:14px 0 8px}
+.chip.is{border-color:var(--green);color:var(--green)}
+.chip.maybe{border-style:dashed;border-color:var(--amber2);color:var(--amber2)}
+button:focus-visible,input:focus-visible,.pic:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .pic .x{position:absolute;right:5px;top:5px;padding:1px 7px;background:rgba(0,0,0,.65);border-color:transparent;opacity:0;font-size:13px}
 .pic:hover .x{opacity:1}
 .pic .when{position:absolute;left:6px;top:6px;font:10px var(--mono);color:var(--dim);background:rgba(0,0,0,.6);padding:1px 5px;border-radius:3px}
@@ -46,11 +54,12 @@ input[type=text]{background:var(--bg);color:var(--text);border:1px solid var(--l
   <div class="frame">
     <h1>TARS · <b>SIGHT</b></h1>
     <div class="label" id="stat">LOADING</div>
-    <div class="note">Name a few pictures and TARS trains his own small network on them, here on your PC.
-      Then every time he looks he'll say what he thinks he's seeing, or nothing if he isn't sure.
+    <div class="note">Click a picture to say what's in it, as many things as you like. TARS says what he sees first,
+      so mostly you just tap the ones he got right. Then train him, and every time he looks he'll say what he recognizes, or nothing if he isn't sure.
       Pictures stay on this PC (not backed up, not uploaded), and he never keeps one with a face he doesn't know.</div>
     <div class="row" style="margin-top:10px">
       <button class="go" id="train">Train his network</button>
+      <button id="look">Have him look them over</button>
       <button id="collect">Collecting: on</button>
       <span class="label" id="eyes"></span>
     </div>
@@ -58,12 +67,11 @@ input[type=text]{background:var(--bg);color:var(--text);border:1px solid var(--l
   </div>
 
   <div class="frame">
-    <div class="label">Names · pick one, then click every picture it fits</div>
+    <div class="label">Same thing in lots of pictures? Pick it here, then click every picture it's in</div>
     <div class="row" id="chips" style="margin-top:10px"></div>
     <div class="row" style="margin-top:10px">
-      <input type="text" id="newname" placeholder="New name (the shop, Gabe...)" maxlength="40">
+      <input type="text" id="newname" aria-label="New name" placeholder="New name (couch, Gabe...)" maxlength="40">
       <button id="add">Add name</button>
-      <button id="clear" title="Click pictures to take their name off">Unname</button>
     </div>
   </div>
 
@@ -77,13 +85,28 @@ input[type=text]{background:var(--bg);color:var(--text);border:1px solid var(--l
     <div class="grid" id="grid" style="margin-top:12px"></div>
   </div>
 </div>
+<div class="big" id="big" role="dialog" aria-modal="true" aria-label="What's in this picture"><div class="box">
+  <div class="row" style="justify-content:space-between"><span class="label" id="bwhen" style="margin:0"></span>
+    <div class="row"><button id="prev">&lsaquo; Prev</button><button id="next">Next &rsaquo;</button><button id="close">Close</button></div></div>
+  <img id="bimg" alt="What TARS saw">
+  <div class="label">In this picture · tap to take one off</div><div class="row" id="bhas"></div>
+  <div class="label">TARS thinks · tap the ones he got right</div><div class="row" id="bsees"></div>
+  <div class="label">Anything else</div>
+  <div class="row"><input type="text" id="bnew" list="known" maxlength="40" aria-label="Something else in this picture" placeholder="couch, Simon..."><datalist id="known"></datalist><button id="badd">Add</button></div>
+</div></div>
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
-let S={items:[],counts:{}}, sel=null, filter="unlabeled", names=[];
+let S={items:[],counts:{}}, sel=null, filter="unlabeled", names=[], open=null, asked=false;
+const same=(a,b)=>a.toLowerCase()===b.toLowerCase(), has=(it,n)=>it.labels.some(l=>same(l,n));
+// what he thinks is in it and G hasn't said yet: his trained eyes first, then what his own mind sees
+function thinks(it){const out=[];for(const [n,p] of it.guess||[])if(!has(it,n))out.push([n,p]);
+  for(const n of it.seen||[])if(!has(it,n)&&!out.some(o=>same(o[0],n)))out.push([n,null]);return out}
 async function post(path,body){try{const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});return await r.json()}catch(e){return {error:String(e)}}}
 async function load(){try{S=await (await fetch("/api/sight")).json()}catch(e){$("stat").textContent="CAN'T REACH THE PC BRAIN";return}
-  names=[...new Set([...names,...Object.keys(S.counts||{})])].sort((a,b)=>a.localeCompare(b)); draw()}
+  names=[...new Set([...names,...Object.keys(S.counts||{})])].sort((a,b)=>a.localeCompare(b)); draw();
+  if(!asked){asked=true;if((S.items||[]).some(i=>!i.seen&&!i.labels.length))look()}}
+async function look(id){const j=await post("/api/sight/look",id?{id}:{});if(j.error)$("msg").textContent=j.error;else{S={...S,...j,items:S.items};draw()}}
 function when(id){const m=/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(id);if(!m)return "";const d=new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]);
   return d.toLocaleDateString(undefined,{month:"short",day:"numeric"})+" "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}
 function draw(){
@@ -92,32 +115,60 @@ function draw(){
   $("eyes").textContent=S.eyes?"VISION MODEL READY":"VISION MODEL DOWNLOADS ON FIRST TRAIN (~90 MB)";
   $("collect").textContent="Collecting: "+(S.collecting?"on":"off"); $("collect").classList.toggle("on",!S.collecting);
   $("train").disabled=!!S.training; $("train").textContent=S.training?"Training...":"Train his network";
-  if(S.last)$("msg").textContent=S.last;
+  const todo=(S.items||[]).filter(i=>!i.seen).length;
+  $("look").disabled=!!S.looking||!todo; $("look").textContent=S.looking?`Looking... ${S.looking} to go`:todo?"Have him look them over":"He's looked at them all";
+  if(S.look_msg||S.last)$("msg").textContent=S.look_msg||S.last;
   const chips=$("chips"); chips.textContent="";
   if(!names.length)chips.append(el("span","note","No names yet: add one below."));
   for(const n of names){const b=el("button","chip"+(sel===n?" sel":""),n);const c=(S.counts||{})[n]||0;
     b.append(el("small",null,c+(c<S.min_per_label?` · needs ${S.min_per_label}`:"")));b.onclick=()=>{sel=sel===n?null:n;draw()};chips.append(b)}
-  $("clear").classList.toggle("on",sel==="");
-  const items=(S.items||[]).filter(i=>filter==="all"||(filter==="labeled")===!!i.label);
+  const items=(S.items||[]).filter(i=>filter==="all"||(filter==="labeled")===!!i.labels.length);
   $("count").textContent=items.length+" SHOWN";
   const g=$("grid"); g.textContent="";
   if(!items.length){g.append(el("div","empty",filter==="unlabeled"?"Nothing waiting. Every look he takes adds a picture here.":"None yet."));return}
-  for(const it of items){const d=el("div","pic"+(it.label?" labeled":""));const img=el("img");img.loading="lazy";img.src="/api/sight/pic?id="+encodeURIComponent(it.id);d.append(img);
-    if(it.label)d.append(el("div","tag",it.label));
-    else if(it.guess){const t=el("div","tag guess","Thinks: "+it.guess[0]+" ("+Math.round(it.guess[1]*100)+"%)");const ok=el("button",null,"✓");ok.title="Yes, that's right";
-      ok.onclick=async e=>{e.stopPropagation();await name(it,it.guess[0])};t.append(ok);d.append(t)}
+  for(const it of items){const d=el("div","pic"+(it.labels.length?" labeled":""));d.tabIndex=0;const img=el("img");img.loading="lazy";img.alt="";img.src=src(it);d.append(img);
+    const t=thinks(it);
+    if(it.labels.length)d.append(el("div","tag",it.labels.join(", ")));
+    else if(t.length)d.append(el("div","tag guess","Thinks: "+t.slice(0,4).map(x=>x[0]).join(", ")));
     d.append(el("span","when",when(it.id)));
     const x=el("button","x","✕");x.title="Delete this picture";x.onclick=async e=>{e.stopPropagation();await post("/api/sight/delete",{id:it.id});S.items=S.items.filter(i=>i!==it);load()};d.append(x);
-    d.onclick=()=>{if(sel===null){$("msg").textContent="Pick a name first, then click pictures.";return}name(it,sel)};
-    g.append(d)}}
-async function name(it,n){it.label=n||null;draw();const j=await post("/api/sight/label",{id:it.id,label:n});if(j.error)$("msg").textContent=j.error;else{S={...S,...j,items:S.items};draw()}}
+    d.onclick=()=>{if(sel)toggle(it,sel);else{shown=items.map(i=>i.id);open=it.id;draw()}};
+    d.onkeydown=e=>{if(e.key==="Enter"&&e.target===d)d.click()};
+    g.append(d)}
+  big()}
+let shown=[];
+const src=it=>"/api/sight/pic?id="+encodeURIComponent(it.id), byId=id=>(S.items||[]).find(i=>i.id===id);
+function big(){const it=open&&byId(open);$("big").classList.toggle("open",!!it);if(!it){open=null;return}
+  $("bwhen").textContent=when(it.id);if($("bimg").dataset.id!==it.id){$("bimg").dataset.id=it.id;$("bimg").src=src(it)}
+  const h=$("bhas");h.textContent="";if(!it.labels.length)h.append(el("span","note","Nothing yet."));
+  for(const n of it.labels){const b=el("button","chip is",n+" ✕");b.title="Take it off";b.onclick=()=>toggle(it,n);h.append(b)}
+  const w=$("bsees"),t=thinks(it);w.textContent="";
+  for(const [n,p] of t){const b=el("button","chip maybe","+ "+n);if(p!=null)b.append(el("small",null,Math.round(p*100)+"%"));b.onclick=()=>toggle(it,n);w.append(b)}
+  if(t.length>1){const b=el("button",null,"All correct");b.onclick=()=>put(it,[...it.labels,...t.map(x=>x[0])]);w.append(b)}
+  if(!t.length)w.append(el("span","note",S.looking?"Having a look...":it.seen?"Nothing else.":"He hasn't looked at this one."));
+  const a=el("button",null,"Look again");a.disabled=!!S.looking;a.onclick=()=>look(it.id);w.append(a);
+  const k=$("known");k.textContent="";for(const n of names)if(!has(it,n)){const o=el("option");o.value=n;k.append(o)}
+  const at=shown.indexOf(it.id);$("prev").disabled=at<=0;$("next").disabled=at<0||at>=shown.length-1}
+function toggle(it,n){return put(it,has(it,n)?it.labels.filter(l=>!same(l,n)):[...it.labels,n])}
+let saving=Promise.resolve();
+function put(it,list){const was=it.labels;it.labels=list;draw();
+  return saving=saving.then(async()=>{const j=await post("/api/sight/label",{id:it.id,labels:list});
+    if(j.error||!j.ok){it.labels=was;$("msg").textContent=j.error||"That didn't save.";draw();return}
+    S={...S,...j,items:S.items};names=[...new Set([...names,...Object.keys(S.counts||{})])].sort((a,b)=>a.localeCompare(b));draw()})}
+function go(by){const id=shown[shown.indexOf(open)+by];if(id){open=id;$("bnew").value="";draw()}}
+$("prev").onclick=()=>go(-1);$("next").onclick=()=>go(1);$("close").onclick=()=>{open=null;draw()};
+$("big").onclick=e=>{if(e.target===$("big")){open=null;draw()}};
+$("badd").onclick=()=>{const it=byId(open),v=$("bnew").value.split(",").map(n=>n.trim().replace(/\s+/g," ")).filter(Boolean);if(!it||!v.length)return;$("bnew").value="";put(it,[...it.labels,...v.filter(n=>!has(it,n))])};
+$("bnew").onkeydown=e=>{if(e.key==="Enter")$("badd").click()};
+document.addEventListener("keydown",e=>{if(!open)return;if(e.key==="Escape"){open=null;draw()}
+  else if(e.target.tagName!=="INPUT"&&e.key==="ArrowLeft")go(-1);else if(e.target.tagName!=="INPUT"&&e.key==="ArrowRight")go(1)});
+$("look").onclick=()=>look();
 $("add").onclick=()=>{const n=$("newname").value.trim().replace(/\s+/g," ");if(!n)return;if(!names.includes(n))names.push(n);sel=n;$("newname").value="";draw()};
 $("newname").onkeydown=e=>{if(e.key==="Enter")$("add").click()};
-$("clear").onclick=()=>{sel=sel===""?null:"";draw()};
 $("train").onclick=async()=>{$("msg").textContent="Training... the first time also downloads his vision model, so give it a few minutes.";await post("/api/sight/train");S.training=true;draw()};
 $("collect").onclick=async()=>{const j=await post("/api/sight/collect",{on:!S.collecting});S={...S,...j,items:S.items};draw()};
 document.querySelectorAll("#filters button").forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll("#filters button").forEach(x=>x.classList.toggle("on",x===b));draw()});
-load(); setInterval(()=>{if(S.training)load()},3000);
+load(); setInterval(()=>{if(S.training||S.looking)load()},2000);
 </script>
 </body>
 </html>

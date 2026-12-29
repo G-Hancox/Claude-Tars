@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -74,9 +75,9 @@ class SightTests(unittest.TestCase):
                 self.add(color, name, seed=s)
         msg = tars_sight.train(see=fake_eyes, log=lambda *_: None)
         self.assertIn("Learned 3 things from 24 pictures", msg)
-        self.assertIn("100% right", msg)
+        self.assertIn("spotted 6 of the 6 things in them and got none wrong", msg)
         got = tars_sight.guess(jpeg(ROOMS["porch"], 12, seed=99), see=fake_eyes)
-        self.assertEqual(got[0], "porch")
+        self.assertEqual([n for n, _ in got], ["porch"])
         self.assertIn("porch", tars_sight.note(jpeg(ROOMS["porch"], 12, 98), see=fake_eyes))
         tars_sight._state["net"] = None                  # comes back from disk
         self.assertEqual(tars_sight.network().classes, sorted(ROOMS))
@@ -104,8 +105,63 @@ class SightTests(unittest.TestCase):
         new = self.add(ROOMS["the shop"], seed=50)
         tars_sight.train(see=fake_eyes, log=lambda *_: None)
         got = {i["id"]: i for i in tars_chat_app.sight_list()["items"]}
-        self.assertEqual(got[new]["guess"][0], "the shop")
-        self.assertIsNone(got[new]["label"])
+        self.assertEqual([n for n, _ in got[new]["guess"]], ["the shop"])
+        self.assertEqual((got[new]["labels"], got[new]["seen"]), ([], None))
+
+    def test_several_things_in_one_picture(self):
+        for name, color in ROOMS.items():
+            for s in range(8):
+                pic = self.add(color, seed=s)
+                tars_sight.label(pic, [name, "indoors"] if name != "porch" else ["porch"])
+        tars_sight.train(see=fake_eyes, log=lambda *_: None)
+        got = lambda room: {n for n, _ in tars_sight.guess(jpeg(ROOMS[room], 12, 99), see=fake_eyes)}   # noqa: E731
+        self.assertEqual((got("the shop"), got("living room"), got("porch")),
+                         ({"the shop", "indoors"}, {"living room", "indoors"}, {"porch"}))
+        note = tars_sight.note(jpeg(ROOMS["the shop"], 12, 98), see=fake_eyes)
+        self.assertIn("the shop (", note)
+        self.assertIn("indoors (", note)
+
+    def test_names_from_before_are_kept(self):
+        os.makedirs(tars_sight.folder(), exist_ok=True)
+        old = {"a": "living room", "b": "Workbench"}
+        with open(tars_sight._labels_file(), "w") as f:
+            json.dump(old, f)
+        self.assertEqual(tars_sight.load_labels(), {"a": ["living room"], "b": ["Workbench"]})
+        tars_sight.label("a", ["living room", "couch", "workbench", " Couch "])
+        self.assertEqual(tars_sight.load_labels()["a"], ["living room", "couch", "Workbench"])
+        with open(tars_sight._labels_file() + ".one-name") as f:
+            self.assertEqual(json.load(f), old)
+
+    def test_a_network_from_before_still_works(self):
+        z = np.zeros
+        n = tars_sight.Net(["a", "b"], z((512, 64)), z(64), z((64, 2)), np.array([5.0, 0]), many=False)
+        n.save(tars_sight.net_path())
+        with np.load(tars_sight.net_path(), allow_pickle=True) as f:
+            np.savez(tars_sight.net_path(), **{k: f[k] for k in f.files if k != "many"})
+        self.assertFalse(tars_sight.network().many)
+        self.assertEqual([x for x, _ in tars_sight.network().predict(z(512))], ["a"])
+
+    def test_his_own_mind_says_what_it_sees(self):
+        a, b = self.add(ROOMS["the shop"]), self.add(ROOMS["porch"])
+
+        class Mind:
+            calls = 0
+
+            def ask_with_tools(self, prompt, system, images=()):
+                Mind.calls += 1
+                return '```json\n{"things": ["Workbench", "stool", "stool", 7]}\n```', None, []
+        self.assertEqual(tars_sight.look_over([a, b], Mind()), "")
+        self.assertEqual(tars_sight.load_seen(), {a: ["workbench", "stool"], b: ["workbench", "stool"]})
+        self.assertEqual(tars_sight.load_labels(), {})              # only suggestions
+        self.assertFalse(tars_sight.look_over_in_background(mind=Mind()))   # nothing new to look at
+        tars_sight.delete(a)
+        self.assertEqual(list(tars_sight.load_seen()), [b])
+
+        class Off:
+            def ask_with_tools(self, *a, **k):
+                return None, "gaming mode", []
+        self.assertIn("gaming mode", tars_sight.look_over([b], Off()))
+        self.assertEqual(tars_sight.load_seen()[b], ["workbench", "stool"])
 
 
 if __name__ == "__main__":
