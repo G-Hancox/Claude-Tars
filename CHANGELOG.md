@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.92.0 (2026-12-28)
+
+- He remembers his own choices: what it was about, what he picked and why, one line each in a plain
+  text file (choices.txt in his folder, backed up with the rest). He keeps them himself with chose(),
+  or his own mind reads the exchange back afterwards; if he gave no reason, it says so.
+- He sees his past choices when he talks, as a record and not a rule: nothing tells him to stick
+  with them, or what to pick. my_choices() finds older ones. CASE keeps his own.
+
 ## 0.91.0 (2026-12-28)
 
 - Sight: a picture can have several labels ("living room", "couch", "Simon"), not just one name.

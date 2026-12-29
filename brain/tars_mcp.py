@@ -17,6 +17,7 @@ import tars_sounds
 import tars_lessons
 import tars_self
 import tars_memory
+import tars_choices
 import tars_wonder
 import tars_robot
 import tars_settings
@@ -569,6 +570,21 @@ async def lessons() -> str:
 async def drop_lesson(text: str) -> str:
     """Drop a lesson that turned out wrong, or that G asks you to forget (any part of it)."""
     return tars_lessons.drop(text)
+
+
+@mcp.tool()
+async def chose(about: str, picked: str, why: str = "") -> str:
+    """Keep a choice you just made, when something was up to you: what it was about (with the options),
+    what you picked, and your own reason if you have one. You see your past choices in later
+    conversations. They're a record, not a rule: you can always pick differently."""
+    return tars_choices.add(about, picked, why)
+
+
+@mcp.tool()
+async def my_choices(about: str = "") -> str:
+    """Look back at choices you've made: the ones about something ("staying on at night"), or your
+    latest if you leave it empty."""
+    return "\n".join(tars_choices.search(about)) or "No choices kept about that yet."
 
 
 @mcp.tool()

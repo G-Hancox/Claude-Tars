@@ -44,6 +44,7 @@ import tars_voices
 import tars_sounds
 import tars_idle
 import tars_memory
+import tars_choices
 import tars_wonder
 import tars_settings
 import tars_transcript
@@ -58,7 +59,7 @@ CLAUDE_TIMEOUT_S = 240
 ALLOWED = ("mcp__tars__look,mcp__tars__watch,mcp__tars__sensors,mcp__tars__move,mcp__tars__walk,mcp__tars__look_up,mcp__tars__stop,mcp__tars__list_moves,mcp__tars__show,"
            "mcp__tars__remember,mcp__tars__recall,mcp__tars__forget,mcp__tars__personality,mcp__tars__levels,"
            "mcp__tars__diary,mcp__tars__read_diary,mcp__tars__fillers,mcp__tars__add_filler,"
-           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__heard_wrong,mcp__tars__pronounce,mcp__tars__people,mcp__tars__learn_voice,mcp__tars__learn_face,mcp__tars__forget_person,mcp__tars__rename_person,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__group_message,mcp__tars__shared_picture,mcp__tars__answered,mcp__tars__seen,mcp__tars__diagnose,"
+           "mcp__tars__drop_filler,mcp__tars__filler_timing,mcp__tars__lesson,mcp__tars__heard_wrong,mcp__tars__pronounce,mcp__tars__people,mcp__tars__learn_voice,mcp__tars__learn_face,mcp__tars__forget_person,mcp__tars__rename_person,mcp__tars__lessons,mcp__tars__drop_lesson,mcp__tars__voice,mcp__tars__sounds,mcp__tars__play_sound,mcp__tars__wonder,mcp__tars__wondering,mcp__tars__group_message,mcp__tars__shared_picture,mcp__tars__answered,mcp__tars__chose,mcp__tars__my_choices,mcp__tars__seen,mcp__tars__diagnose,"
            "WebSearch,WebFetch")
 GREETING = ("You've just been switched on, and nobody's said anything yet. Open the conversation "
             "yourself: take a look() around first if you're curious (your call), then greet G with "
@@ -838,10 +839,13 @@ class Voice:
             if not local and getattr(self, "from_robot", None):
                 ctx += f"[{self.from_robot} said this to you in the group chat, not G.] "
             self.raw_text = text
+            kept, before = len(tars_choices.lines()), self.recent[-1:]
             try:
                 reply, _ = (local, None) if local else self.ask_claude(ctx + text)
             finally:
                 self.raw_text = None
+            if not local and reply and not quiet(reply):
+                self.keep_choice(text, reply, kept, before)
             reply, emotion = split_emotion(reply or "")
             reply = not_their_lines(reply)
             if not reply or quiet(reply):
@@ -971,7 +975,8 @@ class Voice:
             return None
         system = (now_line() + tars_local.LOCAL_RULES + self.persona_prompt(persona) + "\n"
                   + tars_settings.humor_examples(persona.get("humor", 75)) + "\n"
-                  + tars_memory.for_prompt() + tars_wonder.for_prompt() + self.known_problems()
+                  + tars_memory.for_prompt() + tars_choices.for_prompt(said) + tars_wonder.for_prompt()
+                  + self.known_problems()
                   + tars_training.for_prompt(said))       # his Claude answers to questions like this
         self.fillers.start(persona, tars_voices.filler_wait())
         self.thinking = True
@@ -1019,7 +1024,8 @@ class Voice:
                if any(w in problem.lower() for w in tars_idle.LIMIT_WORDS) else "Claude can't be reached")
         system = (now_line() + tars_local.LOCAL_RULES + tars_local.ON_YOUR_OWN.format(why=why)
                   + self.persona_prompt(persona) + "\n"
-                  + tars_settings.humor_examples(persona.get("humor", 75)) + "\n" + tars_memory.for_prompt())
+                  + tars_settings.humor_examples(persona.get("humor", 75)) + "\n" + tars_memory.for_prompt()
+                  + tars_choices.for_prompt(getattr(self, "raw_text", None) or text))
         reply, err = self.local.ask(text, system, history=self.recent)
         if err or tars_local.escalated(reply):
             return None
@@ -1069,7 +1075,8 @@ class Voice:
             asked = ("(Earlier in this conversation, answered by your local mind on the PC:\n"
                      f"{lines})\n\n{text}")
         system = (now_line() + VOICE_RULES + self.persona_prompt(persona) + "\n" + tars_memory.RULES
-                  + "\n" + tars_memory.for_prompt() + tars_wonder.for_prompt() + self.known_problems())
+                  + "\n" + tars_memory.for_prompt() + tars_choices.for_prompt(getattr(self, "raw_text", None) or text)
+                  + tars_wonder.for_prompt() + self.known_problems())
         self.fillers.start(persona, tars_voices.filler_wait())
         self.thinking = True
         try:
@@ -1237,6 +1244,7 @@ class Voice:
                 note += ("[You're out exploring on your own and have stopped to answer. You'll carry on "
                          "by yourself afterwards, following what's said here, so don't ask to continue.] ")
             self.raw_text = text
+            kept, before = len(tars_choices.lines()), self.recent[-1:]
             try:
                 reply, emotion = self.ask_claude(ctx + note + getattr(self, "speaker_note", "") + text)
             finally:
@@ -1245,6 +1253,7 @@ class Voice:
             if reply and quiet(reply):
                 print("TARS:   (nothing to add)", flush=True)
                 return None, None
+            self.keep_choice(text, reply, kept, before)
             try:
                 self.tars.show("", 1)
             except TarsError:
@@ -1269,6 +1278,23 @@ class Voice:
             self.keep_listening()
         self.pass_on_group(reply)
         return reply, emotion
+
+    def keep_choice(self, text, reply, kept, before=()):
+        """If that left him a choice and he didn't note it himself, his own mind reads the exchange
+        back in the background and keeps it (tars_choices). kept: how many he had before it."""
+        if self.from_robot or not tars_choices.worth_reading(text, reply) \
+                or len(tars_choices.lines()) != kept or not self.local.ready():
+            return None
+
+        def go():
+            try:
+                tars_choices.note_from(text, reply, self.local, tars_robot.NAME,
+                                       "\n".join(f"G: {g}\n{tars_robot.NAME}: {t}" for g, t in before))
+            except Exception as e:  # noqa: BLE001 - never let this get in the way of talking
+                print(f"(couldn't keep that choice: {e!r})", flush=True)
+        t = threading.Thread(target=go, daemon=True)
+        t.start()
+        return t
 
     def wait_for_others(self, limit_s=45.0):
         """In a shared chat (Both, Live), wait until the other robot has finished speaking
