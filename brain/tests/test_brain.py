@@ -102,7 +102,7 @@ class ToolTests(unittest.TestCase):
             ("stop", {}),
             ("listen", {"seconds": 1}),
         )
-        self.assertEqual(tools, {"look", "watch", "list_moves", "shut_down", "diary", "read_diary", "sensors", "fillers", "add_filler", "drop_filler", "wonder", "wondering", "answered", "group_message", "shared_picture", "seen", "diagnose", "move", "walk", "look_up", "stop", "say", "show", "listen", "personality", "levels", "voice", "sounds", "play_sound", "filler_timing", "lesson", "lessons", "drop_lesson", "heard_wrong", "pronounce", "people", "learn_voice", "learn_face", "forget_person", "rename_person", "rename_person", "search_memory", "becoming", "who_i_am_becoming", "drop_becoming",
+        self.assertEqual(tools, {"look", "watch", "list_moves", "shut_down", "diary", "read_diary", "sensors", "fillers", "add_filler", "drop_filler", "wonder", "chose", "my_choices", "wondering", "answered", "group_message", "shared_picture", "seen", "diagnose", "move", "walk", "look_up", "stop", "say", "show", "listen", "personality", "levels", "voice", "sounds", "play_sound", "filler_timing", "lesson", "lessons", "drop_lesson", "heard_wrong", "pronounce", "people", "learn_voice", "learn_face", "forget_person", "rename_person", "rename_person", "search_memory", "becoming", "who_i_am_becoming", "drop_becoming",
                                  "remember", "recall", "forget"})
         look, moves, turn, bad, say, show, stop, listen = r
         self.assertIn("Showing on screen", show.content[0].text)

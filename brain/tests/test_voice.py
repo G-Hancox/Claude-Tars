@@ -244,6 +244,12 @@ class ClaudeCallTests(unittest.TestCase):
         self.assertEqual(said, ["Hello, Gabe."])              # muted: written, not said
 
     def test_command_is_locked_down(self):
+        import tempfile
+        import tars_transcript
+        from unittest import mock
+        p = mock.patch.object(tars_transcript, "FOLDER", tempfile.mkdtemp())   # no chat before this
+        p.start()
+        self.addCleanup(p.stop)
         v = self.voice([ok("Hi.")])
         v.handle("hello")
         cmd = self.claude.calls[0]
