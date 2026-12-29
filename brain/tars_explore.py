@@ -87,7 +87,8 @@ What you go after is up to you. Nobody has told you what's interesting. Out of w
 one thing or place you want a proper look at, and go for it until you've had it, or drop it if it isn't
 worth it, or something in view pulls you more. If nothing does, go where you can see more, and say so.
 "why" is your real reason, plain and serious, about that thing. No jokes in it.
-"guess" is what you honestly expect to find when you see it up close: something that could turn out wrong.
+"guess" is what you honestly expect to find when you see it up close: one
+definite thing that could turn out wrong. No "or", no "perhaps".
 Turn left or right to bring it to the middle; go forward when it's in the middle. Don't go back and forth.
 Reply with only one line of JSON:
 {{"after": "the one you're going for", "why": "why that one", "guess": "what you expect to find",
