@@ -5,6 +5,25 @@
 #   sh setup-system.sh <user>      (install-service.sh runs it the first time, with sudo)
 USER_NAME="${1:-pi}"
 
+# Updates that repair themselves: keep a copy of update-code.sh outside the repo (so it still
+# runs when a power cut has damaged the repo) and have the service call it instead of a plain
+# git pull. Takes effect from the next start.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+LIB=/usr/local/lib/claude-tars
+if [ -s "$HERE/update-code.sh" ] && sh -n "$HERE/update-code.sh" 2>/dev/null; then
+  mkdir -p "$LIB"
+  if ! cmp -s "$HERE/update-code.sh" "$LIB/update-code.sh"; then
+    cp "$HERE/update-code.sh" "$LIB/update-code.sh.tmp" && chmod 755 "$LIB/update-code.sh.tmp" \
+      && mv "$LIB/update-code.sh.tmp" "$LIB/update-code.sh" && echo "setup: updated $LIB/update-code.sh"
+  fi
+  UNIT=/etc/systemd/system/claude-tars.service
+  if [ -f "$UNIT" ] && grep -q "git -C .* pull" "$UNIT"; then
+    REPO="$(dirname "$HERE")"
+    sed -i "s#^ExecStartPre=-/usr/bin/timeout 30 /usr/bin/git -C .* pull --ff-only -q\$#ExecStartPre=-/usr/bin/timeout 300 /bin/sh $LIB/update-code.sh $REPO#" "$UNIT"
+    systemctl daemon-reload && echo "setup: updates now repair a damaged code folder"
+  fi
+fi
+
 # Let TARS power the Pi off or reboot it when asked, and let his Wi-Fi watchdog turn Wi-Fi
 # off and on (netwatch.py): those commands only.
 RULE=/etc/sudoers.d/claude-tars-poweroff

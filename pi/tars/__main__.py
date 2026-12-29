@@ -29,6 +29,21 @@ def optional(name, factory):
         return None
 
 
+def _update_note(path="~/.claude_tars_update_note"):
+    """update-code.sh's note when it repaired a damaged code folder: into the log once."""
+    import os
+    path = os.path.expanduser(path)
+    try:
+        with open(path, encoding="utf-8") as f:
+            note = f.read().strip()
+        os.remove(path)
+    except OSError:
+        return None
+    if note:
+        print(note, flush=True)
+    return note
+
+
 def _wifi_report(path="/var/lib/claude-tars/wifi-report.txt", done="~/.claude_tars_wifi_report_sent"):
     """setup-system.sh's one-time report on the vanished Wi-Fi network: into the log once, so the
     PC copies it (pi.log). No passwords in it."""
@@ -60,6 +75,7 @@ def main():
     args = ap.parse_args()
 
     _wifi_report()
+    _update_note()
     cfg = config_mod.load(args.config)
     if args.port:
         cfg.port = args.port

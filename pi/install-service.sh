@@ -27,9 +27,9 @@ Wants=network-online.target
 [Service]
 User=$(id -un)
 WorkingDirectory=$DIR
-# Update the code from GitHub each time he starts. The leading "-" means: if there's no
-# internet or the pull fails, start anyway with what's here.
-ExecStartPre=-/usr/bin/timeout 30 /usr/bin/git -C $(dirname "$DIR") pull --ff-only -q
+# Update the code from GitHub each time he starts, repairing it if a power cut damaged it
+# (update-code.sh). The leading "-" means: if there's no internet or it fails, start anyway.
+ExecStartPre=-/usr/bin/timeout 300 /bin/sh $DIR/update-code.sh $(dirname "$DIR")
 # Then the Pi's system settings from that code ("+" = as root), so a normal update covers
 # them too and no SSH step is needed (setup-system.sh).
 ExecStartPre=-+/bin/sh $DIR/setup-system.sh $(id -un)

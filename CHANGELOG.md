@@ -21,6 +21,16 @@ window and his self-check.
 
 
 
+## 0.89.1 (2026-12-28)
+
+- Updates repair themselves (pi/update-code.sh). A power cut in the middle of an update had left
+  VERSION and a git object empty (Dec 28 19:55), so every pull failed and he stayed on old code.
+  Now each start checks the code folder first: an empty tracked file is put back from git, and
+  a damaged repo is replaced by a fresh clone, with the files only the Pi has (tars.json,
+  voices...) carried over and the damaged folder kept as Claude-Tars.broken. He says so in his
+  log once. setup-system.sh keeps a copy of the script outside the repo and points the service
+  at it, so it runs even when the repo's own copy is the damaged one.
+
 ## 0.89.0 (2026-12-28)
 
 - Look up in six steps, G's way: 1 standing, 2 lift up, 3 tilt the body out, 4 hold for the
