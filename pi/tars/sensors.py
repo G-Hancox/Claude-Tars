@@ -172,6 +172,9 @@ class Sensors:
         self.floor_mm = self.ahead_mm = self.tilt_deg = None
         self.fallen = False
         self._lean_since = None
+        self._leans, self._lean_at = 0, None     # tilt readings so far, and when the last one was
+        if legs is not None:
+            legs.lean = self.lean       # so he can keep his balance in a turn
         self.stopped_for = None         # the last reason a move was stopped
         self.error = None
         self._running = False
@@ -314,6 +317,7 @@ class Sensors:
         if self.tilt and self.use["tilt"]:
             self.tilt_deg = round(angle_between(self.tilt.gravity(), self.up_ref), 1)
             now = self.clock()
+            self._leans, self._lean_at = self._leans + 1, now
             if self.tilt_deg > self.fall_deg:
                 if self._lean_since is None:
                     self._lean_since = now
@@ -327,6 +331,13 @@ class Sensors:
         if reason and self.legs and self.legs.busy() and self.legs.status().get("move") in FORWARD_MOVES:
             self.stopped_for = reason
             self.legs.stop()
+
+    def lean(self):
+        """(which reading this is, degrees from upright), or None without a fresh, calibrated one."""
+        if not (self.tilt and self.use["tilt"] and self.up_saved) or self.tilt_deg is None \
+                or self._lean_at is None or self.clock() - self._lean_at > 0.5:
+            return None
+        return self._leans, self.tilt_deg
 
     def edge(self):
         if not self.ranges or not self.use["floor"] or self.floor_ref is None:

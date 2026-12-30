@@ -1053,6 +1053,79 @@ class HeardServerTests(unittest.TestCase):
         self.assertEqual(json.loads(self.req("/status")[2])["persona"]["mode"], "tars")
 
 
+class BalanceTests(unittest.TestCase):
+    """Dec 29: servo play means a turn doesn't always land the same, so he feels for it as he goes."""
+
+    def turn(self, leans, name="turn_left", times=1, **kw):
+        """leans: what each new reading says (the last one repeats)."""
+        legs, pwm, _ = make_legs(**kw)
+        n, frames, real = [0], [], legs._keyframe
+
+        def lean():
+            n[0] += 1
+            return n[0], leans(len(frames)) if callable(leans) else leans[min(n[0], len(leans)) - 1]
+
+        def keyframe(pose, speed, abortable=True):
+            frames.append((tuple(pose), speed))
+            real(pose, speed, abortable)
+        legs.lean, legs._keyframe, legs._pause = lean if leans else None, keyframe, lambda s: None
+        legs.start(name, times)
+        self.assertTrue(wait_for(lambda: not legs.busy()))
+        return legs, frames
+
+    def test_upright_he_turns_just_as_before(self):
+        plain, a = self.turn(None)
+        steady, b = self.turn([0.5])
+        self.assertEqual(a, b)
+        self.assertEqual((steady.status()["completed"], steady.balance["did"]), (1, "steady"))
+        self.assertEqual(plain.balance["lean"], [None] * 6)
+
+    def test_leaning_before_the_legs_swing_calls_it_off(self):
+        legs, frames = self.turn(lambda k: 16.0 if k == 2 else 0.5, times=3)
+        self.assertEqual(len(frames), 3)                      # start, up, and back to standing
+        self.assertEqual(frames[-1][0], (50, 50, 50, 50))
+        self.assertEqual((legs.status()["completed"], legs.balance["did"]), (0, "called it off"))
+
+    def test_leaning_once_theyve_swung_he_goes_down_gently_instead(self):
+        _, plain = self.turn(None)
+        legs, frames = self.turn(lambda k: 16.0 if k == 3 else 0.5)
+        self.assertEqual([f[0] for f in frames], [f[0] for f in plain])     # never swung back in the air
+        self.assertEqual(frames[3][1], plain[3][1] / 2)
+        self.assertEqual(frames[4][1], plain[4][1])                         # steady again: normal speed
+        self.assertEqual((legs.status()["completed"], legs.balance["did"]), (1, "slowed down"))
+
+    def test_he_waits_for_the_rocking_to_stop_but_not_forever(self):
+        legs, _ = self.turn([9.0, 2.0, 6.0, 3.0, 3.2])
+        self.assertEqual(legs.balance["lean"][0], 3.2)
+        legs, frames = self.turn([1.0, 6.0] * 500)
+        self.assertEqual((len(frames), legs.balance["did"]), (6, "slowed down"))
+
+    def test_steps_and_a_stuck_sensor(self):
+        legs, _ = self.turn([20.0], name="step_forward")
+        self.assertIsNone(legs.balance)                       # only turns
+        legs, _, _ = make_legs()
+        legs.lean = lambda: (7, 3.0)                          # the same reading over and over isn't "still"
+        self.assertEqual(legs._steady(), (False, 3.0))
+
+    def test_only_a_fresh_calibrated_tilt_counts(self):
+        from tars.sensors import Sensors
+        import tempfile
+        legs, now = FakeLegs(), [0.0]
+        d = tempfile.mkdtemp()
+        tilt = type("T", (), {"gravity": lambda self: (0.0, 0.0, 1.0)})()
+        s = Sensors(None, tilt, legs=legs, calibration=os.path.join(d, "c.json"), use_file=os.path.join(d, "u.json"), clock=lambda: now[0])
+        self.assertIsNone(legs.lean())
+        s.update()
+        self.assertIsNone(legs.lean())                        # never calibrated: "upright" is a guess
+        s.up_saved = True
+        self.assertEqual(legs.lean(), (1, 0.0))
+        now[0] = 1.0
+        self.assertIsNone(legs.lean())                        # the sensor's gone quiet
+        s.update()
+        s.use["tilt"] = False
+        self.assertIsNone(legs.lean())                        # switched off in Endurance
+
+
 if __name__ == "__main__":
     unittest.main()
 

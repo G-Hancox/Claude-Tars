@@ -31,6 +31,8 @@ window and his self-check.
 - After a trip he can send the other robot a line about something he saw, and they can argue it out.
 - Once a week, overnight, he looks at a true count of his own choices and says what he notices.
 
+- Balance in turns: after each part of a turn he waits until he's stopped rocking and feels how far he leans.
+  Leaning before the legs swing, he calls it off; after, he goes down on his base gently. How far he leaned is in pi.log.
 - Quicker hello: his mind and hearing load while his body is still starting (a cold load was 45 s), and he
   no longer thinks his own greeting over as if it were a big choice.
 

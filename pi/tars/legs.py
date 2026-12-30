@@ -21,6 +21,12 @@ STOP_SPEED = 0.5
 # Turns in quick succession rock him until he goes over (G, Dec 28: both falls were on right
 # turns), so he stands still this long after a turn before he turns or walks again.
 TURN_SETTLE_S = 1.5
+# Balance in a turn (G, Dec 29: servo play and print tolerance, so the same numbers don't always land the
+# same). After each part of a turn he waits until he's stopped rocking, then looks at how far he leans.
+STEADY_DEG = 1.0            # two readings in a row this close: he's still
+STEADY_WAIT_S = 1.5         # the longest he waits for that, per part
+LEAN_DEG = 12.0             # leaning more than this partway through isn't right (35 is a fall)
+CAREFUL = 0.5               # the next part's speed when he's leaning or still rocking
 
 
 class Busy(Exception):
@@ -118,6 +124,8 @@ class Legs:
         self._error = None
         self._completed = 0
         self._turned_at = None            # when his last turn ended
+        self.lean = None                  # set by Sensors: () -> (reading number, degrees), or None
+        self.balance = None               # how his last turn went: {"move", "lean": [per part], "did"}
         self.stop_requests = 0            # times someone pressed or said Stop (not the sensors)
 
     # ---- public -------------------------------------------------------------
@@ -248,6 +256,7 @@ class Legs:
             "error": self._error,
             "completed": self._completed,
             "stop_requests": self.stop_requests,   # so exploring on the PC ends on any Stop button
+            "balance": self.balance,
             "positions": {j: round(v) for j, v in self._pos.items()},
         }
 
@@ -278,12 +287,16 @@ class Legs:
                 steps = rock(steps, getattr(self._cfg, "step_height", 1.0))
         look_at = MOVES[name].get("look_at")
         try:
+            called_off = False
             for _ in range(times):
                 if name in TRAVEL and self._turned_at is not None:
                     self._pause(TURN_SETTLE_S - (time.monotonic() - self._turned_at))
                     if self._abort.is_set():
                         break
                 k = -1                               # which keyframe that moves this is
+                turning, careful, called_off = name.startswith("turn_"), False, False
+                if turning:
+                    self.balance = {"move": name, "lean": [], "did": "steady"}
                 for step in steps:
                     if self._abort.is_set():
                         break
@@ -291,7 +304,19 @@ class Legs:
                         self._pause(step[1])
                         continue
                     k += 1
-                    self._keyframe(step[:4], step[4])
+                    self._keyframe(step[:4], step[4] * CAREFUL if careful else step[4])
+                    if turning:
+                        still, lean = self._steady()
+                        self.balance["lean"].append(lean)
+                        careful = not still or (lean or 0) > LEAN_DEG
+                        if careful:
+                            self.balance["did"] = "slowed down"
+                        # Leaning before the legs have swung: call it off. Once they have, going back
+                        # would twist him over; the next part, down on his base, is the steadiest place.
+                        if (lean or 0) > LEAN_DEG and abs(step[2] - 50) < 5 and abs(step[3] - 50) < 5 \
+                                and k < len([s for s in steps if s[0] != "pause"]) // 2:
+                            self.balance["did"], called_off = "called it off", True
+                            break
                     if k == look_at:                 # hold still while the camera looks
                         self._looking = True
                         try:
@@ -300,11 +325,13 @@ class Legs:
                             self._looking = False
                 if name.startswith("turn_"):         # stopped partway counts too: he's still rocking
                     self._turned_at = time.monotonic()
-                if self._abort.is_set():
+                    if any(x is not None for x in self.balance["lean"]):
+                        print(f"{name}: leaned {self.balance['lean']} degrees part by part; {self.balance['did']}", flush=True)
+                if self._abort.is_set() or called_off:
                     break
-            if self._abort.is_set() and not self._hard:
+            if (self._abort.is_set() or called_off) and not self._hard:
                 self._keyframe(STANCE, STOP_SPEED, abortable=False)
-            if not self._abort.is_set():
+            if not self._abort.is_set() and not called_off:
                 self._completed += 1
         except Exception as e:  # noqa: BLE001 - a dead I2C link etc.: report it, go limp
             self._error = repr(e)
@@ -315,6 +342,23 @@ class Legs:
         if self._cfg.release_after_move and not self._hard:
             self._sleep(0.1)
             self.release()
+
+    def _steady(self):
+        """Wait until he's stopped rocking. Returns (he's still, degrees of lean); with no tilt sensor
+        to go by, (True, None) straight away, so he turns as he always did."""
+        got = self.lean() if self.lean else None
+        waited = 0.0
+        while got is not None and waited < STEADY_WAIT_S and not self._abort.is_set():
+            self._sleep(0.05)
+            waited += 0.05
+            now = self.lean()
+            if now is None:
+                break
+            if now[0] != got[0]:                  # a new reading, not the same one again
+                if abs(now[1] - got[1]) <= STEADY_DEG:
+                    return True, now[1]
+                got = now
+        return (True, None) if got is None else (False, got[1])
 
     def _pause(self, seconds):
         end = seconds
