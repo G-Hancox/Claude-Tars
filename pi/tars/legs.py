@@ -61,6 +61,28 @@ def with_poses(steps, poses, hold=False):
     return out
 
 
+TRY_POSE, TRY_SPEED = 15.0, 0.6     # a turn he's trying out stays this close to the numbers that are saved
+
+
+def check_try(name, trial, steps):
+    """Numbers to use for just this one turn (practice, tars_practice on the PC): {"speeds": [...],
+    "poses": [[4]...]}, one per part. Nothing is saved, and they can't be far from the saved ones."""
+    moving = [st for st in steps if st[0] != "pause"]
+    if name not in ("turn_left", "turn_right") or not isinstance(trial, dict):
+        raise ValueError("only turn_left and turn_right can be tried out")
+    speeds, poses = trial.get("speeds"), trial.get("poses")
+    if not (isinstance(speeds, list) and isinstance(poses, list) and len(speeds) == len(poses) == len(moving)):
+        raise ValueError(f"trying out {name} needs {len(moving)} speeds and {len(moving)} positions")
+    for sp, pose, st in zip(speeds, poses, moving):
+        nums = [sp, *(pose if isinstance(pose, list) else [])]
+        if len(nums) != 5 or not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in nums):
+            raise ValueError("each part needs a speed and four numbers")
+        if not 0.05 <= sp <= 2 or abs(sp - st[4]) > TRY_SPEED + 1e-6 or not all(
+                1 <= x <= 100 and abs(x - was) <= TRY_POSE + 1e-6 for x, was in zip(pose, st[:4])):
+            raise ValueError(f"that's too far from the numbers saved for {name}")
+    return with_poses(with_speeds(steps, speeds), poses)
+
+
 FORWARD = ("step_forward", "step_forward_lift", "step_forward_old", "walk_forward")
 
 
@@ -126,13 +148,27 @@ class Legs:
         self._completed = 0
         self._turned_at = None            # when his last turn ended
         self.lean = None                  # set by Sensors: () -> (reading number, degrees), or None
+        self.watch = None                 # set by Sensors: () -> a tars.motion.Watch, or None
         self.balance = None               # how his last turn went: {"move", "lean": [per part], "did"}
         self.stop_requests = 0            # times someone pressed or said Stop (not the sensors)
 
     # ---- public -------------------------------------------------------------
 
-    def start(self, name, times=1):
-        """Begin a move in the background. Raises KeyError, ValueError or Busy."""
+    def steps_of(self, name):
+        """A move's steps with G's own speeds and positions in them."""
+        steps = with_speeds(MOVES[name]["steps"], (getattr(self._cfg, "move_speeds", None) or {}).get(name))
+        poses = (getattr(self._cfg, "move_poses", None) or {}).get(name)
+        if poses:                      # G set each position by hand: use them exactly as set
+            return with_poses(steps, poses, hold=bool(MOVES[name].get("holds")))
+        if name in FORWARD:
+            steps = reach(steps, getattr(self._cfg, "step_reach", 1.0))
+        if name in WALKING:
+            steps = rock(steps, getattr(self._cfg, "step_height", 1.0))
+        return steps
+
+    def start(self, name, times=1, trial=None):
+        """Begin a move in the background. trial: other numbers for a turn, this once (check_try).
+        Raises KeyError, ValueError or Busy."""
         if name not in MOVES:
             raise KeyError(name)
         times = int(times)
@@ -141,6 +177,9 @@ class Legs:
         if self._cfg.swap_turns and name.startswith("turn_"):
             name = name.replace("left", "~").replace("right", "left").replace("~", "right")
         asked, name = name, ALIASES.get(name, name)   # "step_forward" is G's tuned step now
+        steps = self.steps_of(name)
+        if trial is not None:
+            steps = check_try(name, trial, steps)
         with self._state:
             if self._thread and self._thread.is_alive():
                 raise Busy(f"already doing {self._move}")
@@ -148,7 +187,7 @@ class Legs:
             self._hard = False
             self._error = None
             self._move = name
-            self._thread = threading.Thread(target=self._run, args=(name, times), daemon=True)
+            self._thread = threading.Thread(target=self._run, args=(name, times, steps), daemon=True)
             self._thread.start()
         return asked
 
@@ -276,16 +315,8 @@ class Legs:
 
     # ---- worker -------------------------------------------------------------
 
-    def _run(self, name, times):
-        steps = with_speeds(MOVES[name]["steps"], (getattr(self._cfg, "move_speeds", None) or {}).get(name))
-        poses = (getattr(self._cfg, "move_poses", None) or {}).get(name)
-        if poses:                      # G set each position by hand: use them exactly as set
-            steps = with_poses(steps, poses, hold=bool(MOVES[name].get("holds")))
-        else:
-            if name in FORWARD:
-                steps = reach(steps, getattr(self._cfg, "step_reach", 1.0))
-            if name in WALKING:
-                steps = rock(steps, getattr(self._cfg, "step_height", 1.0))
+    def _run(self, name, times, steps=None):
+        steps, watch = steps or self.steps_of(name), None
         look_at = MOVES[name].get("look_at")
         try:
             called_off = False
@@ -298,6 +329,7 @@ class Legs:
                 turning, called_off = name.startswith("turn_"), False
                 if turning:
                     self.balance = {"move": name, "lean": [], "did": "steady"}
+                    watch = self.watch() if self.watch else None
                 for step in steps:
                     if self._abort.is_set():
                         break
@@ -308,6 +340,8 @@ class Legs:
                     self._keyframe(step[:4], step[4])
                     if turning:
                         still, lean = self._steady()
+                        if watch:
+                            watch.part_done()
                         self.balance["lean"].append(lean)
                         if not still or (lean or 0) > LEAN_DEG:
                             self.balance["did"] = "wobbled"
@@ -325,8 +359,13 @@ class Legs:
                             self._looking = False
                 if name.startswith("turn_"):         # stopped partway counts too: he's still rocking
                     self._turned_at = time.monotonic()
+                    felt, watch = (watch.finish() if watch else None), None
+                    if felt:
+                        self.balance = {**self.balance, **felt}
                     if any(x is not None for x in self.balance["lean"]):
-                        print(f"{name}: leaned {self.balance['lean']} degrees part by part; {self.balance['did']}", flush=True)
+                        print(f"{name}: leaned {self.balance['lean']} degrees part by part; {self.balance['did']}"
+                              + (f"; turned {felt['turned']}, most {felt['peak']} in part {felt['part']} {felt['peaks']}, "
+                                 f"tipping {felt['tip_speed']} a second" if felt else ""), flush=True)
                 if self._abort.is_set() or called_off:
                     break
             if (self._abort.is_set() or called_off) and not self._hard:
@@ -334,6 +373,8 @@ class Legs:
             if not self._abort.is_set() and not called_off:
                 self._completed += 1
         except Exception as e:  # noqa: BLE001 - a dead I2C link etc.: report it, go limp
+            if watch:
+                watch.finish()
             self._error = repr(e)
             self.release()
             return

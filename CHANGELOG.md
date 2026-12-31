@@ -21,6 +21,18 @@ window and his self-check.
 
 
 
+## 0.95.0 (2026-12-31)
+
+- "Practice your turns" (or "for 5 minutes"): he turns on your numbers first, then tries one small change at a
+  time to each turn, picks which and says why, and keeps only what clearly tips him less and still turns him as
+  far. A change that looks better has to prove it again on new turns. The first idea on offer is swinging
+  each leg as far as in the other turn: right turns swing his left leg about a fifth further than left turns do.
+  He stops after 6 falls, when time's up, or when you say stop, and picks up there next time.
+- "Put my turns back" restores your own numbers; they're saved on the PC (turns.json) before he moves. What
+  he's trying goes along with that one turn and isn't saved; the Pi refuses anything far from the saved numbers.
+- His tilt sensor's gyro is used now: each turn's line in the log says how far he turned, how far he tipped,
+  in which part, and how fast.
+
 ## 0.94.3 (2026-12-31)
 
 - Turns run at the speeds set on the Legs page again, every part, even when he wobbles. Slowing the swing

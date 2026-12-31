@@ -51,6 +51,7 @@ import tars_settings
 import tars_transcript
 import tars_threads
 import tars_explore
+import tars_practice
 from tars_client import Tars, TarsError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -385,6 +386,7 @@ class Voice:
         self.thread_hint = None        # (text, chat, when) from the chat window: what's coming next
         self.explorer = tars_explore.Explorer(tars, self.local, self.explore_say, tars_robot.NAME,
                                               done=self.explored)
+        self.practice = tars_practice.Practice(tars, self.local, self.explore_say, tars_robot.NAME, done=self.practiced)
 
     # -- separate chats ----------------------------------------------------------------------
     def hint_chat(self, text, chat, note=None, who=None, turn=0, claude_turns=0):
@@ -396,7 +398,40 @@ class Voice:
     def hush(self):
         """Interrupt from the chat window: stop the robots' back-and-forth (and his roaming)."""
         self.hushed_at = self.clock()
+        self.stop_roaming()
+
+    # -- practicing his turns (tars_practice) -------------------------------------------------
+    def stop_roaming(self):
+        """Whatever he's doing on his own legs, exploring or practicing, ends now."""
         self.explorer.stop()
+        self.practice.stop()
+
+    def practice_command(self, t):
+        """ "Practice your turns" starts it, "put my turns back" undoes what he's learned. Only G can."""
+        if self.practice.active():
+            if tars_explore.wants_stop(t):
+                self.practice.stop()
+                return "Stopping."
+            if tars_practice.wants_back(t):
+                self.practice.stop()
+                self.practice.still.wait(8)
+        if tars_practice.wants_back(t):
+            return tars_practice.put_back(self.tars)
+        minutes = tars_practice.wants(t)
+        if minutes is None:
+            return None
+        if self.explorer.active():
+            return "I'm out exploring. Tell me to stop first, then I'll practice."
+        return self.practice.start(minutes, self.current_persona().get("humor", 75))
+
+    def practiced(self, reason, line):
+        """Practice is over: remember how it went."""
+        try:
+            tars_memory.diary_add("Practicing my turns: " + line)
+        except Exception as e:  # noqa: BLE001 - a note is never worth an error
+            print(f"(couldn't note the practice: {e!r})", flush=True)
+        with self.lock:
+            self.recent = (self.recent + [("practice your turns", line)])[-tars_local.HISTORY_TURNS:]
 
     # -- exploring (tars_explore) ------------------------------------------------------------
     def explore_say(self, line):
@@ -450,6 +485,8 @@ class Voice:
             return tars_local_tools.run(name, args, self.tars.url)
         if getattr(self, "from_robot", None):
             return "error: only G can send you exploring.", []
+        if self.practice.active():
+            return "error: you're in the middle of practicing your turns.", []
         try:
             minutes = int(float((args or {}).get("minutes") or tars_explore.DEFAULT_MINUTES))
         except (TypeError, ValueError):
@@ -471,6 +508,8 @@ class Voice:
             minutes, wanted = tars_explore.DEFAULT_MINUTES, asked[0]
         if minutes is None:
             return None
+        if self.practice.active():
+            return "I'm practicing my turns. Tell me to stop first, then I'll go."
         self.explorer.other = self.idle.other_robot() if self.idle else None
         line = self.explorer.start(minutes, self.current_persona().get("humor", 75))
         if wanted and self.explorer.active():
@@ -551,7 +590,7 @@ class Voice:
         t = re.sub(r"^(hey|ok|okay) (tars|case|claude) ", "", t)
         asked, self.shutdown_asked = self.shutdown_asked, None
         if not self.robot_said(text):               # CASE can't send him off, only G
-            line = self.explore_command(t)
+            line = self.practice_command(t) or self.explore_command(t)
             if line:
                 return line, None
         if asked is not None and self.clock() - asked < 20:
@@ -561,7 +600,7 @@ class Voice:
             if re.fullmatch(r"(no|nope|cancel|never mind|nevermind|negative)", t):
                 return "Staying on.", None
         if re.fullmatch(r"((tars|case|claude) )?(go to sleep|sleep mode|go to sleep mode|take a nap|nap time|sleep)( now)?( please)?", t):
-            self.explorer.stop()
+            self.stop_roaming()
             self.tars.say(f"Going to sleep. Say {tars_robot.WAKE} to wake me.")
             self.tars.sleep()
             return None, None   # he's said his goodbye
@@ -1256,14 +1295,15 @@ class Voice:
         """One message. Said while he's exploring: "stop" ends it at once; anything else holds
         him still while he answers, and what G said steers him when he carries on."""
         t = re.sub(r"[^a-z0-9 ]", "", str(text).lower())
-        if not self.explorer.active() or (not self.robot_said(text) and tars_explore.wants_stop(t)):
+        out = self.practice if self.practice.active() else self.explorer
+        if not out.active() or (not self.robot_said(text) and tars_explore.wants_stop(t)):
             return self._answer(text, how)
         hint = None if self.robot_said(text) else text
-        self.explorer.pause()
+        out.pause()
         try:
             return self._answer(text, how)
         finally:                                    # a voice reply leaves the mic open a while
-            self.explorer.resume(9.0 if how == "voice" else 2.0, hint)
+            out.resume(9.0 if how == "voice" else 2.0, hint)
 
     def _answer(self, text, how=None):
         self.last_handled = self.clock()
@@ -1734,7 +1774,7 @@ def run_session(tars, voice, after, stop_when_off=False):
                 voice.quiet_check()          # the conversation went quiet: diary it
                 voice.ask_urgent()           # something he badly wants to know: ask it
                 voice.check_self()           # something broke, or the battery's low: say so
-                if voice.explorer.active():
+                if voice.explorer.active() or voice.practice.active():
                     voice.last_handled = voice.clock()     # busy walking: no idle moments
                 else:
                     voice.idle.tick(last_voice_turn_s_ago=voice.clock() - voice.last_handled)

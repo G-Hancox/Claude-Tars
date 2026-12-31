@@ -20,6 +20,8 @@ import statistics
 import threading
 import time
 
+from .motion import Watch
+
 FORWARD_MOVES = {"step_forward", "step_forward_lift", "step_forward_old", "walk_forward"}
 CALIBRATION = os.path.expanduser("~/.claude_tars_sensors.json")
 USE_FILE = os.path.expanduser("~/.claude_tars_sensor_use.json")   # which sensors to trust
@@ -59,22 +61,30 @@ def describe_missing(ahead, floor, xshut_gpio, found):
 
 
 class MPU6050:
-    """Just the accelerometer, which is all tilt needs."""
+    """Which way gravity pulls (all that tilt needs), and the gyro: how fast he's rotating (tars.motion)."""
     ADDR, PWR_MGMT_1, ACCEL_XOUT_H = 0x68, 0x6B, 0x3B
+    CONFIG, GYRO_CONFIG = 0x1A, 0x1B
 
     def __init__(self, bus=1, address=ADDR):
         from smbus2 import SMBus  # only needed on the Pi
         self._bus = SMBus(bus)
         self._addr = address
         self._bus.write_byte_data(self._addr, self.PWR_MGMT_1, 0)   # wake up
+        self._bus.write_byte_data(self._addr, self.CONFIG, 3)       # smooth out servo buzz (above ~44 Hz)
+        self._bus.write_byte_data(self._addr, self.GYRO_CONFIG, 0x10)   # up to 1000 degrees a second
+
+    def _read(self, count):
+        raw = self._bus.read_i2c_block_data(self._addr, self.ACCEL_XOUT_H, count * 2)
+        vals = [(raw[i] << 8) | raw[i + 1] for i in range(0, count * 2, 2)]
+        return [v - 65536 if v > 32767 else v for v in vals]
 
     def gravity(self):
-        raw = self._bus.read_i2c_block_data(self._addr, self.ACCEL_XOUT_H, 6)
-        vals = []
-        for i in (0, 2, 4):
-            v = (raw[i] << 8) | raw[i + 1]
-            vals.append((v - 65536 if v > 32767 else v) / 16384.0)   # in g, at the ±2 g default
-        return tuple(vals)
+        return tuple(v / 16384.0 for v in self._read(3))            # in g, at the ±2 g default
+
+    def motion(self):
+        """(gravity in g, turning in degrees a second), read together. Between them is the temperature."""
+        v = self._read(7)
+        return tuple(x / 16384.0 for x in v[:3]), tuple(x / 32.8 for x in v[4:])
 
 
 class RangeSensors:
@@ -175,6 +185,7 @@ class Sensors:
         self._leans, self._lean_at = 0, None     # tilt readings so far, and when the last one was
         if legs is not None:
             legs.lean = self.lean       # so he can keep his balance in a turn
+            legs.watch = self.watch     # and feel how it went
         self.stopped_for = None         # the last reason a move was stopped
         self.error = None
         self._running = False
@@ -338,6 +349,11 @@ class Sensors:
                 or self._lean_at is None or self.clock() - self._lean_at > 0.5:
             return None
         return self._leans, self.tilt_deg
+
+    def watch(self):
+        """Start feeling a turn with the gyro (tars.motion), or None without a calibrated one."""
+        read = getattr(self.tilt, "motion", None)
+        return Watch(read, self.up_ref) if read and self.use["tilt"] and self.up_saved else None
 
     def edge(self):
         if not self.ranges or not self.use["floor"] or self.floor_ref is None:

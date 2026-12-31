@@ -309,8 +309,9 @@ class Tars:
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise TarsError(f"Can't reach TARS at {self.url} ({getattr(e, 'reason', e)}).") from None
 
-    def start_move(self, name, times=1):
-        return self._request("POST", "/move", {"name": name, "times": times})
+    def start_move(self, name, times=1, trial=None):
+        """trial: other numbers for a turn, just this once (tars_practice). Nothing is saved."""
+        return self._request("POST", "/move", {"name": name, "times": times, **({"try": trial} if trial else {})})
 
     def move(self, name, times=1, timeout=90.0, poll=0.2):
         """Do a move and wait for it to finish. Returns (seconds taken, final status)."""
