@@ -6,6 +6,9 @@ os.environ["TARS_RERANK"] = "0"             # no reranker download in tests
 
 import tempfile  # noqa: E402
 
+os.environ["TARS_OLLAMA_START"] = "0"       # tests never start the real Ollama
+os.environ["TARS_OLLAMA_FILE"] = os.path.join(tempfile.mkdtemp(), "ollama.json")
+
 # Training examples from tests go in a throwaway folder, never the real one.
 os.environ["TARS_TRAINING_DIR"] = tempfile.mkdtemp()
 os.environ["TARS_HEARING_FILE"] = os.path.join(tempfile.mkdtemp(), "hearing.json")

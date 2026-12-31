@@ -238,6 +238,8 @@ class Explorer:
             self.thread.join(5)
             if self.thread.is_alive():
                 return "Give me a second to finish stopping, then ask me again."
+        if not getattr(self.mind, "awake", lambda: True)():
+            return "My mind on the PC got closed. I'm starting it back up. Give me a minute or two, then ask me again."
         if not self.mind.ready():
             return "My own mind on the PC isn't running, so I can't explore right now."
         try:

@@ -65,6 +65,7 @@ def pc_checks():
     # his own mind (Ollama on this PC)
     try:
         import tars_local
+        tars_local.MIND.awake()               # closed? then this starts it again
         state, detail = tars_local.MIND.status()
         out.append(_c("own mind (local model)", {"ok": OK, "off": OFF}.get(state, PROBLEM), detail))
     except Exception as e:  # noqa: BLE001

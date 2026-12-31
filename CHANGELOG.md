@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.94.1 (2026-12-31)
+
+- If Ollama (the program his own mind runs in) gets closed, he starts it again and loads his mind, within a few
+  minutes or as soon as he needs it. Not in gaming mode, and at most twice an hour, so you can still close it.
+- "Go explore" while it's closed: he says he's starting his mind back up, instead of setting off and stopping.
+
 ## 0.94.0 (2026-12-28)
 
 - Exploring: he guesses what he'll find before he gets there, looks without being reminded of the guess, then

@@ -9,10 +9,12 @@ Settings (%USERPROFILE%\\.claude_tars\\settings.json):
   "local_brain": true                     false: Claude answers everything, like before
   "local_model": "gemma4:12b-it-qat"      any model pulled with `ollama pull`
 
-Needs Ollama running on this PC (it starts itself with Windows once installed).
+Needs Ollama running on this PC (it starts itself with Windows once installed, and tars_ollama
+starts it again if it gets closed).
 """
 import json
 import os
+import tars_ollama
 import tars_robot  # noqa: E402
 import re
 import time
@@ -234,6 +236,19 @@ class Local:
     def ready(self):
         return settings()["on"] and self.clock() >= self.down_until
 
+    def awake(self):
+        """Is Ollama there at all? If it's been closed, start it again (his mind's ready in a minute or
+        so). True when it's there, or when it isn't his to start (switched off, gaming)."""
+        if self.custom_post or not settings()["on"] or tars_ollama.listening(self.url):
+            return True
+        tars_ollama.revive(self.url, then=self._back)
+        return False
+
+    def _back(self):
+        if self.load():
+            self.down_until = 0.0
+            self._ok(settings()["model"], 0.0)
+
     def load(self, timeout=LOAD_TIMEOUT_S):
         """Put the model on the graphics card, with nothing to answer yet. Does nothing when it's
         switched off or G is gaming."""
@@ -346,6 +361,8 @@ class Local:
                 except (urllib.error.URLError, OSError) as e:
                     self.down_until = self.clock() + RETRY_AFTER_S
                     self._failed(model, str(e))
+                    if isinstance(getattr(e, "reason", e), ConnectionRefusedError) and not self.custom_post:
+                        tars_ollama.revive(self.url, then=self._back)
                     return f"Ollama: {e}"
                 except ValueError as e:
                     out = {"error": f"unreadable reply ({e})"}
