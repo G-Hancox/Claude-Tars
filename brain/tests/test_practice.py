@@ -126,6 +126,14 @@ class PracticeTests(unittest.TestCase):
         self.go(body)
         self.assertGreaterEqual(size({"poses": body.saved["turn_left"]["poses"]}), 13)
 
+    def test_distance_is_judged_against_lately(self):
+        turn = lambda lean, far: {"fell": False, "peak": lean, "part": 2, "turned": far}  # noqa: E731
+        r = random.Random(2)
+        best = [turn(9 + r.random(), 79 - 2 * i) for i in range(12)]          # shrinking as he goes
+        self.assertTrue(tp.verdict(best, [turn(3 + r.random(), 58)] * 6, 1.6)[0])
+        self.assertFalse(tp.verdict(best, [turn(3 + r.random(), 40)] * 6, 1.6)[0])
+        self.assertFalse(tp.verdict(best, [turn(3 + r.random(), 58)] * 6, 1.6, share=0.8)[0])   # no shrinking bit by bit
+
     def test_first_your_numbers_left_then_right(self):
         body = Body(bad=0.0)
         self.go(body, minutes=2)

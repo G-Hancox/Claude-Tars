@@ -19,7 +19,7 @@ import zipfile
 DATA = tars_robot.DATA          # each robot backs up his own folder (TARS's also holds the shared files)
 PREFIX = f"{tars_robot.KEY}-memory-"   # tars-memory-..., case-memory-...
 KEEP = 14
-FILES = ("memory.md", "diary.md", "lessons.md", "wonders.json", "choices.txt", "explored.txt", "mood.json", "project.json", "projects.txt", "turns.json", "habits.json", "looks.json", "fillers.json",
+FILES = ("memory.md", "diary.md", "lessons.md", "wonders.json", "choices.txt", "explored.txt", "mood.json", "project.json", "projects.txt", "turns.json", "walks.json", "habits.json", "looks.json", "fillers.json",
          "voices.json", "hearing.json", "idle.json", "idle-log.txt", "settings.json",
          "wake-learn.json", "dream.json", "gaming.json")
 FOLDERS = ("diary-archive", "transcripts", "training", "backups")

@@ -61,16 +61,23 @@ def with_poses(steps, poses, hold=False):
     return out
 
 
+STEP = "step_forward_lift"          # what "step_forward" really is (moves.ALIASES)
+BEFORE_S, AFTER_S = 0.3, 1.0        # practicing a step: stand still first, and feel the rocking after it lands
 TRY_POSE, TRY_SPEED = 15.0, 0.6     # a turn he's trying out stays this close to the numbers that are saved
 
 
 def check_try(name, trial, steps):
-    """Numbers to use for just this one turn (practice, tars_practice on the PC): {"speeds": [...],
-    "poses": [[4]...]}, one per part. Nothing is saved, and they can't be far from the saved ones."""
+    """Numbers to use for just this one move (practice, tars_practice on the PC): {"speeds": [...],
+    "poses": [[4]...]}, one per part. A step only takes speeds: its positions stay as they are. Nothing is
+    saved, and they can't be far from the saved ones."""
     moving = [st for st in steps if st[0] != "pause"]
-    if name not in ("turn_left", "turn_right") or not isinstance(trial, dict):
-        raise ValueError("only turn_left and turn_right can be tried out")
+    if name not in ("turn_left", "turn_right", STEP) or not isinstance(trial, dict):
+        raise ValueError("only turn_left, turn_right and step_forward can be tried out")
     speeds, poses = trial.get("speeds"), trial.get("poses")
+    if name == STEP:
+        if poses is not None:
+            raise ValueError("a step's positions can't be tried out, only its speeds")
+        poses = [list(st[:4]) for st in moving]
     if not (isinstance(speeds, list) and isinstance(poses, list) and len(speeds) == len(poses) == len(moving)):
         raise ValueError(f"trying out {name} needs {len(moving)} speeds and {len(moving)} positions")
     for sp, pose, st in zip(speeds, poses, moving):
@@ -80,6 +87,8 @@ def check_try(name, trial, steps):
         if not 0.05 <= sp <= 2 or abs(sp - st[4]) > TRY_SPEED + 1e-6 or not all(
                 1 <= x <= 100 and abs(x - was) <= TRY_POSE + 1e-6 for x, was in zip(pose, st[:4])):
             raise ValueError(f"that's too far from the numbers saved for {name}")
+    if name == STEP:
+        return with_speeds(steps, speeds)
     return with_poses(with_speeds(steps, speeds), poses)
 
 
@@ -150,6 +159,7 @@ class Legs:
         self.lean = None                  # set by Sensors: () -> (reading number, degrees), or None
         self.watch = None                 # set by Sensors: () -> a tars.motion.Watch, or None
         self.balance = None               # how his last turn went: {"move", "lean": [per part], "did"}
+        self.felt = None                  # how a step he was practicing went (tars.motion), with how long it "took"
         self.stop_requests = 0            # times someone pressed or said Stop (not the sensors)
 
     # ---- public -------------------------------------------------------------
@@ -187,7 +197,7 @@ class Legs:
             self._hard = False
             self._error = None
             self._move = name
-            self._thread = threading.Thread(target=self._run, args=(name, times, steps), daemon=True)
+            self._thread = threading.Thread(target=self._run, args=(name, times, steps, trial is not None and times == 1 and name == STEP), daemon=True)
             self._thread.start()
         return asked
 
@@ -297,6 +307,7 @@ class Legs:
             "completed": self._completed,
             "stop_requests": self.stop_requests,   # so exploring on the PC ends on any Stop button
             "balance": self.balance,
+            "felt": self.felt,
             "positions": {j: round(v) for j, v in self._pos.items()},
         }
 
@@ -315,7 +326,7 @@ class Legs:
 
     # ---- worker -------------------------------------------------------------
 
-    def _run(self, name, times, steps=None):
+    def _run(self, name, times, steps=None, feel=False):
         steps, watch = steps or self.steps_of(name), None
         look_at = MOVES[name].get("look_at")
         try:
@@ -330,6 +341,12 @@ class Legs:
                 if turning:
                     self.balance = {"move": name, "lean": [], "did": "steady"}
                     watch = self.watch() if self.watch else None
+                if feel:
+                    self.felt, watch = None, self.watch() if self.watch else None
+                    self._pause(BEFORE_S)
+                    if watch:
+                        watch.part_done()
+                    began = time.monotonic()
                 for step in steps:
                     if self._abort.is_set():
                         break
@@ -338,6 +355,8 @@ class Legs:
                         continue
                     k += 1
                     self._keyframe(step[:4], step[4])
+                    if feel and watch:
+                        watch.part_done()
                     if turning:
                         still, lean = self._steady()
                         if watch:
@@ -357,6 +376,16 @@ class Legs:
                             self._pause(HOLD_S / max(0.05, step[4]))
                         finally:
                             self._looking = False
+                if feel:
+                    took = round(time.monotonic() - began, 2)
+                    self._pause(AFTER_S)
+                    if watch:
+                        watch.part_done()
+                        felt, watch = watch.finish(), None
+                        if felt:
+                            self.felt = {"move": name, "took": took, "after": felt["peaks"][-1], **felt}
+                            print(f"{name}: took {took} s; rocked {self.felt['after']} after landing, most {felt['peak']} "
+                                  f"in part {felt['part']} {felt['peaks']}", flush=True)
                 if name.startswith("turn_"):         # stopped partway counts too: he's still rocking
                     self._turned_at = time.monotonic()
                     felt, watch = (watch.finish() if watch else None), None

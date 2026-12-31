@@ -102,6 +102,43 @@ class TryTests(unittest.TestCase):
                 legs.start(name, 1, trial=trial)
             self.assertFalse(legs.busy())
 
+    def test_a_step_tried_at_other_speeds(self):
+        made = []
+
+        class Watch:
+            def __init__(self):
+                self.parts = 0
+                made.append(self)
+
+            def part_done(self):
+                self.parts += 1
+
+            def finish(self):
+                return {"turned": 0.0, "peak": 9.0, "part": 3, "peaks": [0, 9.0, 3.0], "tip_speed": 30, "tipping_from": None}
+        legs, _, cfg = make_legs()
+        legs.watch = Watch
+        frames, real = [], legs._keyframe
+        legs._keyframe = lambda p, s, abortable=True: (frames.append((tuple(p), s)), real(p, s, abortable))[1]
+
+        def step(trial, times=1):
+            frames.clear()
+            legs.start("step_forward", times, trial=trial)
+            self.assertTrue(wait_for(lambda: not legs.busy()))
+            return list(frames)
+        usual = step(None)
+        self.assertEqual((made, legs.felt), ([], None))              # his ordinary step is just as it was
+        speeds = [min(2, s + 0.1) for _, s in usual]
+        got = step({"speeds": speeds})
+        self.assertEqual([p for p, _ in got], [p for p, _ in usual])
+        self.assertEqual([s for _, s in got], speeds)
+        self.assertEqual((legs.status()["felt"]["after"], made[0].parts), (3.0, len(usual) + 2))
+        self.assertEqual(len(step({"speeds": speeds}, 3)), 3 * len(usual))   # "walk fast": no stopping to feel
+        self.assertEqual(len(made), 1)
+        self.assertEqual(step(None), usual)
+        for bad in ({"speeds": [s + 0.7 for s in speeds]}, {"speeds": speeds[:-1]}, {"speeds": speeds, "poses": [[50] * 4] * 9}):
+            with self.assertRaises(ValueError):
+                legs.start("step_forward", 1, trial=bad)
+
     def test_a_turn_says_how_it_felt_and_a_broken_sensor_doesnt_stop_it(self):
         class Watch:
             parts = 0

@@ -33,7 +33,8 @@ class Doing:
 class CommandTests(unittest.TestCase):
     def voice(self, practicing=False, exploring=False):
         v = tars_voice.Voice.__new__(tars_voice.Voice)
-        v.practice, v.explorer, v.thread_hint, v.shutdown_asked = Doing(practicing), Doing(exploring), None, None
+        v.practice, v.explorer, v.walking = Doing(practicing), Doing(exploring), Doing()
+        v.thread_hint = v.shutdown_asked = None
         v.clock, v.idle, v.tars = (lambda: 0.0), None, None
         v.current_persona = lambda: {"humor": 75}
         return v
@@ -53,6 +54,17 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(v.explorer.calls, [])
         v.from_robot = None
         self.assertIn("practicing", v.run_tool("explore", {})[0])
+
+    def test_walking(self):
+        v = self.voice()
+        self.assertEqual(v.local_command("practice walking faster")[0], "Going.")
+        self.assertEqual((v.walking.ways, v.practice.calls), (("fast",), []))
+        v.walking.on = True
+        for t in ("practice your turns", "walk fast", "practice walking"):
+            self.assertIn("One thing at a time", v.local_command(t)[0])
+        self.assertIn("practicing", v.local_command("go explore")[0])
+        self.assertEqual(v.local_command("stop")[0], "Stopping.")
+        self.assertFalse(v.walking.on)
 
     def test_the_other_robot_cant_send_him(self):
         v = self.voice()

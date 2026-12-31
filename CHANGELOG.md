@@ -21,6 +21,14 @@ window and his self-check.
 
 
 
+## 0.96.0 (2026-12-31)
+
+- "Practice walking" (or "practice walking faster" / "slower"): he works out a fast walk and a slow walk, a notch
+  at a time, keeping a notch only if he never falls, rocks about as little as on your step, and gets about as
+  far. "Walk fast 3 steps" and "walk slowly" use them. Your own step is never changed.
+- He walks up to a wall and turns round with left turns, so his backward step isn't needed.
+- Practicing turns: how far a change turns him is judged against his recent turns, not the first five.
+
 ## 0.95.0 (2026-12-31)
 
 - "Practice your turns" (or "for 5 minutes"): he turns on your numbers first, then tries one small change at a

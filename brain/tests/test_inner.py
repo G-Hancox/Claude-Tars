@@ -107,7 +107,7 @@ class AskingTests(Base):
         v.clock = lambda: v.t
         v.current_persona = lambda: {"humor": 75}
         v.started = []
-        v.practice = types.SimpleNamespace(active=lambda: False)
+        v.practice = v.walking = types.SimpleNamespace(active=lambda: False)
         v.explorer = types.SimpleNamespace(active=lambda: bool(v.started), just_explored=lambda: False, stop=lambda: None,
                                            start=lambda m, h: (v.started.append(m), "Going.")[1])
         return v

@@ -576,7 +576,7 @@ class ChatApp:
                 t.wake()
             elif name == "stop":
                 t.stop()
-                for his in ("explorer", "practice"):    # roaming ends too, not just this step
+                for his in ("explorer", "practice", "walking"):    # roaming ends too, not just this step
                     if getattr(self.voice, his, None):
                         getattr(self.voice, his).stop()
             elif name == "mode":

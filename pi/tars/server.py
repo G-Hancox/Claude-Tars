@@ -464,6 +464,7 @@ def make_server(legs, host, port, token=None, camera=None, speaker=None, mic=Non
                     "step_reach": getattr(cfg, "step_reach", 1.0),
                     "step_height": getattr(cfg, "step_height", 1.0),
                     "can_try": bool(sensors and getattr(sensors.tilt, "motion", None)),   # turns he can practice
+                    "can_try_steps": bool(sensors and getattr(sensors.tilt, "motion", None)),
                     "swap_turns": bool(getattr(cfg, "swap_turns", False)),
                     "timing": _timing(), "can_save": bool(getattr(cfg, "path", None)), **extra}
 

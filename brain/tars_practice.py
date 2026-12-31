@@ -35,6 +35,7 @@ DEFAULT_MINUTES, MAX_MINUTES = 10, 20
 BASE_TURNS = 5          # turns on his best numbers before anything is tried
 TRY_TURNS, SURE_TURNS = 5, 6
 KEEP_TURNS = 24         # how many of the newest turns on his best numbers count
+RECENT = 8              # how far he's turning lately: this many of his newest turns
 MAX_FALLS = 6           # that's enough falling for one go
 FELL = 60.0             # what a fall counts as, in degrees
 FEWEST_DEG = 1.0        # better by less than this isn't worth having
@@ -234,12 +235,14 @@ def surer(best, new):
     return (wins - n * m / 2) / math.sqrt(n * m * (n + m + 1) / 12)
 
 
-def verdict(best, new, far, sure):
-    """(better?, why). best and new: lists of turns; far: how far G's own numbers turn him; sure: see surer."""
+def verdict(best, new, sure, share=1.0):
+    """(better?, why). best and new: lists of turns; sure: see surer; share: how far his best turns him, of what
+    G's own numbers did. Distance is judged against his other turns from the same stretch: on Dec 31 his right
+    turns shrank from 79 to 60 degrees as he went, on numbers that hadn't changed."""
     if falls(new) / len(new) > falls(best) / len(best):
         return False, "fell more"
-    got = turned(new)
-    if got is None or far and (abs(got) < TURNS_AS_FAR * abs(far) or got * far < 0):
+    got, far = turned(new), turned(best[-RECENT:])
+    if got is None or far and (abs(got) * share < TURNS_AS_FAR * abs(far) or got * far < 0):
         return False, "didn't turn me as far"
     gain = typical(best) - typical(new)
     if gain < 0:
@@ -324,14 +327,10 @@ class Practice:
             return "Stand me up first, then I'll practice."
         if ((s.get("parts") or {}).get("tilt") or {}).get("state") != "ok":
             return "My tilt sensor isn't working, so I couldn't tell a good turn from a bad one."
-        if not cal.get("can_try"):
-            return "My body needs its update before I can practice."
-        self.cal, self.notes = cal, load()
-        self.sides = {m: self._side(m) for m in SIDES}
-        try:
-            save(self.notes)                # G's numbers are safe before anything moves
-        except OSError as e:
-            return f"I can't save a copy of your numbers, so I'm not touching them. {e}"
+        self.cal = cal
+        problem = self._set_up(s)
+        if problem:
+            return problem
         self.reason, self.falls, self.turns, self.humor = None, 0, 0, humor
         self.pauses, self.stops_seen = 0, (st.get("legs") or {}).get("stop_requests")
         self.kept = []
@@ -341,8 +340,22 @@ class Practice:
         self.until = self.resume_at + minutes * 60
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
-        return (f"Practicing my turns for {minutes} minute{'' if minutes == 1 else 's'}, starting with your numbers. "
-                "Stay close, I'll probably fall some. Say stop any time.")
+        return self.OPENING.format(f"{minutes} minute{'' if minutes == 1 else 's'}")
+
+    OPENING = ("Practicing my turns for {}, starting with your numbers. "
+               "Stay close, I'll probably fall some. Say stop any time.")
+
+    def _set_up(self, sensors):
+        """Get ready to start. Returns why he can't, or None."""
+        if not self.cal.get("can_try"):
+            return "My body needs its update before I can practice."
+        self.notes = load()
+        self.sides = {m: self._side(m) for m in SIDES}
+        try:
+            save(self.notes)                # G's numbers are safe before anything moves
+        except OSError as e:
+            return f"I can't save a copy of your numbers, so I'm not touching them. {e}"
+        return None
 
     def _side(self, move):
         """Where he is with one turn. If G has changed the numbers since, G's new ones are the start."""
@@ -397,14 +410,15 @@ class Practice:
                 if self.clock() >= self.until:
                     self.reason = self.reason or "time"
                     break
-                if all(s["out"] for s in self.sides.values()):
+                jobs = self._jobs()
+                if not jobs:
                     self.reason = "nothing left to try"
                     break
-                for move, side in self.sides.items():
+                for job in jobs:
                     if not self._wait() or self.clock() >= self.until:
                         break
                     try:
-                        self._one(move, side)
+                        job()
                         misses = 0
                     except TarsError as e:
                         print(f"(practice: {e})", flush=True)
@@ -417,16 +431,25 @@ class Practice:
             self.reason = self.reason or "error"
             self._halt()
         self.stopping.set()
+        try:
+            self._put_away()
+        except Exception as e:  # noqa: BLE001
+            print(f"(practice: couldn't save where he got to: {e!r})", flush=True)
+        self.still.set()
+        self._finish()
+
+    def _jobs(self):
+        """What to do next, in order: one turn each way. Empty once there's nothing left to try."""
+        if all(s["out"] for s in self.sides.values()):
+            return []
+        return [lambda m=m, s=s: self._one(m, s) for m, s in self.sides.items()]
+
+    def _put_away(self):
         for move, side in self.sides.items():
             if side["far"] is not None and not side["out"]:
                 self.notes[move]["partway"] = {"t": time.time(), "best": side["best"]["turns"],
                                                **{k: side[k] for k in ("new", "far", "count", "first")}}
-        try:
-            save(self.notes)
-        except OSError as e:
-            print(f"(practice: couldn't save where he got to: {e})", flush=True)
-        self.still.set()
-        self._finish()
+        save(self.notes)
 
     def _wait(self):
         """Hold while G's talking. False once it's over."""
@@ -456,13 +479,13 @@ class Practice:
             self._judge(move, side)
 
     def _judge(self, move, side):
-        best, new = side["best"], side["new"]
+        best, new, d = side["best"], side["new"], self.notes[move]
         n = len(new["turns"])
         hopeless = falls(new["turns"]) >= 2 and falls(new["turns"]) / n > falls(best["turns"]) / len(best["turns"])
         if n < (SURE_TURNS if new["again"] else TRY_TURNS) and not hopeless:
             return
         better, why = (False, "fell more") if hopeless else verdict(
-            best["turns"], new["turns"], side["far"], IS_BETTER if new["again"] else LOOKS_BETTER)
+            best["turns"], new["turns"], IS_BETTER if new["again"] else LOOKS_BETTER, d.get("share", 1.0))
         if better and not new["again"]:
             new["again"], new["turns"] = new["turns"], []       # it looks better: make sure it wasn't luck
             return
@@ -473,10 +496,12 @@ class Practice:
         note = {"t": dt.datetime.now().isoformat(timespec="minutes"), "what": new["what"], "why": new["why"],
                 "turns": n, "falls": falls(new["turns"]), "lean": round(typical(new["turns"]), 1), "result": why, "kept": better,
                 "numbers": new["numbers"]}
-        d = self.notes[move]
         side["new"] = None
         if better:
             store_on_him(self.tars, move, new["numbers"])
+            was = turned(best["turns"][-RECENT:])
+            if was:
+                d["share"] = round(min(1.0, d.get("share", 1.0) * abs(turned(new["turns"]) / was)), 3)
             off = {**best["off"], new["knob"]: round(best["off"].get(new["knob"], 0) + new["by"], 3)}
             if new["knob"] == "both legs":  # it counts toward how far each leg may go from G's number
                 off.pop("both legs")
@@ -502,7 +527,6 @@ class Practice:
             side["out"] = True
             return None
         worst = self._worst(best["turns"])
-        pick, why, say = None, "", ""
         l, r = reach(self.cal, move, best["numbers"])
         other = SIDES[1 - SIDES.index(move)]
         ol, orr = reach(self.cal, other, self.sides[other]["best"]["numbers"])
@@ -512,17 +536,8 @@ class Practice:
                  f"and there: {self._tell(self.sides[other]['best']['turns']) if self.sides[other]['best']['turns'] else 'not tried yet'}."]
         facts += [f"Already tried: {t['what']}: {t['result']}{', kept' if t['kept'] else ''}." for t in d["tries"][-10:]]
         facts += ["You can try:"] + [f"{i}. {o[2]}" for i, o in enumerate(left, 1)]
-        try:
-            if self.mind and self.mind.ready():
-                reply, problem = self.mind.ask("\n".join(facts), PICK.format(name=self.name, side=move[5:], humor=self.humor))[:2]
-                m = None if problem else re.search(r"\{.*\}", str(reply), re.S)
-                got = json.loads(m.group(0)) if m else {}
-                n = int(got.get("pick") or 0)
-                if 1 <= n <= len(left):
-                    pick = left[n - 1]
-                    why, say = (" ".join(str(got.get(k) or "").split())[:200] for k in ("why", "say"))
-        except Exception as e:  # noqa: BLE001 - he can still practice without his mind on it
-            print(f"(practice: couldn't think it over: {e!r})", flush=True)
+        n, why, say = self._ask(facts, PICK.format(name=self.name, side=move[5:], humor=self.humor), len(left))
+        pick = left[n - 1] if n else None
         if pick is None:                    # no word from his mind: the first one about his worst part
             pick = next((o for o in left if o[0] not in KNOBS or KNOBS[o[0]][6] == worst), left[0])
             why = f"I tip most with my {PARTS[worst]}"
@@ -533,6 +548,20 @@ class Practice:
         print(f"(practice: {move}, trying: {what}. Why: {why})", flush=True)
         self._say(say or f"Turning {move[5:]}, I'll try this: {what}.")
         return side["new"]
+
+    def _ask(self, facts, system, most):
+        """His pick from a numbered list: (number, why, what to say), or (0, "", "") without a sensible one."""
+        try:
+            if self.mind and self.mind.ready():
+                reply, problem = self.mind.ask("\n".join(facts), system)[:2]
+                m = None if problem else re.search(r"\{.*\}", str(reply), re.S)
+                got = json.loads(m.group(0)) if m else {}
+                n = int(got.get("pick") or 0)
+                if 1 <= n <= most:
+                    return (n, *(" ".join(str(got.get(k) or "").split())[:200] for k in ("why", "say")))
+        except Exception as e:  # noqa: BLE001 - he can still practice without his mind on it
+            print(f"(practice: couldn't think it over: {e!r})", flush=True)
+        return 0, "", ""
 
     @staticmethod
     def _worst(turns):
@@ -548,46 +577,15 @@ class Practice:
                 + (f", turned {abs(got):.0f}" if got is not None else ""))
 
     def _turn(self, move, numbers):
-        """Do it once and say how it went, or None if it can't be counted."""
+        """Turn once and say how it went, or None if it can't be counted."""
         asked = move
         if self.cal.get("swap_turns"):      # on this build "turn left" is done with the right turn's numbers
             asked = SIDES[1 - SIDES.index(move)]
-        with self.gate:
-            if self.stopping.is_set() or self.pauses:
-                return None
-            self.moving = True
-            try:
-                self.tars.start_move(asked, 1, trial=numbers)
-            except TarsError as e:
-                self.moving = False
-                if "tipped over" in str(e).lower():
-                    self._fell()
-                    return None
-                raise
-        try:
-            t0, st = self.clock(), self.tars.status()
-            while (st.get("legs") or {}).get("moving"):
-                if self.clock() - t0 > STEP_TIMEOUT_S:
-                    self.stop("legs")
-                    return None
-                self.sleep(0.15)
-                st = self.tars.status()
-        finally:
-            self.moving = False
-        legs = st.get("legs") or {}
-        fell = bool((st.get("sensors") or {}).get("fallen"))
-        b = legs.get("balance") or {}
-        if not fell and (b.get("peak") or 0) > 30 and not self.stopping.is_set():
-            self.sleep(1.0)                 # the Pi takes half a second to be sure he's down
-            fell = bool((self.tars.status().get("sensors") or {}).get("fallen"))
-        if legs.get("error"):
-            self.stop("legs")
-            return None
-        if st.get("asleep") or legs.get("stop_requests") != self.stops_seen:
-            self.stop("stopped")            # a Stop button somewhere
+        st, fell = self._move(asked, numbers, lambda legs: (legs.get("balance") or {}).get("peak"))
+        if st is None:
             return None
         self.turns += 1
-        turn = None
+        b, turn = (st.get("legs") or {}).get("balance") or {}, None
         if b.get("move") == move and b.get("peak") is not None and b.get("did") != "called it off":
             turn = {"fell": fell, "peak": b["peak"], "part": b.get("part") or 0, "turned": b.get("turned") or 0.0}
         elif fell:
@@ -595,11 +593,51 @@ class Practice:
         elif b.get("did") == "called it off":   # leaning before the swing: a bad start is this turn's doing too
             turn = {"fell": False, "peak": max([x for x in b.get("lean") or [] if x is not None] or [20.0]), "part": 1,
                     "turned": 0.0}
+        self._rest(fell)
+        return turn
+
+    def _rest(self, fell):
         if fell:
             self._fell()
         elif not self.stopping.is_set():
             self.sleep(REST_S)
-        return turn
+
+    def _move(self, asked, trial, peak):
+        """One move, waited for: (his status after it, whether he fell), or (None, False) if it's not to be counted."""
+        with self.gate:
+            if self.stopping.is_set() or self.pauses:
+                return None, False
+            self.moving = True
+            try:
+                self.tars.start_move(asked, 1, trial=trial)
+            except TarsError as e:
+                self.moving = False
+                if "tipped over" in str(e).lower():
+                    self._fell()
+                    return None, False
+                raise
+        try:
+            t0, st = self.clock(), self.tars.status()
+            while (st.get("legs") or {}).get("moving"):
+                if self.clock() - t0 > STEP_TIMEOUT_S:
+                    self.stop("legs")
+                    return None, False
+                self.sleep(0.15)
+                st = self.tars.status()
+        finally:
+            self.moving = False
+        legs = st.get("legs") or {}
+        fell = bool((st.get("sensors") or {}).get("fallen"))
+        if not fell and (peak(legs) or 0) > 30 and not self.stopping.is_set():
+            self.sleep(1.0)                 # the Pi takes half a second to be sure he's down
+            fell = bool((self.tars.status().get("sensors") or {}).get("fallen"))
+        if legs.get("error"):
+            self.stop("legs")
+            return None, False
+        if st.get("asleep") or legs.get("stop_requests") != self.stops_seen:
+            self.stop("stopped")            # a Stop button somewhere
+            return None, False
+        return st, fell
 
     def _fell(self):
         """Down. Wait to be stood up; lying there doesn't use up the time."""
@@ -630,6 +668,20 @@ class Practice:
                   "lost": "I lost touch with my body, so I stopped.", "legs": "Something's wrong with my legs, so I stopped.",
                   "error": "Something went wrong, so I stopped.", "nothing left to try": "I've tried everything I'm allowed to.",
                   }.get(self.reason, "Done practicing.")]
+        lines += self._sum_up()
+        line = " ".join(lines)
+        print(f"(practice over: {self.reason}; {self.turns} {self.MOVES}, {self.falls} falls, {len(self.kept)} kept)", flush=True)
+        if self.done:
+            try:
+                self.done(self.reason, line)
+            except Exception as e:  # noqa: BLE001
+                print(f"(couldn't note the practice: {e!r})", flush=True)
+        self._say(line)
+
+    MOVES = "turns"
+
+    def _sum_up(self):
+        lines = []
         for move, side in self.sides.items():
             what = [w for m, w, _ in self.kept if m == move]
             if what:
@@ -641,14 +693,7 @@ class Practice:
             lines.append("Say put my turns back if you want yours.")
         elif not any(s["first"] for s in self.sides.values()):
             lines.append("I didn't get enough turns in to learn anything.")
-        line = " ".join(lines)
-        print(f"(practice over: {self.reason}; {self.turns} turns, {self.falls} falls, {len(self.kept)} kept)", flush=True)
-        if self.done:
-            try:
-                self.done(self.reason, line)
-            except Exception as e:  # noqa: BLE001
-                print(f"(couldn't note the practice: {e!r})", flush=True)
-        self._say(line)
+        return lines
 
     def _say(self, line):
         if line:
