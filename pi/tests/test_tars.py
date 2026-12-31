@@ -1080,14 +1080,13 @@ class BalanceTests(unittest.TestCase):
         self.assertEqual((steady.status()["completed"], steady.balance["did"]), (1, "steady"))
         self.assertEqual(plain.balance["lean"], [None] * 6)
 
-    def test_he_swings_slower_while_hes_up_high_and_nothing_else_changes(self):
+    def test_every_part_of_a_turn_goes_at_the_speed_g_set_even_when_he_wobbles(self):
         from tars.moves import MOVES
         for name in ("turn_left", "turn_right"):
-            _, frames = self.turn([0.5], name=name)
             asked = [st[4] for st in MOVES[name]["steps"]]
-            self.assertEqual([round(f[1] / a, 2) for f, a in zip(frames, asked)], [1, 1, 0.5, 1, 1, 1])
-        _, frames = self.turn([0.5], name="step_forward")
-        self.assertGreater(min(f[1] for f in frames), 0.5)     # his steps are as G set them
+            for lean in ([0.5], [1.0, 6.0] * 500, lambda k: 20.0 if k > 2 else 0.5):
+                _, frames = self.turn(lean, name=name)
+                self.assertEqual([f[1] for f in frames], asked)
 
     def test_leaning_before_the_legs_swing_calls_it_off(self):
         legs, frames = self.turn(lambda k: 16.0 if k == 2 else 0.5, times=3)
@@ -1095,19 +1094,17 @@ class BalanceTests(unittest.TestCase):
         self.assertEqual(frames[-1][0], (50, 50, 50, 50))
         self.assertEqual((legs.status()["completed"], legs.balance["did"]), (0, "called it off"))
 
-    def test_leaning_once_theyve_swung_he_goes_down_gently_instead(self):
+    def test_leaning_once_theyve_swung_he_finishes_the_turn(self):
         _, plain = self.turn(None)
         legs, frames = self.turn(lambda k: 16.0 if k == 3 else 0.5)
-        self.assertEqual([f[0] for f in frames], [f[0] for f in plain])     # never swung back in the air
-        self.assertEqual(frames[3][1], plain[3][1] / 2)
-        self.assertEqual(frames[4][1], plain[4][1])                         # steady again: normal speed
-        self.assertEqual((legs.status()["completed"], legs.balance["did"]), (1, "slowed down"))
+        self.assertEqual(frames, plain)                      # never swung back in the air, never slowed
+        self.assertEqual((legs.status()["completed"], legs.balance["did"]), (1, "wobbled"))
 
     def test_he_waits_for_the_rocking_to_stop_but_not_forever(self):
         legs, _ = self.turn([9.0, 2.0, 6.0, 3.0, 3.2])
         self.assertEqual(legs.balance["lean"][0], 3.2)
         legs, frames = self.turn([1.0, 6.0] * 500)
-        self.assertEqual((len(frames), legs.balance["did"]), (6, "slowed down"))
+        self.assertEqual((len(frames), legs.balance["did"]), (6, "wobbled"))
 
     def test_steps_and_a_stuck_sensor(self):
         legs, _ = self.turn([20.0], name="step_forward")

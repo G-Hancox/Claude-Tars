@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.94.3 (2026-12-31)
+
+- Turns run at the speeds set on the Legs page again, every part, even when he wobbles. Slowing the swing
+  (0.94.2) made him lean 19-26 degrees where he'd usually leaned 1-7. The balance check still waits for him
+  to stop rocking between parts, and still calls a turn off if he's leaning before his legs swing.
+
 ## 0.94.2 (2026-12-31)
 
 - No more spinning on the spot while exploring: after a fall on a right turn he never turned right again for the
