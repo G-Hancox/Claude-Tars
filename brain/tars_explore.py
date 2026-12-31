@@ -378,12 +378,12 @@ class Explorer:
         if self.turns and (near or pick["hazard"] or not self.after or self.turns >= STUCK_TURNS // 2):
             go = self.turning               # getting clear of something: don't dither left, right, left
         count = min(MAX_TURNS, pick["count"])
+        self.turning = go                   # the way he means to go round, whatever the next line does
         if self.tipped_on == "turn_" + go:  # that turn just tipped him over: one the other way first
             go, count = ("left" if go == "right" else "right"), 1
         # Only the once. It used to stick: after a fall on a right turn he never turned right again, and all
         # 35 turns after it went left, 22 of them away from what he wanted (Dec 31: "just spinning around").
         self.tipped_on = None
-        self.turning = go
         return self._walk("turn_" + go, count, seen)
 
     def _go_after(self, pick, jpeg, ahead):
