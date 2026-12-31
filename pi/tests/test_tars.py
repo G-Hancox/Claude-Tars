@@ -1080,6 +1080,15 @@ class BalanceTests(unittest.TestCase):
         self.assertEqual((steady.status()["completed"], steady.balance["did"]), (1, "steady"))
         self.assertEqual(plain.balance["lean"], [None] * 6)
 
+    def test_he_swings_slower_while_hes_up_high_and_nothing_else_changes(self):
+        from tars.moves import MOVES
+        for name in ("turn_left", "turn_right"):
+            _, frames = self.turn([0.5], name=name)
+            asked = [st[4] for st in MOVES[name]["steps"]]
+            self.assertEqual([round(f[1] / a, 2) for f, a in zip(frames, asked)], [1, 1, 0.5, 1, 1, 1])
+        _, frames = self.turn([0.5], name="step_forward")
+        self.assertGreater(min(f[1] for f in frames), 0.5)     # his steps are as G set them
+
     def test_leaning_before_the_legs_swing_calls_it_off(self):
         legs, frames = self.turn(lambda k: 16.0 if k == 2 else 0.5, times=3)
         self.assertEqual(len(frames), 3)                      # start, up, and back to standing

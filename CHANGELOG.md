@@ -21,6 +21,13 @@ window and his self-check.
 
 
 
+## 0.94.2 (2026-12-31)
+
+- No more spinning on the spot while exploring: after a fall on a right turn he never turned right again for the
+  rest of the walk, so he went the long way round, away from what he wanted. Now it's one turn the other way.
+- When what he's after slips out of view, he turns to the side it was last on.
+- Turns swing the legs at half speed while his body is up: in 70 logged turns, every fall came in that part.
+
 ## 0.94.1 (2026-12-31)
 
 - If Ollama (the program his own mind runs in) gets closed, he starts it again and loads his mind, within a few

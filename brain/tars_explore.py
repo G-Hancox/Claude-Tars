@@ -378,8 +378,11 @@ class Explorer:
         if self.turns and (near or pick["hazard"] or not self.after or self.turns >= STUCK_TURNS // 2):
             go = self.turning               # getting clear of something: don't dither left, right, left
         count = min(MAX_TURNS, pick["count"])
-        if self.tipped_on == "turn_" + go:  # that turn tipped him over: go round the other way
+        if self.tipped_on == "turn_" + go:  # that turn just tipped him over: one the other way first
             go, count = ("left" if go == "right" else "right"), 1
+        # Only the once. It used to stick: after a fall on a right turn he never turned right again, and all
+        # 35 turns after it went left, 22 of them away from what he wanted (Dec 31: "just spinning around").
+        self.tipped_on = None
         self.turning = go
         return self._walk("turn_" + go, count, seen)
 
@@ -397,6 +400,8 @@ class Explorer:
         now["looks"] += 1
         here = [t for t in pick["things"] if alike(t["name"], now["thing"])]
         now["missing"] = 0 if here else now["missing"] + 1
+        if here:
+            now["side"] = here[0]["where"]
         near, blocked = any(t["near"] for t in here), ahead is not None and ahead <= 2 * CLEAR_MM
         now["near"] = now["near"] + 1 if near else 0
         # as near as he can get: it's straight ahead with something in the way (a picture on a wall)
@@ -413,6 +418,8 @@ class Explorer:
             self._had(now, "lost sight of it", False)
         elif now["looks"] >= GIVE_UP_LOOKS:
             self._had(now, "couldn't get to it", False)
+        elif not here and now.get("side") in ("left", "right") and now["missing"] == 1:
+            pick["go"], pick["count"] = now["side"], 1      # just gone out of view: it's round that side
         elif here and not pick["hazard"]:   # it's in view and he wants it: the legs do the steering
             where = here[0]["where"]
             # Turning is what tips him over (Dec 29: turning at nearly every look, down on the first), so

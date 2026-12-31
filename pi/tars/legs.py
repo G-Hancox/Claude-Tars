@@ -26,6 +26,7 @@ TURN_SETTLE_S = 1.5
 STEADY_DEG = 1.0            # two readings in a row this close: he's still
 STEADY_WAIT_S = 1.5         # the longest he waits for that, per part
 LEAN_DEG = 12.0             # leaning more than this partway through isn't right (35 is a fall)
+SWING_SPEED = 0.5           # the turn itself: legs swinging with his body up high, at this much of its speed
 CAREFUL = 0.5               # the next part's speed when he's leaning or still rocking
 
 
@@ -294,7 +295,7 @@ class Legs:
                     if self._abort.is_set():
                         break
                 k = -1                               # which keyframe that moves this is
-                turning, careful, called_off = name.startswith("turn_"), False, False
+                turning, careful, called_off, was = name.startswith("turn_"), False, False, STANCE
                 if turning:
                     self.balance = {"move": name, "lean": [], "did": "steady"}
                 for step in steps:
@@ -304,7 +305,12 @@ class Legs:
                         self._pause(step[1])
                         continue
                     k += 1
-                    self._keyframe(step[:4], step[4] * CAREFUL if careful else step[4])
+                    speed = step[4] * CAREFUL if careful else step[4]
+                    # Dec 31, 70 turns: every fall and nearly every bad lean came in this part.
+                    if turning and k and max(step[0], step[1]) > 60 and tuple(step[2:4]) != tuple(was[2:4]):
+                        speed = min(speed, step[4] * SWING_SPEED)
+                    was = step
+                    self._keyframe(step[:4], speed)
                     if turning:
                         still, lean = self._steady()
                         self.balance["lean"].append(lean)

@@ -224,6 +224,22 @@ class ExploreTests(unittest.TestCase):
         e.stop()
         e.thread.join(5)
 
+    def test_after_a_fall_on_a_right_turn_he_can_still_turn_right(self):
+        b = Body()
+        b.on_step = lambda n: n == 1 and setattr(b, "fallen", True)
+        e = self.go(b, Mind({**LEFT, "go": "right", "count": 1}), wait=False)
+        while not b.fallen:
+            time.sleep(0.001)
+        t = self.t
+        while self.t < t + 10:
+            time.sleep(0.001)
+        b.fallen = False
+        while len(b.moves) < 5 and e.active():
+            time.sleep(0.001)
+        e.stop()
+        e.thread.join(5)
+        self.assertEqual(b.moves[:4], ["turn_right", "turn_left", "turn_right", "turn_right"])
+
     def test_nobody_stands_him_up(self):
         b = Body()
         b.on_step = lambda n: setattr(b, "fallen", True)
@@ -340,6 +356,12 @@ class CuriousTests(unittest.TestCase):
         for _ in range(ex.NEAR_LOOKS):
             self.look([("trunk", "middle", True)], after="trunk")
         self.assertTrue(self.e.visits[0][3])
+
+    def test_just_out_of_view_he_turns_to_the_side_it_was_on(self):
+        self.look([("trunk", "right", False)], after="trunk")
+        self.e.turns = 1
+        self.assertEqual(self.look([("sofa", "left", False)], after="trunk", go="left")["go"], "right")
+        self.assertEqual(self.look([("sofa", "left", False)], after="trunk", go="left")["go"], "left")   # then it's his call
 
     def test_he_cant_chase_what_isnt_there(self):
         self.look([("chair", "middle", False)], after="a dragon")
