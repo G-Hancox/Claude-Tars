@@ -21,6 +21,12 @@ window and his self-check.
 
 
 
+## 0.96.1 (2027-01-02)
+
+- When he looks back at his habits, the things he went to see count as his own choices. He was being told
+  "Choices you made: 0" whenever nobody had asked him to pick something.
+- Whatever he concluded from the wrong count, he gets to look at once more: keep it, reword it or drop it.
+
 ## 0.96.0 (2026-12-31)
 
 - "Practice walking" (or "practice walking faster" / "slower"): he works out a fast walk and a slow walk, a notch

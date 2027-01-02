@@ -1,5 +1,6 @@
 """How his day's gone, his own project, his habits, guesses, and asking to go."""
 import datetime as dt
+import json
 import os
 import sys
 import tempfile
@@ -83,6 +84,40 @@ class HabitTests(Base):
         self.assertIsNone(got)
         diary.assert_not_called()
         changed.assert_not_called()
+
+    def test_going_to_see_things_is_choosing(self):
+        visits = [("d", "chest", "why: w", "found: f", "")] * 3
+        self.assertIn("each one your own pick: 3", inner.tally([], visits))
+        self.assertNotIn("0", inner.tally([], visits).replace("let go of 0", ""))
+        self.assertIn("asked to pick an answer to: 1;", inner.tally(["d | x | picked: a | why: b"], visits))
+
+    def again(self, old, listed=("(2027-01-01) I would start choosing.",), count=None):
+        """Looking back after the wrong count: (the prompt, what was added, what was dropped)."""
+        inner._write("habits.json", {"last": "2027-01-01T03:22", **({"count": count} if count else {})})
+        asked, log = [], []
+        reply = json.dumps({"notice": "I go for chests.", "like_it": "I do.", "change": "", "old": old})
+        with mock.patch.object(tars_choices, "lines", lambda: []), \
+                mock.patch.object(tars_house, "visits", lambda: [("d", "chest", "why: w", "found: f", "")] * 18), \
+                mock.patch.object(inner.tars_memory, "diary_add"), mock.patch("tars_self.items", lambda *a: list(listed)), \
+                mock.patch("tars_self.add", return_value="Noted: that's part of you now.") as add, mock.patch("tars_self.drop") as drop:
+            for _ in range(2):              # once only
+                inner.notice_habits(lambda p: (asked.append(p), (reply, None))[1], dt.datetime(2027, 1, 3, 3, 5), log=log.append)
+        self.assertLessEqual(len(asked), 1)
+        return asked, [c.args[0] for c in add.call_args_list], [c.args[0] for c in drop.call_args_list]
+
+    def test_he_gets_another_look_after_the_wrong_count(self):
+        asked, added, dropped = self.again("keep")
+        self.assertIn('"I would start choosing."', asked[0])
+        self.assertIn("made 0", asked[0])
+        self.assertEqual((added, dropped), ([], []))
+        self.assertEqual(self.again("drop")[1:], ([], ["I would start choosing."]))
+        self.assertEqual(self.again("I pick what I go and see.")[1:], (["I pick what I go and see."], ["I would start choosing."]))
+        for nonsense in ("", None, 7):
+            self.assertEqual(self.again(nonsense)[1:], ([], []))
+        asked, added, dropped = self.again("drop", listed=())       # G already took it off
+        self.assertNotIn("who you're becoming", asked[0])
+        self.assertEqual(dropped, [])
+        self.assertEqual(self.again("drop", count=inner.COUNT)[0], [])      # told right the first time: wait the week
 
 
 class GuessTests(Base):

@@ -176,6 +176,18 @@ it empty. Reply with only JSON:
 {{"notice": "what you notice, in your own words, or empty", "like_it": "whether you like it, and why", "change": "what you'd do differently, starting with I, or empty"}}"""
 
 
+# Up to 0.96.0 the count ended "Choices you made: 0", because it only counted questions he'd been asked. Anything
+# he concluded from that gets one more look, by him, with the right count. COUNT marks who has had it.
+COUNT = 2
+AGAIN = """
+
+One more thing. The last time you looked back, the count you were given was wrong: it said you had made {wrong}
+choices, and left out that everything you went to see was your own pick. {before}"""
+OLD = """That night you wrote this about who you're becoming:
+"{old}"
+It's yours, so you decide. Add "old" to your JSON: "keep" to leave it as it is, "drop" to let it go, or the new wording."""
+
+
 def tally(choices, visits):
     """What the numbers say, counted here."""
     things, got = collections.Counter(), 0
@@ -183,11 +195,12 @@ def tally(choices, visits):
         got += "let it go" not in v[3]
         things.update(set(re.findall(_WORD, v[1].lower())) - PLAIN)
     picks = collections.Counter(m.group(1).strip().lower() for c in choices for m in [re.search(r"picked: ([^|]*)", c)] if m)
-    out = [f"- Things you went for: {len(visits)}. Had a proper look at {got}, let go of {len(visits) - got}."] if visits else []
+    out = [f"- Things you chose to go and see, each one your own pick: {len(visits)}. Had a proper look at {got}, let go of {len(visits) - got}."] if visits else []
     if things:
         out.append("- What they were: " + ", ".join(f"{w} {n}" for w, n in things.most_common(8)) + ".")
-    out.append(f"- Choices you made: {len(choices)}; {sum('looked back' in c for c in choices)} after looking back at old ones, "
-               f"{sum('why: didn' in c for c in choices)} with no reason given.")
+    if choices:                 # none asked isn't none made: "Choices you made: 0" had him sure he never chooses
+        out.append(f"- Questions you were asked to pick an answer to: {len(choices)}; {sum('looked back' in c for c in choices)} after looking back at old ones, "
+                   f"{sum('why: didn' in c for c in choices)} with no reason given.")
     again = [f"{p} {n}" for p, n in picks.most_common(5) if n > 1]
     if again:
         out.append("- Picked more than once: " + ", ".join(again) + ".")
@@ -200,8 +213,9 @@ def notice_habits(ask, now=None, log=print):
     import tars_house
     now = now or dt.datetime.now()
     state = _read("habits.json", {})
+    again = bool(state.get("last")) and state.get("count") != COUNT
     try:
-        if now - dt.datetime.fromisoformat(state["last"]) < HABITS_EVERY:
+        if not again and now - dt.datetime.fromisoformat(state["last"]) < HABITS_EVERY:
             return None
     except (KeyError, ValueError, TypeError):
         pass
@@ -209,21 +223,34 @@ def notice_habits(ask, now=None, log=print):
     if len(choices) + len(visits) < HABITS_NEED:
         return None
     rows = [f"- {c}" for c in choices[-15:]] + ["- " + " | ".join(x for x in v if x) for v in visits[-15:]]
-    reply, problem = ask(HABITS.format(tally=tally(choices, visits), rows="\n".join(rows)))
+    import tars_self
+    old = ""
+    prompt = HABITS.format(tally=tally(choices, visits), rows="\n".join(rows))
+    if again:
+        old = next((x.split(") ", 1)[1] for x in tars_self.items() if x.startswith(f"({str(state['last'])[:10]}) ")), "")
+        wrong = sum(str(c)[:16].replace(" ", "T") <= str(state["last"])[:16] for c in choices)
+        prompt += AGAIN.format(wrong=wrong, before=OLD.format(old=old) if old else "")
+    reply, problem = ask(prompt)
     if problem:
         return None                                # try again tomorrow night
-    _write("habits.json", {"last": now.isoformat(timespec="minutes")})
+    _write("habits.json", {"last": now.isoformat(timespec="minutes"), "count": COUNT})
     m = re.search(r"\{.*\}", str(reply or ""), re.S)
     try:
         d = json.loads(m.group(0)) if m else {}
     except ValueError:
         return None
+    his = _clean(d.get("old"), 300) if old and isinstance(d.get("old"), str) else ""
+    if his.lower().strip(" .\"'") not in ("", "keep", old.lower().strip(" .")):
+        dropping = his.lower().strip(" .\"'") == "drop"
+        if dropping or tars_self.add(his).startswith("Noted"):      # his new wording goes in before the old goes
+            tars_self.drop(old)
+    if old:
+        log(f"(habits: looked again at \"{old}\": {his or 'keep'})")
     said = {k: _clean(d.get(k), 300) if isinstance(d.get(k), str) else "" for k in ("notice", "like_it", "change")}
     if said["notice"].lower().strip(" .") in ("", "nothing", "empty", "none"):
         return None
     tars_memory.diary_add(f"Looking back at my own choices: {said['notice']} {said['like_it']}".strip())
     if said["change"].lower().strip(" .") not in ("", "nothing", "empty", "none"):
-        import tars_self
         tars_self.add(said["change"])
     log(f"(habits: {said['notice']} | {said['like_it']} | change: {said['change'] or 'nothing'})")
     return said
